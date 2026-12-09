@@ -389,6 +389,7 @@ templates:
         - "=has:airauctions.command.delete [confirm:delete]"
 
   # Used by: player/expired.yml, target/expired.yml, browsing/search.yml (player/expired & target/expired contexts)
+  #          Also draws the expired listings in player/active.yml and its search (listings.expired-in-active)
   row-expired:
     lore:
       - "%item_lore%"
@@ -562,6 +563,7 @@ templates:
   # Used by: confirm/claim.yml, confirm/delete.yml (player/expired & target/expired contexts),
   #          browsing/view_shulker.yml (player/expired & target/expired contexts),
   #          browsing/view_bid.yml (player/expired & target/expired contexts)
+  #          Also used for expired listings opened from player/active (listings.expired-in-active)
   card-expired:
     lore:
       - "%item_lore%"

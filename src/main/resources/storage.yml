@@ -1,9 +1,8 @@
 # AirAuctions - Storage Configuration
 # Docs: https://airdevelopment.gitbook.io/docs/
 #
-# - This file is SERVER-SPECIFIC and is never synced.
-# - Every server in the network needs its own copy.
-# - Changes require a full server restart to take effect.
+# - Loaded per server. Every server requires its own copy of this file.
+# - A full server restart is required to apply changes.
 
 # --------------------------------------------------
 # SERVER

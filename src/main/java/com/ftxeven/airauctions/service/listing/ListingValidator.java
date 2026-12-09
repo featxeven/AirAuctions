@@ -73,8 +73,8 @@ public final class ListingValidator {
         if (limit < 0) {
             return new ValidationResult.Ok();
         }
-        int active = listings.count(uuid, ListingScope.ACTIVE);
-        return active >= limit ? new ValidationResult.ListingLimitReached(active, limit) : new ValidationResult.Ok();
+        int used = listings.slotsInUse(uuid);
+        return used >= limit ? new ValidationResult.ListingLimitReached(used, limit) : new ValidationResult.Ok();
     }
 
     public ValidationResult validateExpiredLimit(UUID uuid, int limit) {
@@ -105,7 +105,7 @@ public final class ListingValidator {
         if (max < 0) {
             return -1;
         }
-        return Math.max(0, max - listings.count(uuid, ListingScope.ACTIVE));
+        return Math.max(0, max - listings.slotsInUse(uuid));
     }
 
     public void checkListingLimits(Player seller, Messenger messenger, Runnable onPassed) {

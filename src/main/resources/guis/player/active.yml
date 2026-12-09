@@ -57,7 +57,7 @@ layout:
 items:
   filler:
     template: filler
-    slots: [1-2, 6-7, 37-38, 42-43]
+    slots: [1-2, 6-7, 37-38, 43]
 
   unavailable-slots:
     slots: [9-35]
@@ -124,3 +124,27 @@ items:
   sort:
     template: sort-active
     slots: 41
+
+  # Bulk-claims the expired listings sharing this GUI (listings.expired-in-active: true).
+  claim-all:
+    slots: 42
+    priority:
+      - conditions:
+          - "%expired_listings% == 0"
+        material: BLACK_STAINED_GLASS_PANE
+        hide-tooltip: true
+      - conditions:
+          - "%expired_listings% > 0"
+        material: CAULDRON
+        display-name: "<white><bold>Claim All</bold>"
+        lore:
+          - "<dark_gray>Bulk Action"
+          - " "
+          - "<gray>Claim all of your expired listings at once."
+          - "<gray>This frees the slots they were holding."
+          - " "
+          - "<white>Click <gray>to claim all"
+        actions:
+          any:
+            - "=can:claim [sound] $click"
+            - "[confirm:claim_all]"

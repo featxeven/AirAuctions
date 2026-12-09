@@ -87,7 +87,7 @@ public final class ListingService {
     }
 
     private ListingQuery bounded(ListingQuery query) {
-        return query.validAsOf(Instant.now(), configs.main().purgeDelaySeconds(query.scope()));
+        return query.validAsOf(Instant.now(), configs.main()::purgeDelaySeconds);
     }
 
     public List<Listing.Info> dueToExpire() {
@@ -109,6 +109,22 @@ public final class ListingService {
             }
         }
         return Optional.empty();
+    }
+
+    // Slots
+
+    // the scopes whose listings hold one of a seller's listing slots: the active ones, plus the expired ones for as
+    // long as they share the active grid
+    public Set<ListingScope> slotScopes() {
+        return configs.main().listings().expiredInActive()
+                ? EnumSet.of(ListingScope.ACTIVE, ListingScope.EXPIRED)
+                : EnumSet.of(ListingScope.ACTIVE);
+    }
+
+    public int slotsInUse(UUID owner) {
+        ListingQuery.Builder query = ListingQuery.builder(ListingScope.ACTIVE, 1).owner(owner);
+        slotScopes().forEach(query::include);
+        return cache.listings().count(bounded(query.build()));
     }
 
     // Creation support
@@ -144,7 +160,7 @@ public final class ListingService {
     }
 
     // Bidding
-    
+
     public OptionalInt placeBid(Listing.Bid expected, UUID bidder, double offer, Instant newExpiresAt) {
         String id = expected.info().id();
         OptionalInt totalBidders = cache.listings().tryPlaceBid(expected, bidder, offer, newExpiresAt);

@@ -268,27 +268,29 @@ public final class MongoListingRepository implements ListingRepository {
     // Query building
 
     private Bson buildFilter(ListingQuery query) {
-        String ownerField = query.scope().ownerRole() == ListingScope.OwnerRole.CURRENT_BIDDER ? "currentBidder" : "seller";
+        ListingScope scope = query.scope();
+        String ownerField = scope.ownerRole() == ListingScope.OwnerRole.CURRENT_BIDDER ? "currentBidder" : "seller";
         BsonFilter filter = new BsonFilter()
-                .in("status", statusNames(query.scope()))
+                .in("status", statusNames(scope))
                 .eq(ownerField, query.owner() != null ? query.owner().toString() : null)
                 .eq("listingType", query.listingType() != null ? query.listingType().name() : null)
                 .eq("category", query.category())
                 .eq("economy", query.economy())
                 .like("searchName", query.search());
-        applyValidityBound(filter, query);
+        applyValidityBound(filter, query, scope);
         return filter.build();
     }
 
-    private void applyValidityBound(BsonFilter filter, ListingQuery query) {
+    private void applyValidityBound(BsonFilter filter, ListingQuery query, ListingScope scope) {
         Instant asOf = query.validAsOf();
         if (asOf == null) {
             return;
         }
-        if (query.scope() == ListingScope.ACTIVE) {
+        int purgeDelay = query.purgeDelaySeconds(scope);
+        if (scope == ListingScope.ACTIVE) {
             filter.gt("expiresAt", Date.from(asOf));
-        } else if (query.purgeDelaySeconds() >= 0) {
-            filter.gt("endedAt", Date.from(asOf.minusSeconds(query.purgeDelaySeconds())));
+        } else if (purgeDelay >= 0) {
+            filter.gt("endedAt", Date.from(asOf.minusSeconds(purgeDelay)));
         }
     }
 

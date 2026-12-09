@@ -19,8 +19,10 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class SearchGui extends BaseGui {
@@ -69,56 +71,61 @@ public final class SearchGui extends BaseGui {
         if (source.kind() == Kind.HISTORY) {
             prepareHistory(session, layout, pageSize, owner);
         } else {
-            prepareListing(viewer, session, layout, pageSize, owner, source.scope());
+            prepareListing(viewer, session, layout, pageSize, owner, source);
         }
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public void render(Player viewer, GuiSession session) {
         Source source = resolveSource(session);
         if (source.kind() == Kind.HISTORY) {
             renderHistory(viewer, session);
         } else {
-            renderListing(viewer, session, source.scope());
+            renderListing(viewer, session);
         }
     }
 
     // Listings (global / active / expired / storage)
 
     private void prepareListing(Player viewer, GuiSession session, LayoutConfig layout,
-                                int pageSize, @Nullable UUID owner, ListingScope scope) {
+                                int pageSize, @Nullable UUID owner, Source source) {
+        ListingScope scope = source.scope();
+        Set<ListingScope> scopes = scopes(source, session);
+
         ClampedPage<Listing> clamped = queryClamped(session.page(),
-                page -> services.listings().query(buildListingQuery(session, owner, scope, pageSize, page)));
+                page -> services.listings().query(buildListingQuery(session, owner, scope, scopes, pageSize, page)));
         PageResult<Listing> page = clamped.result();
         session.attribute(ATTR_PAGE_RESULT, page);
         session.page(clamped.page());
 
-        ListingQuery query = buildListingQuery(session, owner, scope, pageSize, clamped.page());
+        ListingQuery query = buildListingQuery(session, owner, scope, scopes, pageSize, clamped.page());
         UnfilteredQuery<ListingQuery> unfiltered = resolveUnfiltered(query, page, services.listings()::query);
 
         writePageResult(session, page, unfiltered.grandTotal());
         writeFilterCyclers(session, layout.filters(), () -> services.listings().facets(unfiltered.query()));
         writeSortCycler(session, layout.sorts(), sortDimension(scope), sortOptions(scope));
 
-        ReclaimService.ReclaimKind kind = reclaimKindFor(scope);
+        ReclaimService.ReclaimKind kind = reclaimKindFor(scopes);
         if (kind != null && viewer.getUniqueId().equals(owner)) {
             String search = session.attribute(ATTR_SEARCH_QUERY, String.class);
-            ListingQuery reclaimQuery = ListingQuery.builder(scope, 1).owner(owner).search(search).build();
+            ListingQuery reclaimQuery = ListingQuery.builder(kind.scope(), 1).owner(owner).search(search).build();
             session.flagResolver(guis.flags().forBulkReclaim(viewer, kind, reclaimQuery));
         }
     }
 
-    private void renderListing(Player viewer, GuiSession session, ListingScope scope) {
+    @SuppressWarnings("unchecked")
+    private void renderListing(Player viewer, GuiSession session) {
         PageResult<Listing> page = session.attribute(ATTR_PAGE_RESULT, PageResult.class);
-        LayoutConfig.ListingRender listingRender = layout(session).listing();
-        if (page == null || listingRender == null) {
+        if (page == null || layout(session).listing() == null) {
             return;
         }
 
         List<RenderEntry> entries = new ArrayList<>(page.items().size());
         for (Listing listing : page.items()) {
-            ItemConfig.Template template = listingRender.forType(null);
+            // a merged grid holds listings from several scopes, so each is drawn and flagged by the scope it is in
+            ListingScope scope = ListingScope.forStatus(listing.info().status());
+            LayoutConfig.ListingRender render = listingRender(session, scope);
+            ItemConfig.Template template = render != null ? render.forType(null) : null;
             if (template != null) {
                 entries.add(new RenderEntry(template, listing.displayItem(),
                         guis.placeholders().forListing(listing), guis.flags().forListing(viewer, scope, listing)));
@@ -127,18 +134,25 @@ public final class SearchGui extends BaseGui {
         drawEntries(viewer, session, entries, layout(session).listingSlots().iterator());
     }
 
-    private ListingQuery buildListingQuery(GuiSession session, @Nullable UUID owner, ListingScope scope, int pageSize, int page) {
-        return listingQueryBuilder(session, owner, scope, pageSize, page)
+    private ListingQuery buildListingQuery(GuiSession session, @Nullable UUID owner, ListingScope scope,
+                                           Set<ListingScope> scopes, int pageSize, int page) {
+        return listingQueryBuilder(session, owner, scope, scopes, pageSize, page)
                 .search(session.attribute(ATTR_SEARCH_QUERY, String.class))
                 .build();
     }
 
-    private static @Nullable ReclaimService.ReclaimKind reclaimKindFor(ListingScope scope) {
-        return switch (scope) {
-            case EXPIRED -> ReclaimService.ReclaimKind.CLAIM;
-            case STORAGE -> ReclaimService.ReclaimKind.COLLECT;
-            default -> null;
-        };
+    // searching a player's own active listings also searches the expired ones sharing their grid
+    private Set<ListingScope> scopes(Source source, GuiSession session) {
+        return source.equals(LISTING_ACTIVE) ? activeGridScopes(session) : EnumSet.of(source.scope());
+    }
+
+    private static @Nullable ReclaimService.ReclaimKind reclaimKindFor(Set<ListingScope> scopes) {
+        for (ReclaimService.ReclaimKind kind : ReclaimService.ReclaimKind.values()) {
+            if (scopes.contains(kind.scope())) {
+                return kind;
+            }
+        }
+        return null;
     }
 
     // History
@@ -159,6 +173,7 @@ public final class SearchGui extends BaseGui {
         writeSortCycler(session, layout.sorts(), "history", historySortOptions());
     }
 
+    @SuppressWarnings("unchecked")
     private void renderHistory(Player viewer, GuiSession session) {
         PageResult<HistoryEntry> page = session.attribute(ATTR_PAGE_RESULT, PageResult.class);
         LayoutConfig.ListingRender listingRender = layout(session).listing();

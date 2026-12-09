@@ -124,7 +124,7 @@ public final class ListingCache {
 
         // a single pass over the (already owner/scope-narrowed) candidate set computes all
         // three facet groups together, instead of three separate scans
-        for (Listing listing : rawCandidates(query.scope(), query.owner())) {
+        for (Listing listing : rawCandidates(query.scopes(), query.owner())) {
             if (matches(listing, categoryBase)) {
                 byCategory.merge(listing.info().category(), 1L, Long::sum);
             }
@@ -150,7 +150,7 @@ public final class ListingCache {
 
     public int count(ListingQuery query) {
         int count = 0;
-        for (Listing listing : rawCandidates(query.scope(), query.owner())) {
+        for (Listing listing : rawCandidates(query.scopes(), query.owner())) {
             if (matches(listing, query)) {
                 count++;
             }
@@ -453,15 +453,35 @@ public final class ListingCache {
     }
 
     private List<Listing> orderedCandidates(ListingQuery query) {
-        if (query.owner() != null) {
-            List<Listing> owned = new ArrayList<>(rawCandidates(query.scope(), query.owner()));
-            owned.sort(comparator(query.sort(), query.scope()));
-            return owned;
+        Set<ListingScope> scopes = query.scopes();
+        if (scopes.size() == 1) {
+            return ordered(scopes.iterator().next(), query);
         }
-        return views.get(query.scope()).get(query.sort()).get();
+        List<Listing> merged = new ArrayList<>();
+        for (ListingScope scope : scopes) {
+            merged.addAll(ordered(scope, query));
+        }
+        return merged;
     }
 
-    private List<Listing> rawCandidates(ListingScope scope, @Nullable UUID owner) {
+    private List<Listing> ordered(ListingScope scope, ListingQuery query) {
+        if (query.owner() != null) {
+            List<Listing> owned = candidatesIn(scope, query.owner());
+            owned.sort(comparator(query.sort(), scope));
+            return owned;
+        }
+        return views.get(scope).get(query.sort()).get();
+    }
+
+    private List<Listing> rawCandidates(Set<ListingScope> scopes, @Nullable UUID owner) {
+        List<Listing> listings = new ArrayList<>();
+        for (ListingScope scope : scopes) {
+            listings.addAll(candidatesIn(scope, owner));
+        }
+        return listings;
+    }
+
+    private List<Listing> candidatesIn(ListingScope scope, @Nullable UUID owner) {
         Set<String> ids = owner != null
                 ? idsByOwner.get(scope).getOrDefault(owner, Set.of())
                 : idsByScope.get(scope);
@@ -478,7 +498,11 @@ public final class ListingCache {
 
     private boolean matches(Listing listing, ListingQuery query) {
         Listing.Info info = listing.info();
-        if (query.validAsOf() != null && !isValid(info, query.scope(), query.purgeDelaySeconds(), query.validAsOf())) {
+        ListingScope scope = ListingScope.forStatus(info.status());
+        if (!query.scopes().contains(scope)) {
+            return false;
+        }
+        if (query.validAsOf() != null && !isValid(info, scope, query.purgeDelaySeconds(scope), query.validAsOf())) {
             return false;
         }
         if (query.listingType() != null && listing.type() != query.listingType()) {

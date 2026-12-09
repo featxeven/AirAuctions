@@ -26,7 +26,13 @@ public abstract class ListingGridGui extends BaseGui {
         super(services, configs, guis);
     }
 
+    /** The grid's own scope. It decides which sort dimension orders the grid. */
     protected abstract ListingScope scope();
+
+    /** Every scope this grid draws its listings from. */
+    protected Set<ListingScope> scopes(GuiSession session) {
+        return EnumSet.of(scope());
+    }
 
     /** Override in self-view GUIs that carry a bulk-reclaim button. */
     protected @Nullable ReclaimService.ReclaimKind reclaimKind() {
@@ -56,7 +62,7 @@ public abstract class ListingGridGui extends BaseGui {
         ReclaimService.ReclaimKind kind = reclaimKind();
         if (kind != null && viewer.getUniqueId().equals(owner)) {
             session.flagResolver(guis.flags().forBulkReclaim(viewer, kind,
-                    ListingQuery.owned(owner, scope())));
+                    ListingQuery.owned(owner, kind.scope())));
         }
     }
 
@@ -64,17 +70,18 @@ public abstract class ListingGridGui extends BaseGui {
     @SuppressWarnings("unchecked")
     public void render(Player viewer, GuiSession session) {
         PageResult<Listing> page = session.attribute(ATTR_PAGE_RESULT, PageResult.class);
-        LayoutConfig.ListingRender listingRender = layout(session).listing();
-        if (page == null || listingRender == null) {
+        if (page == null || layout(session).listing() == null) {
             return;
         }
 
         List<RenderEntry> entries = new ArrayList<>(page.items().size());
         for (Listing listing : page.items()) {
-            ItemConfig.Template template = listingRender.forType(null);
+            ListingScope rowScope = ListingScope.forStatus(listing.info().status());
+            LayoutConfig.ListingRender render = listingRender(session, rowScope);
+            ItemConfig.Template template = render != null ? render.forType(null) : null;
             if (template != null) {
                 entries.add(new RenderEntry(template, listing.displayItem(),
-                        guis.placeholders().forListing(listing), guis.flags().forListing(viewer, scope(), listing), listing.info().id()));
+                        guis.placeholders().forListing(listing), guis.flags().forListing(viewer, rowScope, listing), listing.info().id()));
             }
         }
 
@@ -83,7 +90,7 @@ public abstract class ListingGridGui extends BaseGui {
     }
 
     private ListingQuery buildQuery(GuiSession session, @Nullable UUID owner, int pageSize, int page) {
-        return listingQueryBuilder(session, owner, scope(), pageSize, page).build();
+        return listingQueryBuilder(session, owner, scope(), scopes(session), pageSize, page).build();
     }
 
     // Available slots
@@ -95,8 +102,7 @@ public abstract class ListingGridGui extends BaseGui {
         }
 
         int max = services.validator().maxActiveListings(owner);
-        int active = services.listings().count(owner, ListingScope.ACTIVE);
-        int remaining = max < 0 ? Integer.MAX_VALUE : Math.max(0, max - active);
+        int remaining = max < 0 ? Integer.MAX_VALUE : Math.max(0, max - services.listings().slotsInUse(owner));
         if (remaining == 0) {
             return;
         }

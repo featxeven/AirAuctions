@@ -467,27 +467,29 @@ public final class SqlListingRepository implements ListingRepository {
     // Query building
 
     private SqlFilter buildFilter(ListingQuery query) {
-        String ownerColumn = query.scope().ownerRole() == ListingScope.OwnerRole.CURRENT_BIDDER ? "current_bidder" : "seller";
+        ListingScope scope = query.scope();
+        String ownerColumn = scope.ownerRole() == ListingScope.OwnerRole.CURRENT_BIDDER ? "current_bidder" : "seller";
         SqlFilter filter = new SqlFilter()
-                .in("status", statusNames(query.scope()))
+                .in("status", statusNames(scope))
                 .eq(ownerColumn, query.owner() != null ? query.owner().toString() : null)
                 .eq("listing_type", query.listingType() != null ? query.listingType().name() : null)
                 .eq("category", query.category())
                 .eq("economy", query.economy())
                 .like("search_name", query.search());
-        applyValidityBound(filter, query);
+        applyValidityBound(filter, query, scope);
         return filter;
     }
 
-    private void applyValidityBound(SqlFilter filter, ListingQuery query) {
+    private void applyValidityBound(SqlFilter filter, ListingQuery query, ListingScope scope) {
         Instant asOf = query.validAsOf();
         if (asOf == null) {
             return;
         }
-        if (query.scope() == ListingScope.ACTIVE) {
+        int purgeDelay = query.purgeDelaySeconds(scope);
+        if (scope == ListingScope.ACTIVE) {
             filter.gt("expires_at", asOf.toEpochMilli());
-        } else if (query.purgeDelaySeconds() >= 0) {
-            filter.gt("ended_at", asOf.minusSeconds(query.purgeDelaySeconds()).toEpochMilli());
+        } else if (purgeDelay >= 0) {
+            filter.gt("ended_at", asOf.minusSeconds(purgeDelay).toEpochMilli());
         }
     }
 

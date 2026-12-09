@@ -3,6 +3,7 @@ package com.ftxeven.airauctions.gui;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.animation.AnimationManager;
 import com.ftxeven.airauctions.core.gui.GuiManager;
+import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.config.GuiConfig;
 import com.ftxeven.airauctions.core.gui.input.InputRegistry;
 import com.ftxeven.airauctions.gui.action.*;
@@ -14,6 +15,7 @@ import com.ftxeven.airauctions.gui.render.ListingPlaceholders;
 import com.ftxeven.airauctions.gui.render.PlayerHeadResolver;
 import com.ftxeven.airauctions.core.hook.HookRegistry;
 import com.ftxeven.airauctions.model.Listing;
+import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.service.Eligibility;
 import com.ftxeven.airauctions.service.ServiceManager;
@@ -81,6 +83,28 @@ public final class ListingGuiManager {
 
     public LayoutConfig layout(GuiConfig config) {
         return registry.layout(config);
+    }
+
+    // The layout a listing in 'scope' is drawn with on this session's screen
+    public LayoutConfig layoutFor(GuiSession session, @Nullable ListingScope scope) {
+        GuiConfig current = session.definition();
+        if (scope != ListingScope.EXPIRED) {
+            return layout(current);
+        }
+
+        String id = expiredHome(current.id());
+        List<String> chain = session.originChain().stream().map(ListingGuiManager::expiredHome).toList();
+        if (id.equals(current.id()) && chain.equals(session.originChain())) {
+            return layout(current);
+        }
+        return guis.definition(id)
+                .map(home -> layout(home.effective(chain)))
+                .orElseGet(() -> layout(current));
+    }
+
+    // the screen a player's expired listings belong to when they are reached from their active one
+    private static String expiredHome(String guiId) {
+        return guiId.equals(ActiveGui.SELF_ID) ? ExpiredGui.SELF_ID : guiId;
     }
 
     public ListingFlags flags() {

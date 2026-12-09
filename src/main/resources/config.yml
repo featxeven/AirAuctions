@@ -36,7 +36,7 @@ formatting:
   # E, dd MMM      -> Sun, 08 Mar
   date: "dd/MM/yy"
 
-  # Zone both 'clock' and 'date' above are computed against.
+  # Zone both 'time' and 'date' above are computed against.
   # Use a valid IANA zone id (https://timeapi.io/documentation/iana-timezones),
   # or "system" to use the JVM's default zone.
   timezone: "system"
@@ -64,6 +64,9 @@ listings:
   drop-on-full-inventory: false      # Drop items at the player's feet if their inventory is full
   instant-cancel: false              # Return canceled items immediately instead of routing through expired GUI
   expired-purge-delay: 604800        # Seconds before an expired listing is purged from the expired GUI. -1 = disabled
+  expired-in-active: false           # Also list a player's expired listings in their active GUI, not only in the expired GUI.
+                                     # They keep their expired look and actions, and keep holding a listing slot (max-active)
+                                     # until claimed or purged.
   sweep-interval: 5                  # Seconds between expiry sweeps for auctions and bids
 
   # --- Deletion ---

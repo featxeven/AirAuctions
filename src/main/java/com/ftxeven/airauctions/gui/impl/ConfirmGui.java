@@ -45,12 +45,15 @@ public final class ConfirmGui extends BaseGui {
     public void render(Player viewer, GuiSession session) {
         Listing listing = targetListing(session);
         ListingScope scope = targetScope(session);
-        LayoutConfig.ListingRender listingRender = layout(session).listing();
-        if (listing == null || scope == null || listingRender == null) {
+        if (listing == null || scope == null) {
+            return;
+        }
+        LayoutConfig.ListingRender render = listingRender(session, scope);
+        if (render == null) {
             return;
         }
 
-        drawFeaturedEntry(viewer, session, listingRender.forType(null), listing.displayItem(),
+        drawFeaturedEntry(viewer, session, render.forType(null), listing.displayItem(),
                 guis.placeholders().forListing(listing), guis.flags().forListing(viewer, scope, listing));
     }
 }

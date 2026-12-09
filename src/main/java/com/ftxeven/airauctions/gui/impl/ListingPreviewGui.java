@@ -50,20 +50,20 @@ public abstract class ListingPreviewGui extends BaseGui {
 
     @Override
     public void render(Player viewer, GuiSession session) {
-        LayoutConfig.ListingRender listingRender = layout(session).listing();
-
         Listing listing = targetListing(session);
         if (listing != null) {
             ListingScope scope = targetScope(session);
-            drawFeaturedEntry(viewer, session, listingRender != null ? listingRender.forType(null) : null, listing.displayItem(),
+            LayoutConfig.ListingRender render = listingRender(session, scope);
+            drawFeaturedEntry(viewer, session, render != null ? render.forType(null) : null, listing.displayItem(),
                     guis.placeholders().forListing(listing), guis.flags().forListing(viewer, scope, listing));
             return;
         }
 
         HistoryEntry history = resolvedHistory(session);
         if (history != null) {
+            LayoutConfig.ListingRender render = layout(session).listing();
             String variant = historyVariant(history, owner(viewer, session));
-            drawFeaturedEntry(viewer, session, listingRender != null ? listingRender.forType(variant) : null, history.displayItem(),
+            drawFeaturedEntry(viewer, session, render != null ? render.forType(variant) : null, history.displayItem(),
                     guis.placeholders().forHistory(history), guis.flags().forHistory(viewer, history));
         }
     }

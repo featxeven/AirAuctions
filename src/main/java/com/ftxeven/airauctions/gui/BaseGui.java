@@ -22,6 +22,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -66,6 +67,12 @@ public abstract class BaseGui implements GuiRenderer.DynamicRenderer {
 
     protected LayoutConfig layout(GuiSession session) {
         return guis.layout(session.definition());
+    }
+
+    // The listing: render a listing in 'scope' is drawn with on this session's screen. Normally the screen's own, but a
+    // listing shown away from its own grid is drawn the way that grid draws it (see ListingGuiManager#layoutFor).
+    protected @Nullable LayoutConfig.ListingRender listingRender(GuiSession session, @Nullable ListingScope scope) {
+        return guis.layoutFor(session, scope).listing();
     }
 
     // Self / target duality
@@ -211,14 +218,23 @@ public abstract class BaseGui implements GuiRenderer.DynamicRenderer {
         return SortOptions.HISTORY.getOrDefault(key, ListingSort.NEWEST);
     }
 
+    // Scopes
+
+    protected Set<ListingScope> activeGridScopes(GuiSession session) {
+        return isTargetView(session) ? EnumSet.of(ListingScope.ACTIVE) : services.listings().slotScopes();
+    }
+
     // Query building
 
-    protected ListingQuery.Builder listingQueryBuilder(GuiSession session, @Nullable UUID owner, ListingScope scope, int pageSize, int page) {
+    // 'scope' is the grid's own scope and decides how it is sorted, 'scopes' is every scope it draws listings from
+    protected ListingQuery.Builder listingQueryBuilder(GuiSession session, @Nullable UUID owner, ListingScope scope,
+                                                       Set<ListingScope> scopes, int pageSize, int page) {
         LayoutConfig.Cycler filters = layout(session).filters();
         ListingQuery.Builder builder = ListingQuery.builder(scope, pageSize)
                 .owner(owner)
                 .page(page)
                 .sort(currentListingSort(session, scope));
+        scopes.forEach(builder::include);
 
         resolveCategoryFilter(session, filters).ifPresent(builder::category);
         resolveTypeFilter(session, filters).ifPresent(builder::listingType);

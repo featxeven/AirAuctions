@@ -149,7 +149,7 @@ errors:
     cooldown: "<ref:prefix> <red>Wait <white>%timeout%</white> before creating another listing."
     blocked-gamemode: "<ref:prefix> <red>You cannot list items in your current game mode."
     blocked-world: "<ref:prefix> <red>Listings are not allowed in <white>%world%</white>."
-    limit-reached: "<ref:prefix> <red>Listing limit reached. <gray>(Active: %count%<dark_gray>/<gray>%limit%)"
+    limit-reached: "<ref:prefix> <red>Listing limit reached. <gray>(Slots: %count%<dark_gray>/<gray>%limit%)"
     expired-limit-reached: "<ref:prefix> <red>Clean up your expired listings before creating new ones. <gray>(%count%<dark_gray>/<gray>%limit%)"
     search-too-long: "<ref:prefix> <red>Search query is too long. <gray>(%length%<dark_gray>/<gray>%limit% chars)"
 
