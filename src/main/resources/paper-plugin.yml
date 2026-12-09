@@ -1,6 +1,6 @@
 name: AirAuctions
 main: com.ftxeven.airauctions.AirAuctions
-version: 2.1.4
+version: 2.1.5
 api-version: '1.21'
 authors: [ftxeven]
 description: A modern, highly-customizable Auction House GUI.
