@@ -28,7 +28,7 @@ public final class AirAuctionsExpansion extends PlaceholderExpansion {
     private static Map<String, Section> buildSections(AirAuctions plugin) {
         ListingPlaceholders listings = new ListingPlaceholders(plugin.services());
         EconomyPlaceholders economy = new EconomyPlaceholders(plugin.services(), plugin.configs());
-        GuiPlaceholders gui = new GuiPlaceholders(plugin.guis(), plugin.configs(), plugin.services().players());
+        GuiPlaceholders gui = new GuiPlaceholders(plugin.listingGuis(), plugin.configs(), plugin.services().players());
 
         Map<String, Section> sections = new LinkedHashMap<>();
         sections.put("max_listings", listings::maxListings);

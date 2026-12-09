@@ -57,8 +57,9 @@ public final class GuiSession {
         this.inventory = inventory;
     }
 
-    public void dynamicSlot(int slot, String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved, @Nullable String entryId) {
-        dynamicSlots.put(slot, new DynamicSlot(key, placeholders, resolved, entryId));
+    public void dynamicSlot(int slot, String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved,
+                            @Nullable String entryId, @Nullable String kind) {
+        dynamicSlots.put(slot, new DynamicSlot(key, placeholders, resolved, entryId, kind));
     }
 
     public @Nullable DynamicSlot dynamicSlot(int slot) {
@@ -77,7 +78,8 @@ public final class GuiSession {
         claimedSlots.clear();
     }
 
-    public record DynamicSlot(String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved, @Nullable String entryId) {}
+    public record DynamicSlot(String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved,
+                              @Nullable String entryId, @Nullable String kind) {}
 
     private static Map<Integer, ItemConfig> buildSlotIndex(GuiConfig definition) {
         Map<Integer, ItemConfig> index = new HashMap<>();

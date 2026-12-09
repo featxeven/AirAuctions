@@ -50,6 +50,11 @@ public abstract class BaseGui implements GuiRenderer.DynamicRenderer {
     public static final String HISTORY_VARIANT_SALE = "sale";
     public static final String HISTORY_VARIANT_PURCHASE = "purchase";
 
+    // Slot kinds
+    public static final String SLOT_AVAILABLE = "available";
+    public static final String SLOT_LOCKED = "locked";
+    public static final String SLOT_EMPTY = "empty";
+
     protected static final Map<String, ListingType> TYPE_FILTER_KEYS = Map.of(
             "auctions", ListingType.AUCTION,
             "bids", ListingType.BID
@@ -222,6 +227,11 @@ public abstract class BaseGui implements GuiRenderer.DynamicRenderer {
 
     protected Set<ListingScope> activeGridScopes(GuiSession session) {
         return isTargetView(session) ? EnumSet.of(ListingScope.ACTIVE) : services.listings().slotScopes();
+    }
+
+    // the kind of the slot a listing drawn in 'scope' sits in
+    protected static String slotKind(ListingScope scope) {
+        return scope.name().toLowerCase(Locale.ROOT);
     }
 
     // Query building

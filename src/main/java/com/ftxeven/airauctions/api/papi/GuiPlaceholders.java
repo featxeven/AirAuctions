@@ -1,10 +1,11 @@
 package com.ftxeven.airauctions.api.papi;
 
 import com.ftxeven.airauctions.config.ConfigManager;
-import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.nav.GuiContext;
 import com.ftxeven.airauctions.gui.BaseGui;
+import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.config.LayoutConfig;
 import com.ftxeven.airauctions.gui.render.FilterOptions;
 import com.ftxeven.airauctions.service.player.PlayerService;
 import org.bukkit.entity.Player;
@@ -19,20 +20,21 @@ final class GuiPlaceholders {
 
     private static final String FILTER_PREFIX = "filter_";
     private static final String SORT_PREFIX = "sort_";
+    private static final String SLOT_PREFIX = "slot_";
     private static final String ID_SUFFIX = "_id";
 
-    private final GuiManager guis;
+    private final ListingGuiManager guis;
     private final ConfigManager configs;
     private final PlayerService players;
 
-    GuiPlaceholders(GuiManager guis, ConfigManager configs, PlayerService players) {
+    GuiPlaceholders(ListingGuiManager guis, ConfigManager configs, PlayerService players) {
         this.guis = guis;
         this.configs = configs;
         this.players = players;
     }
 
     @Nullable String resolve(Player viewer, String key) {
-        GuiSession session = guis.session(viewer);
+        GuiSession session = guis.guis().session(viewer);
         if (session == null) {
             return "";
         }
@@ -50,7 +52,7 @@ final class GuiPlaceholders {
             case "target_name" -> targetName(session);
             case "search" -> attribute(session, BaseGui.ATTR_SEARCH_QUERY);
             case "sort_dimension" -> attribute(session, BaseGui.ATTR_SORT_DIMENSION);
-            default -> cycler(session, lower);
+            default -> prefixed(session, lower);
         };
     }
 
@@ -74,8 +76,8 @@ final class GuiPlaceholders {
         return value != null ? value : "";
     }
 
-    // filter_<dimension>[_id] and sort_<dimension>[_id]
-    private @Nullable String cycler(GuiSession session, String key) {
+    // filter_<dimension>[_id], sort_<dimension>[_id] and slot_<index>
+    private @Nullable String prefixed(GuiSession session, String key) {
         if (key.startsWith(FILTER_PREFIX)) {
             return cyclerValue(session, key.substring(FILTER_PREFIX.length()),
                     GuiPlaceholders::filterAttribute, this::filterOptions);
@@ -83,6 +85,9 @@ final class GuiPlaceholders {
         if (key.startsWith(SORT_PREFIX)) {
             return cyclerValue(session, key.substring(SORT_PREFIX.length()),
                     GuiPlaceholders::sortAttribute, this::sortOptions);
+        }
+        if (key.startsWith(SLOT_PREFIX)) {
+            return slot(session, key.substring(SLOT_PREFIX.length()));
         }
         return null;
     }
@@ -136,5 +141,27 @@ final class GuiPlaceholders {
 
     private Map<String, String> sortOptions(String dimension) {
         return configs.main().listings().sort().options(dimension);
+    }
+
+    // Slots
+
+    private @Nullable String slot(GuiSession session, String index) {
+        int slot;
+        try {
+            slot = Integer.parseInt(index);
+        } catch (NumberFormatException e) {
+            return null; // not a slot index
+        }
+
+        GuiSession.DynamicSlot drawn = session.dynamicSlot(slot);
+        if (drawn != null) {
+            return drawn.kind() != null ? drawn.kind() : "";
+        }
+
+        LayoutConfig layout = guis.layout(session.definition());
+        if (!layout.listingSlots().contains(slot)) {
+            return "";
+        }
+        return layout.availableSlots().enabled() ? BaseGui.SLOT_LOCKED : BaseGui.SLOT_EMPTY;
     }
 }

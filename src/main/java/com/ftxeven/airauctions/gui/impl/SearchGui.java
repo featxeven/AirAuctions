@@ -128,7 +128,8 @@ public final class SearchGui extends BaseGui {
             ItemConfig.Template template = render != null ? render.forType(null) : null;
             if (template != null) {
                 entries.add(new RenderEntry(template, listing.displayItem(),
-                        guis.placeholders().forListing(listing), guis.flags().forListing(viewer, scope, listing)));
+                        guis.placeholders().forListing(listing), guis.flags().forListing(viewer, scope, listing),
+                        null, slotKind(scope)));
             }
         }
         drawEntries(viewer, session, entries, layout(session).listingSlots().iterator());
@@ -184,10 +185,12 @@ public final class SearchGui extends BaseGui {
         UUID owner = owner(viewer, session);
         List<RenderEntry> entries = new ArrayList<>(page.items().size());
         for (HistoryEntry entry : page.items()) {
-            ItemConfig.Template template = listingRender.forType(historyVariant(entry, owner));
+            String variant = historyVariant(entry, owner);
+            ItemConfig.Template template = listingRender.forType(variant);
             if (template != null) {
                 entries.add(new RenderEntry(template, entry.displayItem(),
-                        guis.placeholders().forHistory(entry), guis.flags().forHistory(viewer, entry)));
+                        guis.placeholders().forHistory(entry), guis.flags().forHistory(viewer, entry),
+                        null, variant));
             }
         }
         drawEntries(viewer, session, entries, layout(session).listingSlots().iterator());

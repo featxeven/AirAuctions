@@ -12,12 +12,13 @@ public record RenderEntry(
         @Nullable ItemStack baseItem,
         Map<String, String> placeholders,
         Function<String, String> flags,
-        @Nullable String entryId
+        @Nullable String entryId,
+        @Nullable String kind
 ) {
     /**
      * For entries with no stable identity across re-renders
      */
     public RenderEntry(ItemConfig.Template template, @Nullable ItemStack baseItem, Map<String, String> placeholders, Function<String, String> flags) {
-        this(template, baseItem, placeholders, flags, null);
+        this(template, baseItem, placeholders, flags, null, null);
     }
 }

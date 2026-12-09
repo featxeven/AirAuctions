@@ -81,7 +81,8 @@ public abstract class ListingGridGui extends BaseGui {
             ItemConfig.Template template = render != null ? render.forType(null) : null;
             if (template != null) {
                 entries.add(new RenderEntry(template, listing.displayItem(),
-                        guis.placeholders().forListing(listing), guis.flags().forListing(viewer, rowScope, listing), listing.info().id()));
+                        guis.placeholders().forListing(listing), guis.flags().forListing(viewer, rowScope, listing),
+                        listing.info().id(), slotKind(rowScope)));
             }
         }
 
@@ -107,7 +108,8 @@ public abstract class ListingGridGui extends BaseGui {
             return;
         }
 
-        RenderEntry tile = new RenderEntry(availableSlots.template(), null, session.placeholders(), session.flagResolver());
+        RenderEntry tile = new RenderEntry(availableSlots.template(), null, session.placeholders(), session.flagResolver(),
+                null, SLOT_AVAILABLE);
         drawEntries(viewer, session, Collections.nCopies(remaining, tile), remainingSlots);
     }
 }
