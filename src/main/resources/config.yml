@@ -64,10 +64,15 @@ listings:
   drop-on-full-inventory: false      # Drop items at the player's feet if their inventory is full
   instant-cancel: false              # Return canceled items immediately instead of routing through expired GUI
   expired-purge-delay: 604800        # Seconds before an expired listing is purged from the expired GUI. -1 = disabled
-  expired-in-active: false           # Also list a player's expired listings in their active GUI, not only in the expired GUI.
-                                     # They keep their expired look and actions, and keep holding a listing slot (max-active)
-                                     # until claimed or purged.
   sweep-interval: 5                  # Seconds between expiry sweeps for auctions and bids
+
+  # Other listings also drawn in a player's own active GUI, after their active ones.
+  # They keep the look and actions of their own GUI. ACTIVE is always drawn and does not need listing.
+  #   EXPIRED - expired and canceled listings. They keep holding a listing slot (max-active)
+  #             until claimed or purged.
+  #   STORAGE - won bids waiting to be collected. They never hold a listing slot.
+  # Example: [EXPIRED, STORAGE]
+  show-in-active: []
 
   # --- Deletion ---
   require-delete-confirmation: true  # Require confirmation before a listing is deleted

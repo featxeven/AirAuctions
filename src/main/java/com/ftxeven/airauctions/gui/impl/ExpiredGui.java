@@ -4,7 +4,6 @@ import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
 
 public final class ExpiredGui extends ListingGridGui {
 
@@ -16,6 +15,4 @@ public final class ExpiredGui extends ListingGridGui {
     }
 
     @Override protected ListingScope scope() { return ListingScope.EXPIRED; }
-
-    @Override protected ReclaimService.ReclaimKind reclaimKind() { return ReclaimService.ReclaimKind.CLAIM; }
 }

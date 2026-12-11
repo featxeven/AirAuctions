@@ -232,11 +232,8 @@ public final class GuiManager {
         session.placeholders().put("gui", session.definition().id());
 
         renderer.prepare(viewer, session);
+        session.attachInventory(Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9));
         sessions.put(viewer.getUniqueId(), session);
-
-        Inventory inventory = Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9,
-                messenger.renderLine(viewer, settings.title(), placeholders));
-        session.attachInventory(inventory);
 
         if (previous != null) {
             previous.deactivate();
@@ -246,8 +243,9 @@ public final class GuiManager {
         }
 
         renderer.draw(viewer, session);
+        Inventory window = createWindow(viewer, session);
         syncLiveContext(viewer, session);
-        viewer.openInventory(inventory);
+        viewer.openInventory(window);
         if (fireActions) {
             runActions(settings.openActions(), viewer, session, "<open-actions>");
         }
@@ -257,6 +255,15 @@ public final class GuiManager {
     private String previousGuiPlaceholder(GuiSession session) {
         GuiContext back = session.navBack();
         return back != null ? back.screen().guiId() : "null";
+    }
+
+    private Inventory createWindow(Player viewer, GuiSession session) {
+        Inventory contents = session.inventory();
+        Inventory window = Bukkit.createInventory(null, contents.getSize(),
+                messenger.renderLine(viewer, session.definition().settings().title(), session.placeholders()));
+        window.setContents(contents.getContents());
+        session.attachInventory(window);
+        return window;
     }
 
     public void close(Player viewer) {

@@ -113,12 +113,24 @@ public final class ListingService {
 
     // Slots
 
-    // the scopes whose listings hold one of a seller's listing slots: the active ones, plus the expired ones for as
-    // long as they share the active grid
+    // every scope a player's own active GUI draws listings from: ACTIVE itself, plus whatever
+    // listings.show-in-active adds
+    public Set<ListingScope> activeGridScopes() {
+        EnumSet<ListingScope> scopes = EnumSet.of(ListingScope.ACTIVE);
+        scopes.addAll(configs.main().listings().showInActive());
+        return scopes;
+    }
+
+    // the scopes whose listings hold one of a seller's listing slots: those drawn in the active grid that the
+    // seller owns
     public Set<ListingScope> slotScopes() {
-        return configs.main().listings().expiredInActive()
-                ? EnumSet.of(ListingScope.ACTIVE, ListingScope.EXPIRED)
-                : EnumSet.of(ListingScope.ACTIVE);
+        EnumSet<ListingScope> scopes = EnumSet.noneOf(ListingScope.class);
+        for (ListingScope scope : activeGridScopes()) {
+            if (scope.ownerRole() == ListingScope.OwnerRole.SELLER) {
+                scopes.add(scope);
+            }
+        }
+        return scopes;
     }
 
     public int slotsInUse(UUID owner) {

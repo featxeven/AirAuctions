@@ -226,7 +226,7 @@ public abstract class BaseGui implements GuiRenderer.DynamicRenderer {
     // Scopes
 
     protected Set<ListingScope> activeGridScopes(GuiSession session) {
-        return isTargetView(session) ? EnumSet.of(ListingScope.ACTIVE) : services.listings().slotScopes();
+        return isTargetView(session) ? EnumSet.of(ListingScope.ACTIVE) : services.listings().activeGridScopes();
     }
 
     // the kind of the slot a listing drawn in 'scope' sits in

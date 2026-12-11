@@ -9,6 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -133,7 +134,7 @@ public final class MainConfig extends BaseConfig {
                 minAmount,
                 getBoolean(sec, "drop-on-full-inventory", false),
                 getBoolean(sec, "instant-cancel", false),
-                getBoolean(sec, "expired-in-active", false),
+                readShowInActive(sec),
                 getInt(sec, "expired-purge-delay", -1),
                 getInt(sec, "sweep-interval", 5),
                 getBoolean(sec, "require-delete-confirmation", true),
@@ -141,6 +142,13 @@ public final class MainConfig extends BaseConfig {
                 sort,
                 readLabelMap(sec.getConfigurationSection("filter.type"))
         );
+    }
+
+    // the scopes a player's own active GUI draws besides ACTIVE itself, which is always drawn
+    private Set<ListingScope> readShowInActive(ConfigurationSection sec) {
+        Set<ListingScope> scopes = enumSet(sec, "show-in-active", ListingScope.class);
+        scopes.remove(ListingScope.ACTIVE);
+        return scopes;
     }
 
     private Auctions readAuctions(ConfigurationSection sec) {
@@ -273,14 +281,22 @@ public final class MainConfig extends BaseConfig {
             int minAmount,
             boolean dropOnFullInventory,
             boolean instantCancel,
-            boolean expiredInActive,
+            Set<ListingScope> showInActive,
             int expiredPurgeDelay,
             int sweepInterval,
             boolean requireDeleteConfirmation,
             int deleteConfirmationTimeout,
             Sort sort,
             Map<String, String> filterTypes
-    ) {}
+    ) {
+        public Listings {
+            showInActive = Set.copyOf(showInActive);
+        }
+
+        public boolean showsInActive(ListingScope scope) {
+            return showInActive.contains(scope);
+        }
+    }
 
     public record ListingFlow(boolean requireConfirmation, int confirmationTimeout, boolean announceToSeller) {}
 

@@ -38,6 +38,8 @@ layout:
   listing-slots: [9-35]
 
   # How each listing is rendered inside listing-slots.
+  # Listings merged in through listings.show-in-active (expired, storage) are rendered with
+  # their own GUI's template (player/expired.yml, player/storage.yml), not this one.
   listing:
     template: row-active
 
@@ -57,7 +59,7 @@ layout:
 items:
   filler:
     template: filler
-    slots: [1-2, 6-7, 37-38, 43]
+    slots: [1-2, 6-7, 37-38]
 
   unavailable-slots:
     slots: [9-35]
@@ -125,7 +127,8 @@ items:
     template: sort-active
     slots: 41
 
-  # Bulk-claims the expired listings sharing this GUI (listings.expired-in-active: true).
+  # Bulk-claims the expired listings sharing this GUI (listings.show-in-active: [EXPIRED]).
+  # %expired_listings% is 0 when expired listings are not shown here.
   claim-all:
     slots: 42
     priority:
@@ -148,3 +151,27 @@ items:
           any:
             - "=can:claim [sound] $click"
             - "[confirm:claim_all]"
+
+  # Bulk-collects the won bids sharing this GUI (listings.show-in-active: [STORAGE]).
+  # %storage_listings% is 0 when storage listings are not shown here.
+  collect-all:
+    slots: 43
+    priority:
+      - conditions:
+          - "%storage_listings% == 0"
+        material: BLACK_STAINED_GLASS_PANE
+        hide-tooltip: true
+      - conditions:
+          - "%storage_listings% > 0"
+        material: CAULDRON
+        display-name: "<white><bold>Collect All</bold>"
+        lore:
+          - "<dark_gray>Bulk Action"
+          - " "
+          - "<gray>Collect all of your won items at once."
+          - " "
+          - "<white>Click <gray>to collect all"
+        actions:
+          any:
+            - "=can:collect [sound] $click"
+            - "[confirm:collect_all]"

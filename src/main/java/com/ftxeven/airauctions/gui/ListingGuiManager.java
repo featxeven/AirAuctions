@@ -85,15 +85,16 @@ public final class ListingGuiManager {
         return registry.layout(config);
     }
 
-    // The layout a listing in 'scope' is drawn with on this session's screen
+    // The layout a listing in 'scope' is drawn with on this session's screen. A listing drawn inside a player's
+    // active GUI is drawn the way its own GUI draws it
     public LayoutConfig layoutFor(GuiSession session, @Nullable ListingScope scope) {
         GuiConfig current = session.definition();
-        if (scope != ListingScope.EXPIRED) {
+        if (scope == null || scope == ListingScope.ACTIVE) {
             return layout(current);
         }
 
-        String id = expiredHome(current.id());
-        List<String> chain = session.originChain().stream().map(ListingGuiManager::expiredHome).toList();
+        String id = homeOf(scope, current.id());
+        List<String> chain = session.originChain().stream().map(guiId -> homeOf(scope, guiId)).toList();
         if (id.equals(current.id()) && chain.equals(session.originChain())) {
             return layout(current);
         }
@@ -102,9 +103,16 @@ public final class ListingGuiManager {
                 .orElseGet(() -> layout(current));
     }
 
-    // the screen a player's expired listings belong to when they are reached from their active one
-    private static String expiredHome(String guiId) {
-        return guiId.equals(ActiveGui.SELF_ID) ? ExpiredGui.SELF_ID : guiId;
+    // the screen a scope's listings belong to when they are reached from a player's active GUI
+    private static String homeOf(ListingScope scope, String guiId) {
+        if (!guiId.equals(ActiveGui.SELF_ID)) {
+            return guiId;
+        }
+        return switch (scope) {
+            case ACTIVE -> ActiveGui.SELF_ID;
+            case EXPIRED -> ExpiredGui.SELF_ID;
+            case STORAGE -> StorageGui.SELF_ID;
+        };
     }
 
     public ListingFlags flags() {

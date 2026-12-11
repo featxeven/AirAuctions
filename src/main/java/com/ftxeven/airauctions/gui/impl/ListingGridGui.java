@@ -17,6 +17,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Function;
 
 public abstract class ListingGridGui extends BaseGui {
 
@@ -29,14 +30,11 @@ public abstract class ListingGridGui extends BaseGui {
     /** The grid's own scope. It decides which sort dimension orders the grid. */
     protected abstract ListingScope scope();
 
-    /** Every scope this grid draws its listings from. */
+    /**
+     * Every scope this grid draws its listings from
+     */
     protected Set<ListingScope> scopes(GuiSession session) {
         return EnumSet.of(scope());
-    }
-
-    /** Override in self-view GUIs that carry a bulk-reclaim button. */
-    protected @Nullable ReclaimService.ReclaimKind reclaimKind() {
-        return null;
     }
 
     @Override
@@ -59,11 +57,36 @@ public abstract class ListingGridGui extends BaseGui {
         writeFilterCyclers(session, layout.filters(), () -> services.listings().facets(unfiltered.query()));
         writeSortCycler(session, layout.sorts(), sortDimension(scope()), sortOptions(scope()));
 
-        ReclaimService.ReclaimKind kind = reclaimKind();
-        if (kind != null && viewer.getUniqueId().equals(owner)) {
-            session.flagResolver(guis.flags().forBulkReclaim(viewer, kind,
-                    ListingQuery.owned(owner, kind.scope())));
+        if (viewer.getUniqueId().equals(owner)) {
+            installBulkReclaimFlags(viewer, session, owner);
         }
+    }
+
+    private void installBulkReclaimFlags(Player viewer, GuiSession session, UUID owner) {
+        Set<ListingScope> drawn = scopes(session);
+        List<Function<String, String>> resolvers = new ArrayList<>();
+        for (ReclaimService.ReclaimKind kind : ReclaimService.ReclaimKind.values()) {
+            if (drawn.contains(kind.scope())) {
+                resolvers.add(guis.flags().forBulkReclaim(viewer, kind, ListingQuery.owned(owner, kind.scope())));
+            }
+        }
+
+        if (resolvers.isEmpty()) {
+            return;
+        }
+        if (resolvers.size() == 1) {
+            session.flagResolver(resolvers.getFirst());
+            return;
+        }
+        session.flagResolver(key -> {
+            for (Function<String, String> resolver : resolvers) {
+                String value = resolver.apply(key);
+                if (value != null) {
+                    return value;
+                }
+            }
+            return null;
+        });
     }
 
     @Override
