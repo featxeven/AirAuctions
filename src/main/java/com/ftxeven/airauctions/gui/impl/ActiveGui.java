@@ -26,7 +26,7 @@ public final class ActiveGui extends ListingGridGui {
 
     @Override
     protected Set<ListingScope> scopes(GuiSession session) {
-        return activeGridScopes(session);
+        return services.listings().activeGridScopes();
     }
 
     @Override

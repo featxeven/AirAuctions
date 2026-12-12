@@ -85,8 +85,8 @@ public final class ListingGuiManager {
         return registry.layout(config);
     }
 
-    // The layout a listing in 'scope' is drawn with on this session's screen. A listing drawn inside a player's
-    // active GUI is drawn the way its own GUI draws it
+    // The layout a listing in 'scope' is drawn with on this session's screen. A listing drawn inside an active GUI
+    // (a player's own or a target's) is drawn the way its own GUI draws it
     public LayoutConfig layoutFor(GuiSession session, @Nullable ListingScope scope) {
         GuiConfig current = session.definition();
         if (scope == null || scope == ListingScope.ACTIVE) {
@@ -103,15 +103,16 @@ public final class ListingGuiManager {
                 .orElseGet(() -> layout(current));
     }
 
-    // the screen a scope's listings belong to when they are reached from a player's active GUI
+    // the screen a scope's listings belong to when they are reached from an active GUI
     private static String homeOf(ListingScope scope, String guiId) {
-        if (!guiId.equals(ActiveGui.SELF_ID)) {
+        boolean self = guiId.equals(ActiveGui.SELF_ID);
+        if (!self && !guiId.equals(ActiveGui.TARGET_ID)) {
             return guiId;
         }
         return switch (scope) {
-            case ACTIVE -> ActiveGui.SELF_ID;
-            case EXPIRED -> ExpiredGui.SELF_ID;
-            case STORAGE -> StorageGui.SELF_ID;
+            case ACTIVE -> guiId;
+            case EXPIRED -> self ? ExpiredGui.SELF_ID : ExpiredGui.TARGET_ID;
+            case STORAGE -> self ? StorageGui.SELF_ID : StorageGui.TARGET_ID;
         };
     }
 

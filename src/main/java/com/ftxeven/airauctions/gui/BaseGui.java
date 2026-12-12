@@ -22,7 +22,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -221,12 +220,6 @@ public abstract class BaseGui implements GuiRenderer.DynamicRenderer {
         }
         String key = selected(session, sortAttribute("history"), historySortOptions());
         return SortOptions.HISTORY.getOrDefault(key, ListingSort.NEWEST);
-    }
-
-    // Scopes
-
-    protected Set<ListingScope> activeGridScopes(GuiSession session) {
-        return isTargetView(session) ? EnumSet.of(ListingScope.ACTIVE) : services.listings().activeGridScopes();
     }
 
     // the kind of the slot a listing drawn in 'scope' sits in

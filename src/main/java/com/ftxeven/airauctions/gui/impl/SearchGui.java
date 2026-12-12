@@ -90,7 +90,7 @@ public final class SearchGui extends BaseGui {
     private void prepareListing(Player viewer, GuiSession session, LayoutConfig layout,
                                 int pageSize, @Nullable UUID owner, Source source) {
         ListingScope scope = source.scope();
-        Set<ListingScope> scopes = scopes(source, session);
+        Set<ListingScope> scopes = scopes(source);
 
         ClampedPage<Listing> clamped = queryClamped(session.page(),
                 page -> services.listings().query(buildListingQuery(session, owner, scope, scopes, pageSize, page)));
@@ -142,9 +142,8 @@ public final class SearchGui extends BaseGui {
                 .build();
     }
 
-    // searching a player's own active listings also searches the expired ones sharing their grid
-    private Set<ListingScope> scopes(Source source, GuiSession session) {
-        return source.equals(LISTING_ACTIVE) ? activeGridScopes(session) : EnumSet.of(source.scope());
+    private Set<ListingScope> scopes(Source source) {
+        return source.equals(LISTING_ACTIVE) ? services.listings().activeGridScopes() : EnumSet.of(source.scope());
     }
 
     private static @Nullable ReclaimService.ReclaimKind reclaimKindFor(Set<ListingScope> scopes) {
