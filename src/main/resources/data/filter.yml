@@ -294,6 +294,7 @@ gear:
       - music_disc_creator
       - music_disc_creator_music_box
       - music_disc_far
+      - music_disc_flurry
       - music_disc_lava_chicken
       - music_disc_mall
       - music_disc_mellohi
@@ -497,7 +498,7 @@ blocks:
       - slime_block
       - honey_block
       - tnt
-      - # Power & input
+      # Power & input
       - lever
       - oak_button
       - stone_button
@@ -507,7 +508,7 @@ blocks:
       - tripwire_hook
       - daylight_detector
       - target
-      - # Shelves (redstone‑readable database)
+      # Shelves (redstone‑readable database)
       - oak_shelf
       - spruce_shelf
       - birch_shelf
@@ -522,11 +523,11 @@ blocks:
       - crimson_shelf
       - warped_shelf
       - chiseled_bookshelf
-      - # Signal components
+      # Signal components
       - repeater
       - comparator
       - observer
-      - # Movement & mechanics
+      # Movement & mechanics
       - rail
       - powered_rail
       - detector_rail
@@ -537,7 +538,7 @@ blocks:
       - dropper
       - hopper
       - trapped_chest
-      - # Sound & interaction
+      # Sound & interaction
       - note_block
       - jukebox
       - bell
@@ -566,10 +567,10 @@ blocks:
       - potent_sulfur
       - sulfur_spike
       - cinnabar
-      - # Gourds
+      # Gourds
       - pumpkin
       - melon
-      - # Stone & Rock
+      # Stone & Rock
       - stone
       - cobblestone
       - mossy_cobblestone
@@ -590,7 +591,7 @@ blocks:
       - pale_moss_block
       - pale_moss_carpet
       - pale_hanging_moss
-      - # Logs & Wood
+      # Logs & Wood
       - oak_log
       - spruce_log
       - birch_log
@@ -606,7 +607,7 @@ blocks:
       - bamboo_block
       - creaking_heart
       - mangrove_roots
-      - # Leaves & Foliage
+      # Leaves & Foliage
       - oak_leaves
       - spruce_leaves
       - birch_leaves
@@ -621,7 +622,7 @@ blocks:
       - yellow_poplar_leaves
       - azalea_leaves
       - flowering_azalea_leaves
-      - # Plants & Nature
+      # Plants & Nature
       - cactus
       - sugar_cane
       - kelp
@@ -669,7 +670,7 @@ blocks:
       - peony
       - pitcher_plant
       - bamboo
-      - # Saplings
+      # Saplings
       - oak_sapling
       - spruce_sapling
       - birch_sapling
@@ -680,7 +681,7 @@ blocks:
       - poplar_sapling
       - mangrove_propagule
       - bamboo
-      - # Coral & Sea Life
+      # Coral & Sea Life
       - tube_coral_block
       - brain_coral_block
       - bubble_coral_block
@@ -716,13 +717,13 @@ blocks:
       - wet_sponge
       - frogspawn
       - dried_kelp_block
-      - # Sculk Family
+      # Sculk Family
       - sculk
       - sculk_vein
       - sculk_catalyst
       - sculk_shrieker
       - sculk_sensor
-      - # Nether & End
+      # Nether & End
       - glowstone
       - shroomlight
       - nether_wart_block
@@ -740,10 +741,13 @@ blocks:
       - magma_block
       - weeping_vines
       - dried_ghast
-      - # Ice & Snow
+      # Ice & Snow
       - ice
       - packed_ice
       - blue_ice
+      - brittle_ice
+      - ice_crystal
+      - icicle
       - snow_block
       - powder_snow
       # -------------------------------
@@ -1283,6 +1287,29 @@ blocks:
       - tuff_brick_slab
       - tuff_brick_wall
       - chiseled_tuff_bricks
+      # Calcite Family
+      - calcite_pillar
+      - calcite_stairs
+      - calcite_slab
+      - calcite_wall
+      - polished_calcite
+      - polished_calcite_stairs
+      - polished_calcite_slab
+      - polished_calcite_wall
+      - polished_calcite_bricks
+      - polished_calcite_brick_stairs
+      - polished_calcite_brick_slab
+      - polished_calcite_brick_wall
+      # Packed Ice & Snow Bricks
+      - packed_ice_bricks
+      - packed_ice_brick_stairs
+      - packed_ice_brick_slab
+      - packed_ice_brick_wall
+      - chiseled_packed_ice
+      - snow_bricks
+      - snow_brick_stairs
+      - snow_brick_slab
+      - snow_brick_wall
       # Quartz
       - quartz_block
       - quartz_stairs
@@ -1454,6 +1481,7 @@ misc:
       - nether_star
       - disc_fragment_5
       - honeycomb
+      - ice_ball
       # Dusts & powders
       - redstone
       - glowstone_dust
@@ -1631,6 +1659,7 @@ misc:
       - enderman_spawn_egg
       - endermite_spawn_egg
       - evoker_spawn_egg
+      - frostbite_spawn_egg
       - ghast_spawn_egg
       - guardian_spawn_egg
       - hoglin_spawn_egg
