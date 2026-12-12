@@ -22,6 +22,16 @@ public final class ConditionParser {
         return new ConditionParser(tokens).parseTopLevel();
     }
 
+    // Parses the whole slice as one arithmetic expression, failing if anything is left over
+    private static Condition.Expr parseWhole(List<Token> slice) {
+        ConditionParser parser = new ConditionParser(slice);
+        Condition.Expr expr = parser.parseArithExpr();
+        if (parser.pos != slice.size()) {
+            throw new SyntaxException("Unexpected trailing content near '" + slice.get(parser.pos).text() + "'");
+        }
+        return expr;
+    }
+
     // Grammar
 
     private Condition parseTopLevel() {
@@ -42,14 +52,70 @@ public final class ConditionParser {
     }
 
     private Condition parsePrefixForm(boolean and) {
-        List<Condition> comparisons = new ArrayList<>();
-        while (pos < tokens.size()) {
-            comparisons.add(parseComparison());
+        List<Integer> operators = new ArrayList<>();
+        for (int i = pos; i < tokens.size(); i++) {
+            if (tokens.get(i).type() == TokenType.COMPARE_OP) {
+                operators.add(i);
+            }
         }
-        if (comparisons.size() < 2) {
+        if (operators.size() < 2) {
             throw new SyntaxException((and ? "AND" : "OR") + " prefix form requires at least two comparisons");
         }
+
+        List<Condition> comparisons = new ArrayList<>(operators.size());
+        Condition.Expr left = parseSlice(pos, operators.getFirst());
+        for (int i = 0; i < operators.size(); i++) {
+            int operatorIndex = operators.get(i);
+            Condition.Operator operator = operatorOf(tokens.get(operatorIndex));
+
+            Condition.Expr right;
+            Condition.Expr next = null;
+            if (i == operators.size() - 1) {
+                right = parseSlice(operatorIndex + 1, tokens.size());
+            } else {
+                Split split = splitBetween(operatorIndex + 1, operators.get(i + 1));
+                right = split.right();
+                next = split.next();
+            }
+
+            comparisons.add(new Condition.Comparison(left, operator, right));
+            left = next;
+        }
+
+        pos = tokens.size();
         return and ? new Condition.And(comparisons) : new Condition.Or(comparisons);
+    }
+
+    private record Split(Condition.Expr right, Condition.Expr next) {}
+
+    // 'from' is the first token after one comparison operator, 'to' is the next operator. Splits what lies between
+    // into the right operand of the first comparison and the left operand of the second, preferring the longest
+    // right operand
+    private Split splitBetween(int from, int to) {
+        for (int boundary = to - 1; boundary > from; boundary--) {
+            Condition.Expr right = trySlice(from, boundary);
+            if (right == null) {
+                continue;
+            }
+            Condition.Expr next = trySlice(boundary, to);
+            if (next != null) {
+                return new Split(right, next);
+            }
+        }
+        throw new SyntaxException("Cannot tell where the comparison after '" + tokens.get(from - 1).text()
+                + "' ends and the next one begins");
+    }
+
+    private Condition.Expr parseSlice(int from, int to) {
+        return parseWhole(tokens.subList(from, to));
+    }
+
+    private Condition.Expr trySlice(int from, int to) {
+        try {
+            return parseSlice(from, to);
+        } catch (SyntaxException e) {
+            return null;
+        }
     }
 
     private Condition parseOrExpr() {
@@ -205,7 +271,10 @@ public final class ConditionParser {
     }
 
     private Condition.Operator expectCompareOp() {
-        Token t = advance();
+        return operatorOf(advance());
+    }
+
+    private static Condition.Operator operatorOf(Token t) {
         if (t.type() != TokenType.COMPARE_OP) {
             throw new SyntaxException("Expected a comparison operator, found '" + t.text() + "'");
         }
