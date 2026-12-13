@@ -11,7 +11,6 @@ import com.ftxeven.airauctions.gui.action.AmountAction;
 import com.ftxeven.airauctions.gui.action.AmountEditor;
 import com.ftxeven.airauctions.gui.config.LayoutConfig;
 import com.ftxeven.airauctions.model.BidEntry;
-import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.util.Messenger;
@@ -39,37 +38,12 @@ public final class ViewBidGui extends ListingPreviewGui {
         super.prepare(viewer, session);
         installOfferEditor(viewer, session);
 
-        String listingId = resolvedId(session);
-        if (listingId == null) {
-            return;
-        }
-
         int pageSize = Math.max(1, layout(session).bidderSlots().size());
-        HistoryEntry history = resolvedHistory(session);
-
-        ClampedPage<BidEntry> clamped;
-        if (targetListing(session) == null && history instanceof HistoryEntry.Bid settled) {
-            clamped = queryClamped(session.page(), page -> paginate(settled.bidders(), page, pageSize));
-        } else {
-            clamped = queryClamped(session.page(), page -> services.bids().bidEntries(listingId, page, pageSize));
-        }
+        ClampedPage<BidEntry> clamped = queryClamped(session.page(), page -> bidEntries(session, page, pageSize));
 
         session.attribute(ATTR_PAGE_RESULT, clamped.result());
         session.page(clamped.page());
         session.totalPages(clamped.result().totalPages());
-    }
-
-    private static PageResult<BidEntry> paginate(List<BidEntry> entries, int requestedPage, int pageSize) {
-        long total = entries.size();
-        if (total == 0) {
-            return PageResult.empty(requestedPage);
-        }
-
-        int totalPages = Math.max(1, (int) Math.ceil(total / (double) pageSize));
-        int page = Math.clamp(requestedPage, 1, totalPages);
-        int from = (page - 1) * pageSize;
-        int to = Math.min(from + pageSize, entries.size());
-        return new PageResult<>(entries.subList(from, to), page, totalPages, total);
     }
 
     private void installOfferEditor(Player viewer, GuiSession session) {

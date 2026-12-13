@@ -10,11 +10,13 @@ import com.ftxeven.airauctions.database.query.HistoryQuery;
 import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.database.query.TransactionKind;
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
+import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,27 +44,42 @@ public final class HistoryService {
     }
 
     public Optional<HistoryEntry> find(String listingId, Instant completedAt) {
-        return database.history().find(listingId, completedAt);
+        return cache.entry(listingId, completedAt, () -> database.history().find(listingId, completedAt));
     }
 
-    public void record(HistoryEntry entry) {
-        int maxHistory = configs.main().listings().maxHistory();
+    // the final ledger of a concluded bid, highest offer first
+    public PageResult<BidEntry> bidEntries(HistoryEntry.Bid entry, int page, int pageSize) {
         HistoryEntry.Info info = entry.info();
+        List<BidEntry> ledger = cache.ledger(info.id(), info.completedAt(),
+                () -> database.history().bidEntries(info.id(), info.completedAt()));
+        return PageResult.of(ledger, page, pageSize);
+    }
 
+    public void record(HistoryEntry.Auction auction) {
+        persist(auction.info(), () -> database.history().append(auction));
+    }
+
+    // a bid is only ever recorded together with its ledger
+    public void record(HistoryEntry.Bid bid, List<BidEntry> bidEntries) {
+        persist(bid.info(), () -> database.history().append(bid, bidEntries));
+    }
+
+    private void persist(HistoryEntry.Info info, Runnable append) {
         writes.append(() -> {
-            try {
-                database.history().append(entry);
-                if (maxHistory > 0) {
-                    database.history().trim(info.seller(), maxHistory);
-                    if (!info.buyer().equals(info.seller())) {
-                        database.history().trim(info.buyer(), maxHistory);
-                    }
-                }
-            } catch (Exception e) {
-                throw new Exception("Could not record history entry for listing " + info.id(), e);
-            }
+            append.run();
             cache.invalidateAll();
         });
+
+        int maxHistory = configs.main().listings().maxHistory();
+        if (maxHistory > 0) {
+            writes.append(() -> {
+                database.history().trim(info.seller(), maxHistory);
+                if (!info.buyer().equals(info.seller())) {
+                    database.history().trim(info.buyer(), maxHistory);
+                }
+                cache.invalidateAll();
+            });
+        }
     }
 
     public Map<String, Double> spent(UUID player, @Nullable Instant since) {

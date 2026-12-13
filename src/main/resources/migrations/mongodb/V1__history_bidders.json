@@ -1,0 +1,10 @@
+{
+  "collections": [
+    {
+      "name": "{prefix}history",
+      "indexes": [
+        { "keys": { "listingId": 1, "completedAt": 1 } }
+      ]
+    }
+  ]
+}

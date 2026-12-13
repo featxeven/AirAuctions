@@ -2,9 +2,11 @@ package com.ftxeven.airauctions.gui.impl;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
+import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.gui.BaseGui;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.config.LayoutConfig;
+import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
@@ -89,5 +91,16 @@ public abstract class ListingPreviewGui extends BaseGui {
         }
         HistoryEntry history = resolvedHistory(session);
         return history != null ? history.info().economy() : null;
+    }
+
+    /** the bid ledger of whichever record this screen shows: the live listing, or its settled history entry */
+    protected PageResult<BidEntry> bidEntries(GuiSession session, int page, int pageSize) {
+        Listing listing = targetListing(session);
+        if (listing != null) {
+            return services.bids().bidEntries(listing.info().id(), page, pageSize);
+        }
+        return resolvedHistory(session) instanceof HistoryEntry.Bid settled
+                ? services.history().bidEntries(settled, page, pageSize)
+                : PageResult.empty(page);
     }
 }

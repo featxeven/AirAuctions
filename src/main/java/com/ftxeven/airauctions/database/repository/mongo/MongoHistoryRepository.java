@@ -23,6 +23,8 @@ import static com.mongodb.client.model.Filters.eq;
 
 public final class MongoHistoryRepository implements HistoryRepository {
 
+    private static final Bson WITHOUT_LEDGER = Projections.exclude(MongoBidEntries.FIELD);
+
     private final MongoCollection<Document> history;
 
     public MongoHistoryRepository(MongoDatabase database, String tablePrefix) {
@@ -42,6 +44,7 @@ public final class MongoHistoryRepository implements HistoryRepository {
 
         List<HistoryEntry> items = new ArrayList<>();
         for (Document doc : history.find(filter)
+                .projection(WITHOUT_LEDGER)
                 .sort(buildSort(query.sort()))
                 .skip((page - 1) * query.pageSize())
                 .limit(query.pageSize())) {
@@ -60,53 +63,36 @@ public final class MongoHistoryRepository implements HistoryRepository {
     }
 
     @Override
-    public void append(HistoryEntry entry) {
-        HistoryEntry.Info info = entry.info();
+    public void append(HistoryEntry.Auction auction) {
+        history.insertOne(baseDocument(auction, auction.price())
+                .append("price", auction.price())
+                .append("startingPrice", null)
+                .append("finalPrice", null)
+                .append("totalBidders", null));
+    }
 
-        double sortPrice = switch (entry) {
-            case HistoryEntry.Auction auction -> auction.price();
-            case HistoryEntry.Bid bid -> bid.finalPrice();
-        };
-
-        Document doc = new Document()
-                .append("listingId", info.id())
-                .append("listingType", entry.type().name())
-                .append("seller", info.seller().toString())
-                .append("buyer", info.buyer().toString())
-                .append("item", new Binary(ItemSerializer.serialize(info.item())))
-                .append("amount", info.amount())
-                .append("economy", info.economy())
-                .append("fee", info.fee())
-                .append("tax", info.tax())
-                .append("category", info.category())
-                .append("searchName", info.searchName())
-                .append("createdAt", Date.from(info.createdAt()))
-                .append("completedAt", Date.from(info.completedAt()))
-                .append("sortPrice", sortPrice);
-
-        switch (entry) {
-            case HistoryEntry.Auction auction -> doc.append("price", auction.price())
-                    .append("startingPrice", null)
-                    .append("finalPrice", null)
-                    .append("totalBidders", null);
-            case HistoryEntry.Bid bid -> doc.append("price", null)
-                    .append("startingPrice", bid.startingPrice())
-                    .append("finalPrice", bid.finalPrice())
-                    .append("totalBidders", bid.totalBidders())
-                    .append("bidEntries", bid.bidders().stream()
-                            .map(e -> new Document("bidder", e.bidder().toString())
-                                    .append("offer", e.offer())
-                                    .append("totalOffers", e.totalOffers()))
-                            .toList());
-        }
-
-        history.insertOne(doc);
+    @Override
+    public void append(HistoryEntry.Bid bid, List<BidEntry> bidEntries) {
+        history.insertOne(baseDocument(bid, bid.finalPrice())
+                .append("price", null)
+                .append("startingPrice", bid.startingPrice())
+                .append("finalPrice", bid.finalPrice())
+                .append("totalBidders", bid.totalBidders())
+                .append(MongoBidEntries.FIELD, MongoBidEntries.toDocuments(bidEntries)));
     }
 
     @Override
     public Optional<HistoryEntry> find(String listingId, Instant completedAt) {
-        Document doc = history.find(Filters.and(eq("listingId", listingId), eq("completedAt", Date.from(completedAt)))).first();
+        Document doc = history.find(entryFilter(listingId, completedAt)).projection(WITHOUT_LEDGER).first();
         return doc != null ? Optional.of(mapEntry(doc)) : Optional.empty();
+    }
+
+    @Override
+    public List<BidEntry> bidEntries(String listingId, Instant completedAt) {
+        Document doc = history.find(entryFilter(listingId, completedAt))
+                .projection(Projections.include(MongoBidEntries.FIELD))
+                .first();
+        return doc != null ? MongoBidEntries.ranked(doc) : List.of();
     }
 
     @Override
@@ -181,6 +167,8 @@ public final class MongoHistoryRepository implements HistoryRepository {
         return MongoMetadataResync.run(history, resolver);
     }
 
+    // Query building
+
     private Bson buildFilter(HistoryQuery query) {
         BsonFilter filter = new BsonFilter();
         if (query.player() != null) {
@@ -209,18 +197,40 @@ public final class MongoHistoryRepository implements HistoryRepository {
         return sort.ascending() ? Sorts.ascending(field) : Sorts.descending(field);
     }
 
+    private static Bson entryFilter(String listingId, Instant completedAt) {
+        return Filters.and(eq("listingId", listingId), eq("completedAt", Date.from(completedAt)));
+    }
+
+    // Row mapping
+
+    // the fields every history document has, whatever kind of entry it is
+    private static Document baseDocument(HistoryEntry entry, double sortPrice) {
+        HistoryEntry.Info info = entry.info();
+        return new Document()
+                .append("listingId", info.id())
+                .append("listingType", entry.type().name())
+                .append("seller", info.seller().toString())
+                .append("buyer", info.buyer().toString())
+                .append("item", new Binary(ItemSerializer.serialize(info.item())))
+                .append("amount", info.amount())
+                .append("economy", info.economy())
+                .append("fee", info.fee())
+                .append("tax", info.tax())
+                .append("category", info.category())
+                .append("searchName", info.searchName())
+                .append("createdAt", Date.from(info.createdAt()))
+                .append("completedAt", Date.from(info.completedAt()))
+                .append("sortPrice", sortPrice);
+    }
+
     private HistoryEntry mapEntry(Document doc) {
         HistoryEntry.Info info = mapInfo(doc);
 
         if ("AUCTION".equals(doc.getString("listingType"))) {
             return new HistoryEntry.Auction(info, doc.getDouble("price"));
         }
-
-        List<BidEntry> bidders = doc.getList("bidEntries", Document.class, List.of()).stream()
-                .map(e -> new BidEntry(UUID.fromString(e.getString("bidder")), e.getDouble("offer"), e.getInteger("totalOffers")))
-                .toList();
         return new HistoryEntry.Bid(info, doc.getDouble("startingPrice"), doc.getDouble("finalPrice"),
-                doc.getInteger("totalBidders"), bidders);
+                doc.getInteger("totalBidders"));
     }
 
     private HistoryEntry.Info mapInfo(Document doc) {

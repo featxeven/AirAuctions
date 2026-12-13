@@ -318,7 +318,7 @@ public final class BidService {
         history.record(new HistoryEntry.Bid(
                 new HistoryEntry.Info(info.id(), info.seller(), winner, info.item(), info.amount(), info.economy(),
                         info.fee(), tax, info.category(), info.searchName(), info.createdAt(), endedAt.get()),
-                bid.startingPrice(), bid.currentPrice(), bid.totalBidders(), bidders));
+                bid.startingPrice(), bid.currentPrice(), bid.totalBidders()), bidders);
 
         settleDelivery(info, bid, bidders, winner, payout, tax, endedAt.get());
     }
