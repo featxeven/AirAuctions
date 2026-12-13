@@ -15,6 +15,14 @@ public final class Permissions {
         return command(key) + ".others";
     }
 
+    public static String commandAll(String key) {
+        return command(key) + ".all";
+    }
+
+    public static String commandServer(String key) {
+        return command(key) + ".server";
+    }
+
     public static final class Bypass {
 
         public static final String GAMEMODES = "airauctions.bypass.gamemodes";

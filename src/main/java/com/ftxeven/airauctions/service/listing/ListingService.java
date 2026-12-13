@@ -275,7 +275,7 @@ public final class ListingService {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("amount", String.valueOf(info.amount()));
         ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
-        placeholders.put("admin", adminDisplayName(admin));
+        placeholders.put("player", adminDisplayName(admin));
         messenger.send(info.seller(), configs.lang().get("listings.delete.notify-seller"), placeholders);
     }
 

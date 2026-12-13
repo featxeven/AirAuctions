@@ -63,6 +63,15 @@ public final class MongoPlayerRepository implements PlayerRepository {
     }
 
     @Override
+    public Set<UUID> findAllUuids() {
+        Set<UUID> uuids = new LinkedHashSet<>();
+        for (Document doc : players.find().projection(Projections.include("_id"))) {
+            uuids.add(UUID.fromString(doc.getString("_id")));
+        }
+        return uuids;
+    }
+
+    @Override
     public void upsert(UUID uuid, String name, PlayerData.Skin skin) {
         Document setFields = new Document("name", name);
         Document setOnInsertFields = new Document()

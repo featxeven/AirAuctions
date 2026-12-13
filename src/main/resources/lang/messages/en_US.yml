@@ -203,7 +203,7 @@ listings:
 
     success: "<ref:prefix> <green>Listing <gold>#%id%</gold> deleted. <gray>(<aqua>x%amount% %item%</aqua> by <white>%seller%</white>)"
     # Sent to the seller when an admin deletes their listing.
-    notify-seller: "<ref:prefix> <red>Your listing <gray>(<aqua>x%amount% %item%</aqua>)</gray> was deleted by <dark_red>%admin%</dark_red>."
+    notify-seller: "<ref:prefix> <red>Your listing <gray>(<aqua>x%amount% %item%</aqua>)</gray> was deleted by <dark_red>%player%</dark_red>."
 
   # --------------------------------------------------
   # LISTINGS - SLOTS  (admin)
@@ -213,12 +213,18 @@ listings:
       invalid-amount: "<ref:prefix> <red>That's an invalid amount. <gray>Enter a whole number greater than 0."
 
     give:
-      success-admin: "<ref:prefix> <green>Gave <white>%amount%</white> extra slot(s) to <white>%player%</white>. <gray>(Bonus: <white>%extra%</white> | Total: <white>%total%</white>)"
-      success-player: "<ref:prefix> <white>%admin%</white> <gray>gave you <white>%amount%</white> extra slot(s). <gray>(Bonus: <white>%extra%</white> | Total: <white>%total%</white>)"
+      self: "<ref:prefix> <gray>Added <white>%amount%</white> extra slot(s) to your listing limit. <dark_gray>(<gray>Bonus: <white>%extra%</white> <dark_gray>| <gray>Total: <white>%total%<dark_gray>)"
+      other: "<ref:prefix> <gray>Added <white>%amount%</white> extra slot(s) to <white>%target%</white>'s listing limit. <dark_gray>(<gray>Bonus: <white>%extra%</white> <dark_gray>| <gray>Total: <white>%total%<dark_gray>)"
+      online: "<ref:prefix> <gray>Added <white>%amount%</white> extra slot(s) to all online players."
+      all: "<ref:prefix> <gray>Added <white>%amount%</white> extra slot(s) to all players."
+      by: "<ref:prefix> <gray><white>%player%</white> added <white>%amount%</white> extra slot(s) to your listing limit. <dark_gray>(<gray>Bonus: <white>%extra%</white> <dark_gray>| <gray>Total: <white>%total%<dark_gray>)"
 
     take:
-      success-admin: "<ref:prefix> <green>Took <white>%amount%</white> extra slot(s) from <white>%player%</white>. <gray>(Bonus: <white>%extra%</white> | Total: <white>%total%</white>)"
-      success-player: "<ref:prefix> <white>%admin%</white> <gray>took <white>%amount%</white> extra slot(s). <gray>(Bonus: <white>%extra%</white> | Total: <white>%total%</white>)"
+      self: "<ref:prefix> <gray>Removed <white>%amount%</white> extra slot(s) from your listing limit. <dark_gray>(<gray>Bonus: <white>%extra%</white> <dark_gray>| <gray>Total: <white>%total%<dark_gray>)"
+      other: "<ref:prefix> <gray>Removed <white>%amount%</white> extra slot(s) from <white>%target%</white>'s listing limit. <dark_gray>(<gray>Bonus: <white>%extra%</white> <dark_gray>| <gray>Total: <white>%total%<dark_gray>)"
+      online: "<ref:prefix> <gray>Removed up to <white>%amount%</white> extra slot(s) from all online players."
+      all: "<ref:prefix> <gray>Removed up to <white>%amount%</white> extra slot(s) from all players."
+      by: "<ref:prefix> <red><white>%player%</white> removed <white>%amount%</white> extra slot(s) from your listing limit. <dark_gray>(<gray>Bonus: <white>%extra%</white> <dark_gray>| <gray>Total: <white>%total%<dark_gray>)"
 
 # --------------------------------------------------
 # AUCTIONS
@@ -341,7 +347,7 @@ bids:
   end:
     errors:
       # Sent to online bidders when an admin deletes the listing.
-      deleted: "<ref:prefix> <red>Your bid for <white>x%amount% %item%</white> was deleted by <white>%admin%</white>. <gray>Refunded: %refund%"
+      deleted: "<ref:prefix> <red>Your bid for <white>x%amount% %item%</white> was deleted by <white>%player%</white>. <gray>Refunded: %refund%"
 
     winner:
       - "<ref:prefix> <green>You won the bid! <gray>(<aqua>x%amount% %item%</aqua> from <white>%seller%</white>)"

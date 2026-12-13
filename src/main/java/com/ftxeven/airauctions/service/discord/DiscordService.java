@@ -128,8 +128,8 @@ public final class DiscordService {
 
     private void deleted(Listing.Info info, double price, CommandSender admin) {
         Map<String, String> placeholders = commonPlaceholders(info);
-        placeholders.put("player", players.name(info.seller()));
-        placeholders.put("admin", CommandDispatch.senderName(admin, configs.lang().get("general.console-name").getFirst()));
+        placeholders.put("target", players.name(info.seller()));
+        placeholders.put("player", CommandDispatch.senderName(admin, configs.lang().get("general.console-name").getFirst()));
         economy.formatInto(placeholders, "price", info.economy(), price);
         fire(events().listingDeleted(), placeholders);
     }

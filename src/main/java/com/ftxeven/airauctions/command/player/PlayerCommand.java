@@ -7,6 +7,7 @@ import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.core.command.CommandRegistry;
 import com.ftxeven.airauctions.core.command.DurationUnits;
 import com.ftxeven.airauctions.core.command.RootCommand;
+import com.ftxeven.airauctions.command.Selectors;
 import com.ftxeven.airauctions.core.command.Shortcuts;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.airauctions.core.gui.GuiManager;
@@ -33,10 +34,10 @@ public final class PlayerCommand implements CommandExecutor, TabCompleter, Liste
     private final CommandRegistry registry;
     private final CommandDispatcher dispatcher;
 
-    public PlayerCommand(AirAuctions plugin, TabCompleteEngine tabComplete, DurationUnits durationUnits) {
+    public PlayerCommand(AirAuctions plugin, TabCompleteEngine tabComplete, DurationUnits durationUnits, Selectors selectors) {
         this.plugin = plugin;
         this.registry = new CommandRegistry()
-                .register(new SubSlots(plugin.configs(), plugin.messenger(), plugin.services(), tabComplete))
+                .register(new SubSlots(plugin.configs(), plugin.messenger(), plugin.services(), tabComplete, selectors))
                 .register(new SubSell(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete))
                 .register(new SubBid(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete, durationUnits))
                 .register(new SubDelete(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete))

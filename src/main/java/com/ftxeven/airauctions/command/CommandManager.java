@@ -36,7 +36,8 @@ public final class CommandManager {
     private void registerPlayerCommand() {
         RootCommand main = plugin.configs().commands().main();
         DurationUnits durationUnits = new DurationUnits(() -> plugin.configs().commands().durationUnits());
-        PlayerCommand executor = new PlayerCommand(plugin, buildTabCompleteEngine(durationUnits), durationUnits);
+        Selectors selectors = new Selectors(() -> plugin.configs().commands().selectors());
+        PlayerCommand executor = new PlayerCommand(plugin, buildTabCompleteEngine(durationUnits, selectors), durationUnits, selectors);
 
         registry.register(main.name(), main.aliases(), executor);
         registerShortcuts(executor);
@@ -55,8 +56,8 @@ public final class CommandManager {
         return plugin.configs().commands().shortcuts().get(key);
     }
 
-    private TabCompleteEngine buildTabCompleteEngine(DurationUnits durationUnits) {
-        TabSourceRegistry sources = TabSources.build(plugin.services(), durationUnits);
+    private TabCompleteEngine buildTabCompleteEngine(DurationUnits durationUnits, Selectors selectors) {
+        TabSourceRegistry sources = TabSources.build(plugin.services(), durationUnits, selectors);
         ConditionEvaluator conditions = new ConditionEvaluator(plugin.getLogger()::warning);
         return new TabCompleteEngine(sources, conditions);
     }

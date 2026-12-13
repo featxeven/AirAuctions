@@ -129,6 +129,21 @@ public final class SqlPlayerRepository implements PlayerRepository {
         return uuids;
     }
 
+    @Override
+    public Set<UUID> findAllUuids() {
+        Set<UUID> uuids = new LinkedHashSet<>();
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("SELECT uuid FROM " + playersTable);
+             ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                uuids.add(UUID.fromString(result.getString("uuid")));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not load all player UUIDs", e);
+        }
+        return uuids;
+    }
+
     private static String escapeLike(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }

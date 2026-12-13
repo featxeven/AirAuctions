@@ -460,7 +460,7 @@ public final class BidService {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("amount", String.valueOf(info.amount()));
         ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
-        placeholders.put("admin", listings.adminDisplayName(admin));
+        placeholders.put("player", listings.adminDisplayName(admin));
         economy.formatInto(placeholders, "refund", info.economy(), bid.currentPrice());
         messenger.send(bidder, configs.lang().get("bids.end.errors.deleted"), placeholders);
     }

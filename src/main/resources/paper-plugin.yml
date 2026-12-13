@@ -66,6 +66,8 @@ permissions:
       airauctions.command.bid: true
       airauctions.command.delete: true
       airauctions.command.slots: true
+      airauctions.command.slots.all: true
+      airauctions.command.slots.server: true
       airauctions.command.storage: true
       airauctions.command.storage.others: true
       airauctions.command.listings: true
@@ -91,6 +93,14 @@ permissions:
 
   airauctions.command.slots:
     description: Allows giving or taking extra listing slots from players.
+    default: op
+
+  airauctions.command.slots.all:
+    description: Allows giving or taking extra listing slots from all online players.
+    default: op
+
+  airauctions.command.slots.server:
+    description: Allows giving or taking extra listing slots from all players, online or offline.
     default: op
 
   airauctions.command.storage:

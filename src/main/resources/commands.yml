@@ -37,6 +37,14 @@ duration-units:
     ticks: 12096000
 
 # --------------------------------------------------
+# SELECTORS
+# Reusable selector tokens referenced in tab-complete sources.
+# --------------------------------------------------
+selectors:
+  all: "@a"      # All online players
+  server: "@s"   # All players (including from database)
+
+# --------------------------------------------------
 # MAIN COMMAND
 # Requires restart to reflect changes.
 # --------------------------------------------------
@@ -161,7 +169,7 @@ subcommands:
     enabled: true
     name: "slots"
     aliases: []
-    usage: "/%label% %sublabel% <action> <amount> [player]"
+    usage: "/%label% %sublabel% <action> <player> <amount>"
     actions:
       give: "give"
       take: "take"
@@ -170,8 +178,12 @@ subcommands:
         sources: [ACTIONS]
         requires: airauctions.command.slots
       2:
-        sources: [1, 5, 10, 25, 50]
-        requires: airauctions.command.slots
+        - sources: [ONLINE_PLAYERS:20]
+          requires: airauctions.command.slots
+        - sources: [SELECTOR:all]
+          requires: airauctions.command.slots.all
+        - sources: [SELECTOR:server]
+          requires: airauctions.command.slots.server
       3:
-        sources: [ONLINE_PLAYERS:20]
+        sources: [1, 5, 10, 25, 50]
         requires: airauctions.command.slots

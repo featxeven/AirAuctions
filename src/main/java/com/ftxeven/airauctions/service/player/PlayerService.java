@@ -47,6 +47,10 @@ public final class PlayerService {
         return database.players().findByNamePrefix(prefix);
     }
 
+    public Set<UUID> allUuids() {
+        return database.players().findAllUuids();
+    }
+
     // Join handling
 
     public void handleJoin(Player player, Runnable afterJoin) {

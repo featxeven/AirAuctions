@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface PlayerRepository {
@@ -17,6 +18,8 @@ public interface PlayerRepository {
     Map<UUID, PlayerData> findAll(Collection<UUID> uuids);
 
     List<UUID> findByNamePrefix(String prefix);
+
+    Set<UUID> findAllUuids();
 
     void upsert(UUID uuid, String name, PlayerData.Skin skin);
 

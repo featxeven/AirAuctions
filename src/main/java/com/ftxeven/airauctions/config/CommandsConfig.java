@@ -3,6 +3,7 @@ package com.ftxeven.airauctions.config;
 import com.ftxeven.airauctions.core.command.DurationUnits.DurationUnit;
 import com.ftxeven.airauctions.core.command.DynamicCommand;
 import com.ftxeven.airauctions.core.command.RootCommand;
+import com.ftxeven.airauctions.command.Selectors;
 import com.ftxeven.airauctions.core.command.Shortcuts.Shortcut;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabPosition;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabPosition.CopyPosition;
@@ -18,6 +19,7 @@ public final class CommandsConfig extends BaseConfig {
 
     private volatile Map<String, Shortcut> shortcuts;
     private volatile Map<String, DurationUnit> durationUnits;
+    private volatile Map<String, String> selectors;
     private volatile RootCommand main;
     private volatile Map<String, DynamicCommand> subcommands;
 
@@ -29,11 +31,13 @@ public final class CommandsConfig extends BaseConfig {
     protected void read(ConfigurationSection yaml) {
         Map<String, Shortcut> newShortcuts = readShortcuts(yaml.getConfigurationSection("shortcuts"));
         Map<String, DurationUnit> newDurationUnits = readDurationUnits(yaml.getConfigurationSection("duration-units"));
+        Map<String, String> newSelectors = readSelectors(yaml.getConfigurationSection("selectors"));
         RootCommand newMain = readMain(yaml.getConfigurationSection("main"));
         Map<String, DynamicCommand> newSubcommands = readSubcommands(yaml.getConfigurationSection("subcommands"));
 
         shortcuts = newShortcuts;
         durationUnits = newDurationUnits;
+        selectors = newSelectors;
         main = newMain;
         subcommands = newSubcommands;
     }
@@ -44,6 +48,11 @@ public final class CommandsConfig extends BaseConfig {
 
     public Map<String, DurationUnit> durationUnits() {
         return durationUnits;
+    }
+
+    /** selector key ("all", "server") to the token typed in commands, e.g. "@a" */
+    public Map<String, String> selectors() {
+        return selectors;
     }
 
     public RootCommand main() {
@@ -106,6 +115,23 @@ public final class CommandsConfig extends BaseConfig {
             units.put(key, new DurationUnit(ticks));
         }
         return Collections.unmodifiableMap(units);
+    }
+
+    private Map<String, String> readSelectors(ConfigurationSection sec) {
+        sec = orEmpty(sec);
+        Map<String, String> tokens = new LinkedHashMap<>();
+        tokens.put(Selectors.ALL, readSelectorToken(sec, Selectors.ALL, "@a"));
+        tokens.put(Selectors.SERVER, readSelectorToken(sec, Selectors.SERVER, "@s"));
+        return Collections.unmodifiableMap(tokens);
+    }
+
+    private String readSelectorToken(ConfigurationSection sec, String key, String fallback) {
+        String token = getString(sec, key, fallback).trim();
+        if (token.isEmpty() || token.contains(" ")) {
+            plugin.getLogger().warning("Selector '" + key + "' in " + fileName() + " must be a single word, using " + fallback);
+            return fallback;
+        }
+        return token;
     }
 
     private RootCommand readMain(ConfigurationSection sec) {
