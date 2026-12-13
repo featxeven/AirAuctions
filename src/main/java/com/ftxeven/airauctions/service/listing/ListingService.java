@@ -121,21 +121,12 @@ public final class ListingService {
         return scopes;
     }
 
-    // the scopes whose listings hold one of a seller's listing slots: those drawn in the active grid that the
-    // seller owns
-    public Set<ListingScope> slotScopes() {
-        EnumSet<ListingScope> scopes = EnumSet.noneOf(ListingScope.class);
-        for (ListingScope scope : activeGridScopes()) {
-            if (scope.ownerRole() == ListingScope.OwnerRole.SELLER) {
-                scopes.add(scope);
-            }
-        }
-        return scopes;
-    }
-
+    // a listing holds one of a player's listing slots for as long as it is drawn in their active grid, so slots are
+    // counted over exactly the scopes that grid draws. Each scope finds its owner its own way (the seller for
+    // ACTIVE and EXPIRED, the winning bidder for STORAGE), which ListingCache resolves per scope
     public int slotsInUse(UUID owner) {
         ListingQuery.Builder query = ListingQuery.builder(ListingScope.ACTIVE, 1).owner(owner);
-        slotScopes().forEach(query::include);
+        activeGridScopes().forEach(query::include);
         return cache.listings().count(bounded(query.build()));
     }
 

@@ -68,9 +68,10 @@ listings:
 
   # Other listings also drawn in a player's own active GUI, after their active ones.
   # They keep the look and actions of their own GUI. ACTIVE is always drawn and does not need listing.
-  #   EXPIRED - expired and canceled listings. They keep holding a listing slot (max-active)
-  #             until claimed or purged.
-  #   STORAGE - won bids waiting to be collected. They never hold a listing slot.
+  #   EXPIRED - expired and canceled listings.
+  #   STORAGE - won bids waiting to be collected.
+  # Every scope listed here holds one of the player's listing slots (max-active)
+  # until it is claimed, collected or purged.
   # Example: [EXPIRED, STORAGE]
   show-in-active: []
 
