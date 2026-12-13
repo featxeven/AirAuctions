@@ -310,7 +310,8 @@ public final class GuiManager {
         ScreenState currentLive = ScreenState.liveStateOf(current);
         ScreenState restored = ForwardNavigation.resolveForwardState(navContext, back.screen(), currentLive, ForwardNavigation.parse("", navContext));
 
-        OpenOptions options = OpenOptions.forScreen(back.flagResolver(), back.screen(), restored, back.previous(), back.originChain());
+        OpenOptions options = OpenOptions.forScreen(back.flagResolver(), back.screen(), restored,
+                back.previous(), back.originChain(), back.arguments());
         open(viewer, back.screen().guiId(), new LinkedHashMap<>(current.placeholders()), options);
     }
 

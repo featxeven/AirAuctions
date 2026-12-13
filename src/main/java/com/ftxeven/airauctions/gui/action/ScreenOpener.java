@@ -25,7 +25,7 @@ public final class ScreenOpener {
         GuiSession current = context.session();
         ScreenKey currentScreen = current.screenKey();
         ScreenKey forwardScreen = new ScreenKey(guiId, currentScreen.target());
-        GuiContext backLink = new GuiContext(currentScreen, current.originChain(), current.flagResolver(), current.navBack());
+        GuiContext backLink = current.backLink();
 
         ForwardNavigation.Parsed parsed = ForwardNavigation.parse(args, context);
         ScreenState currentLive = ScreenState.liveStateOf(current);

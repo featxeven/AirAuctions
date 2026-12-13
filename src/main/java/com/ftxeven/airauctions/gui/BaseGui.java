@@ -94,7 +94,7 @@ public abstract class BaseGui implements GuiRenderer.DynamicRenderer {
         return isTargetView(session) ? requireTarget(session) : viewer.getUniqueId();
     }
 
-    public static final String ATTR_LISTING_ID = "target-listing-id";
+    public static final String ATTR_LISTING_ID = GuiSession.ARGUMENT_PREFIX + "target-listing-id";
 
     private static final String ATTR_TARGET_LISTING = "target-listing-resolved";
     private static final String ATTR_TARGET_SCOPE = "target-listing-scope";

@@ -16,8 +16,8 @@ import java.time.Instant;
 
 public abstract class ListingPreviewGui extends BaseGui {
 
-    public static final String ATTR_HISTORY_ID = "preview-history-id";
-    public static final String ATTR_HISTORY_COMPLETED_AT = "preview-history-completed-at";
+    public static final String ATTR_HISTORY_ID = GuiSession.ARGUMENT_PREFIX + "preview-history-id";
+    public static final String ATTR_HISTORY_COMPLETED_AT = GuiSession.ARGUMENT_PREFIX + "preview-history-completed-at";
 
     private static final String ATTR_HISTORY = "preview-history";
 

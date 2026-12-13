@@ -3,6 +3,7 @@ package com.ftxeven.airauctions.database.repository.mongo;
 import com.ftxeven.airauctions.database.query.*;
 import com.ftxeven.airauctions.database.repository.HistoryRepository;
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
+import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.util.ItemSerializer;
 import com.mongodb.client.MongoCollection;
@@ -91,7 +92,12 @@ public final class MongoHistoryRepository implements HistoryRepository {
             case HistoryEntry.Bid bid -> doc.append("price", null)
                     .append("startingPrice", bid.startingPrice())
                     .append("finalPrice", bid.finalPrice())
-                    .append("totalBidders", bid.totalBidders());
+                    .append("totalBidders", bid.totalBidders())
+                    .append("bidEntries", bid.bidders().stream()
+                            .map(e -> new Document("bidder", e.bidder().toString())
+                                    .append("offer", e.offer())
+                                    .append("totalOffers", e.totalOffers()))
+                            .toList());
         }
 
         history.insertOne(doc);
@@ -209,7 +215,12 @@ public final class MongoHistoryRepository implements HistoryRepository {
         if ("AUCTION".equals(doc.getString("listingType"))) {
             return new HistoryEntry.Auction(info, doc.getDouble("price"));
         }
-        return new HistoryEntry.Bid(info, doc.getDouble("startingPrice"), doc.getDouble("finalPrice"), doc.getInteger("totalBidders"));
+
+        List<BidEntry> bidders = doc.getList("bidEntries", Document.class, List.of()).stream()
+                .map(e -> new BidEntry(UUID.fromString(e.getString("bidder")), e.getDouble("offer"), e.getInteger("totalOffers")))
+                .toList();
+        return new HistoryEntry.Bid(info, doc.getDouble("startingPrice"), doc.getDouble("finalPrice"),
+                doc.getInteger("totalBidders"), bidders);
     }
 
     private HistoryEntry.Info mapInfo(Document doc) {

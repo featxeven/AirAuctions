@@ -3,6 +3,7 @@ package com.ftxeven.airauctions.model;
 import org.bukkit.inventory.ItemStack;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public sealed interface HistoryEntry {
@@ -46,11 +47,16 @@ public sealed interface HistoryEntry {
             double price
     ) implements HistoryEntry {}
 
-    /** written once, only when a bid ends with a winner */
+    /** written once, only when a bid ends with a winner. 'bidders' is its final ledger, highest offer first */
     record Bid(
             Info info,
             double startingPrice,
             double finalPrice,
-            int totalBidders
-    ) implements HistoryEntry {}
+            int totalBidders,
+            List<BidEntry> bidders
+    ) implements HistoryEntry {
+        public Bid {
+            bidders = List.copyOf(bidders);
+        }
+    }
 }

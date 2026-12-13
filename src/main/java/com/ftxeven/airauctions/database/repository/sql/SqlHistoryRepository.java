@@ -3,6 +3,7 @@ package com.ftxeven.airauctions.database.repository.sql;
 import com.ftxeven.airauctions.database.query.*;
 import com.ftxeven.airauctions.database.repository.HistoryRepository;
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
+import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.util.ItemSerializer;
 
@@ -76,8 +77,8 @@ public final class SqlHistoryRepository implements HistoryRepository {
         HistoryEntry.Info info = entry.info();
         String sql = "INSERT INTO " + table
                 + " (listing_id, listing_type, seller, buyer, item, amount, economy, fee, tax, "
-                + "category, search_name, created_at, completed_at, price, starting_price, final_price, total_bidders) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "category, search_name, created_at, completed_at, price, starting_price, final_price, total_bidders, bidders) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -102,12 +103,14 @@ public final class SqlHistoryRepository implements HistoryRepository {
                     statement.setNull(15, Types.DOUBLE);
                     statement.setNull(16, Types.DOUBLE);
                     statement.setNull(17, Types.INTEGER);
+                    statement.setNull(18, Types.VARCHAR);
                 }
                 case HistoryEntry.Bid bid -> {
                     statement.setNull(14, Types.DOUBLE);
                     statement.setDouble(15, bid.startingPrice());
                     statement.setDouble(16, bid.finalPrice());
                     statement.setInt(17, bid.totalBidders());
+                    statement.setString(18, encodeBidders(bid.bidders()));
                 }
             }
 
@@ -268,7 +271,8 @@ public final class SqlHistoryRepository implements HistoryRepository {
         if ("AUCTION".equals(rs.getString("listing_type"))) {
             return new HistoryEntry.Auction(info, rs.getDouble("price"));
         }
-        return new HistoryEntry.Bid(info, rs.getDouble("starting_price"), rs.getDouble("final_price"), rs.getInt("total_bidders"));
+        return new HistoryEntry.Bid(info, rs.getDouble("starting_price"), rs.getDouble("final_price"),
+                rs.getInt("total_bidders"), decodeBidders(rs.getString("bidders")));
     }
 
     private HistoryEntry.Info mapInfo(ResultSet rs) throws SQLException {
@@ -286,5 +290,22 @@ public final class SqlHistoryRepository implements HistoryRepository {
                 Instant.ofEpochMilli(rs.getLong("created_at")),
                 Instant.ofEpochMilli(rs.getLong("completed_at"))
         );
+    }
+
+    private static String encodeBidders(List<BidEntry> bidders) {
+        return bidders.stream()
+                .map(e -> e.bidder() + "," + e.offer() + "," + e.totalOffers())
+                .collect(Collectors.joining("|"));
+    }
+
+    private static List<BidEntry> decodeBidders(@Nullable String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        return Arrays.stream(raw.split("\\|"))
+                .map(row -> row.split(","))
+                .map(p -> new BidEntry(UUID.fromString(p[0]), Double.parseDouble(p[1]), Integer.parseInt(p[2])))
+                .sorted(Comparator.comparingDouble(BidEntry::offer).reversed())
+                .toList();
     }
 }

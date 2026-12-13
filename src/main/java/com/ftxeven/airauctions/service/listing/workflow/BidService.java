@@ -27,12 +27,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
-import java.util.UUID;
+import java.util.*;
 
 public final class BidService {
 
@@ -318,23 +313,26 @@ public final class BidService {
 
         players.payout(info.seller(), info.economy(), payout);
 
+        List<BidEntry> bidders = bidEntries(info.id(), 1, Integer.MAX_VALUE).items();
+
         history.record(new HistoryEntry.Bid(
                 new HistoryEntry.Info(info.id(), info.seller(), winner, info.item(), info.amount(), info.economy(),
                         info.fee(), tax, info.category(), info.searchName(), info.createdAt(), endedAt.get()),
-                bid.startingPrice(), bid.currentPrice(), bid.totalBidders()));
+                bid.startingPrice(), bid.currentPrice(), bid.totalBidders(), bidders));
 
-        settleDelivery(info, bid, winner, payout, tax, endedAt.get());
+        settleDelivery(info, bid, bidders, winner, payout, tax, endedAt.get());
     }
 
-    private void settleDelivery(Listing.Info info, Listing.Bid bid, UUID winner, double payout, double tax, Instant endedAt) {
+    private void settleDelivery(Listing.Info info, Listing.Bid bid, List<BidEntry> bidders, UUID winner,
+                                double payout, double tax, Instant endedAt) {
         Player player = Bukkit.getPlayer(winner);
         if (player == null) {
-            announceWon(info, bid, winner, payout, tax, endedAt, Optional.empty());
+            announceWon(info, bid, bidders, winner, payout, tax, endedAt, Optional.empty());
             return;
         }
         Scheduler.runEntity(player,
-                () -> announceWon(info, bid, winner, payout, tax, endedAt, tryInstantDeliver(player, bid)),
-                () -> announceWon(info, bid, winner, payout, tax, endedAt, Optional.empty()));
+                () -> announceWon(info, bid, bidders, winner, payout, tax, endedAt, tryInstantDeliver(player, bid)),
+                () -> announceWon(info, bid, bidders, winner, payout, tax, endedAt, Optional.empty()));
     }
 
     private Optional<ItemDelivery.Result> tryInstantDeliver(Player player, Listing.Bid bid) {
@@ -376,8 +374,8 @@ public final class BidService {
         discord.bidPlaced(info, bidderPlaceholders, sellerPlaceholders, totalBidders);
     }
 
-    private void announceWon(Listing.Info info, Listing.Bid bid, UUID winner, double payout, double tax,
-                             Instant endedAt, Optional<ItemDelivery.Result> delivery) {
+    private void announceWon(Listing.Info info, Listing.Bid bid, List<BidEntry> bidders, UUID winner,
+                             double payout, double tax, Instant endedAt, Optional<ItemDelivery.Result> delivery) {
         String amount = String.valueOf(info.amount());
         String sellerName = players.name(info.seller());
         String winnerName = players.name(winner);
@@ -404,8 +402,7 @@ public final class BidService {
 
         discord.bidEnded(info, sellerPlaceholders, winnerPlaceholders);
 
-        int pageSize = Math.max(1, bid.totalBidders());
-        for (BidEntry entry : bidEntries(info.id(), 1, pageSize).items()) {
+        for (BidEntry entry : bidders) {
             if (entry.bidder().equals(winner)) {
                 continue;
             }

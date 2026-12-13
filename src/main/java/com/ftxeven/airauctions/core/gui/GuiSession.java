@@ -19,6 +19,10 @@ public final class GuiSession {
     public static final String ATTR_TOTAL_PAGES = "core:total-pages";
     public static final String ATTR_TARGET = "core:target";
     public static final String ATTR_NAV_BACK = "core:nav-back";
+
+    // keys with this prefix say WHAT a screen shows, so they belong to that screen only
+    public static final String ARGUMENT_PREFIX = "arg:";
+
     private static final int MAX_ANCESTOR_CHAIN = 6;
 
     private final UUID viewer;
@@ -162,11 +166,21 @@ public final class GuiSession {
     public Map<String, String> stringAttributes() {
         Map<String, String> strings = new LinkedHashMap<>();
         attributes.forEach((key, value) -> {
-            if (value instanceof String text) {
+            if (value instanceof String text && !key.startsWith(ARGUMENT_PREFIX)) {
                 strings.put(key, text);
             }
         });
         return strings;
+    }
+
+    public GuiContext backLink() {
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        attributes.forEach((key, value) -> {
+            if (key.startsWith(ARGUMENT_PREFIX) && value != null) {
+                arguments.put(key, value);
+            }
+        });
+        return new GuiContext(screenKey(), originChain, flagResolver, arguments, navBack());
     }
 
     // Pagination
