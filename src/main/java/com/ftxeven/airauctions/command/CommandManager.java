@@ -37,7 +37,13 @@ public final class CommandManager {
         RootCommand main = plugin.configs().commands().main();
         DurationUnits durationUnits = new DurationUnits(() -> plugin.configs().commands().durationUnits());
         Selectors selectors = new Selectors(() -> plugin.configs().commands().selectors());
-        PlayerCommand executor = new PlayerCommand(plugin, buildTabCompleteEngine(durationUnits, selectors), durationUnits, selectors);
+
+        Feedback feedback = new Feedback(plugin.configs(), plugin.messenger());
+        Scopes scopes = new Scopes(plugin.configs(), plugin.messenger(), plugin.services(), selectors, feedback);
+        BaseCommand.Context ctx = new BaseCommand.Context(plugin.configs(), plugin.messenger(), plugin.services(),
+                buildTabCompleteEngine(durationUnits, selectors), feedback, scopes);
+
+        PlayerCommand executor = new PlayerCommand(plugin, ctx, durationUnits);
 
         registry.register(main.name(), main.aliases(), executor);
         registerShortcuts(executor);

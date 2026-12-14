@@ -1,25 +1,19 @@
 package com.ftxeven.airauctions.command.player;
 
-import com.ftxeven.airauctions.config.ConfigManager;
+import com.ftxeven.airauctions.command.BaseCommand;
 import com.ftxeven.airauctions.config.MainConfig;
 import com.ftxeven.airauctions.core.command.CommandDispatch;
-import com.ftxeven.airauctions.core.command.DynamicCommand;
-import com.ftxeven.airauctions.command.SubCommand;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.gui.impl.DraftGui;
 import com.ftxeven.airauctions.gui.impl.ListingDraft;
 import com.ftxeven.airauctions.model.ListingType;
-import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.Eligibility;
-import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.service.listing.ValidationResult;
 import com.ftxeven.airauctions.util.ItemDisplay;
-import com.ftxeven.airauctions.util.Messenger;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -35,46 +29,22 @@ import java.util.OptionalInt;
 
 // shared shape behind /ah sell and /ah bid
 
-public abstract class DraftSubcommand<E> implements SubCommand {
-
-    protected final ConfigManager configs;
-    protected final Messenger messenger;
-    protected final ServiceManager services;
+public abstract class DraftSubcommand<E> extends BaseCommand {
 
     private final GuiManager guis;
-    private final TabCompleteEngine tabCompleteEngine;
     private final String key;
     private final int leadingArgs;
     private final String langPrefix;
 
-    protected DraftSubcommand(ConfigManager configs, Messenger messenger, ServiceManager services, GuiManager guis,
-                              TabCompleteEngine tabCompleteEngine, String key, int leadingArgs, String langPrefix) {
-        this.configs = configs;
-        this.messenger = messenger;
-        this.services = services;
+    protected DraftSubcommand(Context ctx, String key, int leadingArgs, String langPrefix, GuiManager guis) {
+        super(ctx, key);
         this.guis = guis;
-        this.tabCompleteEngine = tabCompleteEngine;
         this.key = key;
         this.leadingArgs = leadingArgs;
         this.langPrefix = langPrefix;
     }
 
     // SubCommand
-
-    @Override
-    public final String name() { return config().name(); }
-
-    @Override
-    public final List<String> aliases() { return config().aliases(); }
-
-    @Override
-    public final boolean enabled() { return config().enabled(); }
-
-    @Override
-    public final String usage() { return config().usage(); }
-
-    @Override
-    public final String permission() { return Permissions.command(key); }
 
     @Override
     public final boolean playerOnly() { return true; }
@@ -89,17 +59,13 @@ public abstract class DraftSubcommand<E> implements SubCommand {
         return CommandDispatch.maxArgs(leadingArgs, extraAvailability(), amountAvailability(), economyAvailability());
     }
 
-    protected final DynamicCommand config() {
-        return configs.commands().findSubcommandOrDisabled(key);
-    }
-
     // SubCommand - dispatch
 
     @Override
     public final void execute(CommandSender sender, String label, String subLabel, String[] args) {
         Player player = (Player) sender;
 
-        Optional<PendingListing<E>> pending = services.confirmations().confirm(player.getUniqueId(), key);
+        Optional<PendingListing<E>> pending = services().confirmations().confirm(player.getUniqueId(), key);
         if (pending.isPresent() && pending.get().args().equals(List.of(args))) {
             finalizeListing(player, pending.get());
             return;
@@ -131,7 +97,7 @@ public abstract class DraftSubcommand<E> implements SubCommand {
 
         String[] synthetic = new String[yamlPosition];
         synthetic[yamlPosition - 1] = args[typingIndex];
-        return tabCompleteEngine.complete(sender, config(), synthetic);
+        return tabCompleteEngine().complete(sender, config(), synthetic);
     }
 
     // Hooks
@@ -157,7 +123,7 @@ public abstract class DraftSubcommand<E> implements SubCommand {
     // Availability / arg-index
 
     private CommandDispatch.Availability amountAvailability() {
-        return switch (configs.main().listings().amountMode()) {
+        return switch (configs().main().listings().amountMode()) {
             case REQUIRED -> CommandDispatch.Availability.REQUIRED;
             case OPTIONAL -> CommandDispatch.Availability.OPTIONAL;
             case DISABLED -> CommandDispatch.Availability.DISABLED;
@@ -165,7 +131,7 @@ public abstract class DraftSubcommand<E> implements SubCommand {
     }
 
     private CommandDispatch.Availability economyAvailability() {
-        return CommandDispatch.Availability.ofConfig(services.economy().multiCurrency());
+        return CommandDispatch.Availability.ofConfig(services().economy().multiCurrency());
     }
 
     // slot 0 = leading extra (ex: duration), slot 1 = amount, slot 2 = economy - always in
@@ -203,7 +169,7 @@ public abstract class DraftSubcommand<E> implements SubCommand {
 
         ItemStack held = player.getInventory().getItemInMainHand();
         if (held.getType().isAir()) {
-            messenger.send(player, configs.lang().get("errors.item.holding-air"));
+            messenger().send(player, configs().lang().get("errors.item.holding-air"));
             return;
         }
         int heldSlot = player.getInventory().getHeldItemSlot(); // captured alongside 'held', not re-read after the hop below
@@ -213,19 +179,19 @@ public abstract class DraftSubcommand<E> implements SubCommand {
             return;
         }
 
-        ValidationResult validation = services.validator().validate(player, held, amountOpt.getAsInt());
+        ValidationResult validation = services().validator().validate(player, held, amountOpt.getAsInt());
         if (!validation.ok()) {
-            validation.send(player, configs, messenger);
+            validation.send(player, configs(), messenger());
             return;
         }
 
         PreChecked<E> preChecked = new PreChecked<>(args, held, heldSlot, amountOpt.getAsInt(), priceOpt.getAsDouble(), provider, extraOpt.get());
-        services.validator().checkListingLimits(player, messenger, () -> afterLimitCheck(player, preChecked));
+        services().validator().checkListingLimits(player, messenger(), () -> afterLimitCheck(player, preChecked));
     }
 
     // continues once every check
     private void afterLimitCheck(Player player, PreChecked<E> preChecked) {
-        EconomyService economy = services.economy();
+        EconomyService economy = services().economy();
         EconomyService.ChargeResult fee = economy.fee(player, preChecked.provider(), preChecked.price());
         if (notifyIfDenied(player, economy.eligibleForFee(player, preChecked.provider(), fee))) {
             return;
@@ -250,7 +216,7 @@ public abstract class DraftSubcommand<E> implements SubCommand {
             return;
         }
 
-        services.confirmations().request(player, key, flow().confirmationTimeout(), context, () -> sendExpired(player, context));
+        services().confirmations().request(player, key, flow().confirmationTimeout(), context, () -> sendExpired(player, context));
         sendConfirmationRequest(player, context);
     }
 
@@ -268,17 +234,17 @@ public abstract class DraftSubcommand<E> implements SubCommand {
     // Confirmed - shared by both paths above
 
     private void finalizeListing(Player player, PendingListing<E> context) {
-        EconomyService economy = services.economy();
+        EconomyService economy = services().economy();
         EconomyService.ChargeResult fee = economy.fee(player, context.provider(), context.price());
         if (notifyIfDenied(player, economy.eligibleForFee(player, context.provider(), fee))) {
             return;
         }
 
-        services.listings().finalizeCreation(player, context.snapshot(), context.amount(), context.slot(), context.provider(), fee,
+        services().listings().finalizeCreation(player, context.snapshot(), context.amount(), context.slot(), context.provider(), fee,
                 feePlaceholders(player, context.provider(), fee),
                 item -> prepareListing(player, item, context.amount(), context.price(), context.provider(), context.extra()),
                 prepared -> {
-                    services.validator().markListed(player.getUniqueId());
+                    services().validator().markListed(player.getUniqueId());
                     announceCreated(player, prepared);
                 });
     }
@@ -291,7 +257,7 @@ public abstract class DraftSubcommand<E> implements SubCommand {
     }
 
     private Optional<EconomyProvider> resolveProvider(Player player, String[] args) {
-        EconomyService economy = services.economy();
+        EconomyService economy = services().economy();
         if (!economy.multiCurrency()) {
             return requireProvider(player, economy.defaultProvider());
         }
@@ -303,23 +269,23 @@ public abstract class DraftSubcommand<E> implements SubCommand {
 
         Optional<EconomyProvider> provider = economy.findByKey(args[index]);
         if (provider.isEmpty()) {
-            messenger.send(player, configs.lang().get("errors.economy.not-found"));
+            messenger().send(player, configs().lang().get("errors.economy.not-found"));
         }
         return provider;
     }
 
     private Optional<EconomyProvider> requireProvider(Player player, Optional<EconomyProvider> provider) {
         if (provider.isEmpty()) {
-            messenger.send(player, configs.lang().get("errors.economy.not-found"));
+            messenger().send(player, configs().lang().get("errors.economy.not-found"));
         }
         return provider;
     }
 
     private OptionalDouble parsePrice(Player player, String raw, EconomyProvider provider) {
-        EconomyService economy = services.economy();
+        EconomyService economy = services().economy();
         OptionalDouble price = economy.parsePrice(raw, provider);
         if (price.isEmpty()) {
-            messenger.send(player, configs.lang().get("errors.economy.invalid-price"));
+            messenger().send(player, configs().lang().get("errors.economy.invalid-price"));
             return OptionalDouble.empty();
         }
 
@@ -339,23 +305,23 @@ public abstract class DraftSubcommand<E> implements SubCommand {
         try {
             amount = Integer.parseInt(args[index]);
         } catch (NumberFormatException e) {
-            messenger.send(player, configs.lang().get("errors.economy.invalid-amount"));
+            messenger().send(player, configs().lang().get("errors.economy.invalid-amount"));
             return OptionalInt.empty();
         }
 
         if (amount <= 0) {
-            messenger.send(player, configs.lang().get("errors.economy.invalid-amount"));
+            messenger().send(player, configs().lang().get("errors.economy.invalid-amount"));
             return OptionalInt.empty();
         }
         if (amount > held.getAmount()) {
-            messenger.send(player, configs.lang().get("errors.item.insufficient"), Map.of("holding", String.valueOf(held.getAmount())));
+            messenger().send(player, configs().lang().get("errors.item.insufficient"), Map.of("holding", String.valueOf(held.getAmount())));
             return OptionalInt.empty();
         }
         return OptionalInt.of(amount);
     }
 
     private Map<String, String> feePlaceholders(Player player, EconomyProvider provider, EconomyService.ChargeResult fee) {
-        EconomyService economy = services.economy();
+        EconomyService economy = services().economy();
         Map<String, String> placeholders = new HashMap<>();
         economy.formatInto(placeholders, "fee", provider.id(), fee);
         economy.formatInto(placeholders, "amount", provider.id(), economy.missing(player, provider, fee.amount()));
@@ -366,7 +332,7 @@ public abstract class DraftSubcommand<E> implements SubCommand {
 
     private boolean notifyIfDenied(Player player, Eligibility eligibility) {
         if (eligibility instanceof Eligibility.Denied denied) {
-            messenger.send(player, configs.lang().get(denied.langKey()), denied.placeholders());
+            messenger().send(player, configs().lang().get(denied.langKey()), denied.placeholders());
             return true;
         }
         return false;
@@ -376,21 +342,21 @@ public abstract class DraftSubcommand<E> implements SubCommand {
         Map<String, String> placeholders = baseMessagePlaceholders(player, context);
         placeholders.putAll(previewPlaceholders(player, context.extra()));
         placeholders.put("timeout", formatTimeout(flow().confirmationTimeout()));
-        messenger.send(player, configs.lang().get(langPrefix + ".confirmation.request"), placeholders);
+        messenger().send(player, configs().lang().get(langPrefix + ".confirmation.request"), placeholders);
     }
 
     private void sendExpired(Player player, PendingListing<E> context) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("amount", String.valueOf(context.amount()));
-        ItemDisplay.formatInto(placeholders, "item", context.snapshot(), configs.lang());
-        messenger.send(player, configs.lang().get(langPrefix + ".confirmation.expired"), placeholders);
+        ItemDisplay.formatInto(placeholders, "item", context.snapshot(), configs().lang());
+        messenger().send(player, configs().lang().get(langPrefix + ".confirmation.expired"), placeholders);
     }
 
     private Map<String, String> baseMessagePlaceholders(Player player, PendingListing<E> context) {
-        EconomyService economy = services.economy();
+        EconomyService economy = services().economy();
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("amount", String.valueOf(context.amount()));
-        ItemDisplay.formatInto(placeholders, "item", context.snapshot(), configs.lang());
+        ItemDisplay.formatInto(placeholders, "item", context.snapshot(), configs().lang());
         economy.formatInto(placeholders, "price", context.provider().id(), context.price());
         economy.formatInto(placeholders, "fee", context.provider().id(), economy.fee(player, context.provider(), context.price()));
         return placeholders;
@@ -398,8 +364,8 @@ public abstract class DraftSubcommand<E> implements SubCommand {
 
     private String formatTimeout(int timeoutSeconds) {
         return timeoutSeconds < 0
-                ? configs.lang().get("placeholders.never").getFirst()
-                : TimeFormatter.duration(Duration.ofSeconds(timeoutSeconds), configs.main().formatting(), configs.lang());
+                ? configs().lang().get("placeholders.never").getFirst()
+                : TimeFormatter.duration(Duration.ofSeconds(timeoutSeconds), configs().main().formatting(), configs().lang());
     }
 
     // Internal types

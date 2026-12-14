@@ -2,14 +2,13 @@ package com.ftxeven.airauctions.command.player;
 
 import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import com.ftxeven.airauctions.AirAuctions;
+import com.ftxeven.airauctions.command.BaseCommand;
 import com.ftxeven.airauctions.command.CommandDispatcher;
 import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.core.command.CommandRegistry;
 import com.ftxeven.airauctions.core.command.DurationUnits;
 import com.ftxeven.airauctions.core.command.RootCommand;
-import com.ftxeven.airauctions.command.Selectors;
 import com.ftxeven.airauctions.core.command.Shortcuts;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.gui.impl.ActiveGui;
 import com.ftxeven.airauctions.gui.impl.ExpiredGui;
@@ -34,20 +33,21 @@ public final class PlayerCommand implements CommandExecutor, TabCompleter, Liste
     private final CommandRegistry registry;
     private final CommandDispatcher dispatcher;
 
-    public PlayerCommand(AirAuctions plugin, TabCompleteEngine tabComplete, DurationUnits durationUnits, Selectors selectors) {
+    public PlayerCommand(AirAuctions plugin, BaseCommand.Context ctx, DurationUnits durationUnits) {
         this.plugin = plugin;
+        GuiManager guis = plugin.guis();
         this.registry = new CommandRegistry()
-                .register(new SubSlots(plugin.configs(), plugin.messenger(), plugin.services(), tabComplete, selectors))
-                .register(new SubSell(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete))
-                .register(new SubBid(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete, durationUnits))
-                .register(new SubDelete(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete))
-                .register(new SubOpen(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete))
-                .register(new ViewSubcommand(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete, "listings", ActiveGui.SELF_ID, ActiveGui.TARGET_ID))
-                .register(new ViewSubcommand(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete, "expired", ExpiredGui.SELF_ID, ExpiredGui.TARGET_ID))
-                .register(new ViewSubcommand(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete, "storage", StorageGui.SELF_ID, StorageGui.TARGET_ID))
-                .register(new ViewSubcommand(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete, "history", HistoryGui.SELF_ID, HistoryGui.TARGET_ID))
-                .register(new SubSearch(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete))
-                .register(new SubPlayer(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis(), tabComplete));
+                .register(new SubSlots(ctx))
+                .register(new SubSell(ctx, guis))
+                .register(new SubBid(ctx, durationUnits, guis))
+                .register(new SubDelete(ctx, guis))
+                .register(new SubOpen(ctx, guis))
+                .register(new ViewSubcommand(ctx, "listings", ActiveGui.SELF_ID, ActiveGui.TARGET_ID, guis))
+                .register(new ViewSubcommand(ctx, "expired", ExpiredGui.SELF_ID, ExpiredGui.TARGET_ID, guis))
+                .register(new ViewSubcommand(ctx, "storage", StorageGui.SELF_ID, StorageGui.TARGET_ID, guis))
+                .register(new ViewSubcommand(ctx, "history", HistoryGui.SELF_ID, HistoryGui.TARGET_ID, guis))
+                .register(new SubSearch(ctx, guis))
+                .register(new SubPlayer(ctx, guis));
         this.dispatcher = new CommandDispatcher(plugin.messenger(), plugin.configs());
     }
 

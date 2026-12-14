@@ -20,6 +20,15 @@ public interface SubCommand {
         return null;
     }
 
+    default boolean hasPermission(CommandSender sender) {
+        String permission = permission();
+        return permission == null || sender.hasPermission(permission);
+    }
+
+    default boolean isVisibleTo(CommandSender sender) {
+        return enabled() && hasPermission(sender);
+    }
+
     default boolean playerOnly() {
         return false;
     }

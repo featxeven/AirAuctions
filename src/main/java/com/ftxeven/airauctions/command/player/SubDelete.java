@@ -1,17 +1,11 @@
 package com.ftxeven.airauctions.command.player;
 
-import com.ftxeven.airauctions.config.ConfigManager;
-import com.ftxeven.airauctions.core.command.DynamicCommand;
-import com.ftxeven.airauctions.command.SubCommand;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabCompleteEngine;
+import com.ftxeven.airauctions.command.BaseCommand;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.gui.impl.ConfirmGui;
 import com.ftxeven.airauctions.model.Listing;
-import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.util.ItemDisplay;
-import com.ftxeven.airauctions.util.Messenger;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -22,38 +16,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public final class SubDelete implements SubCommand {
+public final class SubDelete extends BaseCommand {
 
     private static final String KEY = "delete";
 
-    private final ConfigManager configs;
-    private final Messenger messenger;
-    private final ServiceManager services;
     private final GuiManager guis;
-    private final TabCompleteEngine tabComplete;
 
-    public SubDelete(ConfigManager configs, Messenger messenger, ServiceManager services, GuiManager guis, TabCompleteEngine tabComplete) {
-        this.configs = configs;
-        this.messenger = messenger;
-        this.services = services;
+    public SubDelete(Context ctx, GuiManager guis) {
+        super(ctx, KEY);
         this.guis = guis;
-        this.tabComplete = tabComplete;
     }
-
-    @Override
-    public String name() { return config().name(); }
-
-    @Override
-    public List<String> aliases() { return config().aliases(); }
-
-    @Override
-    public boolean enabled() { return config().enabled(); }
-
-    @Override
-    public String usage() { return config().usage(); }
-
-    @Override
-    public String permission() { return Permissions.command(KEY); }
 
     @Override
     public int minArgs() { return 1; }
@@ -64,7 +36,7 @@ public final class SubDelete implements SubCommand {
     @Override
     public void execute(CommandSender sender, String label, String subLabel, String[] args) {
         if (sender instanceof Player player) {
-            Optional<PendingDelete> pending = services.confirmations().confirm(player.getUniqueId(), KEY);
+            Optional<PendingDelete> pending = services().confirmations().confirm(player.getUniqueId(), KEY);
             if (pending.isPresent() && pending.get().args().equals(List.of(args))) {
                 finalizeDelete(player, pending.get());
                 return;
@@ -74,18 +46,13 @@ public final class SubDelete implements SubCommand {
         requestNew(sender, args);
     }
 
-    @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
-        return tabComplete.complete(sender, config(), args);
-    }
-
     // Fresh request
 
     private void requestNew(CommandSender sender, String[] args) {
         String id = args[0];
-        Optional<Listing> listing = services.listings().find(id);
+        Optional<Listing> listing = services().listings().find(id);
         if (listing.isEmpty()) {
-            messenger.send(sender, configs.lang().get("listings.delete.errors.not-found"), Map.of("id", id));
+            messenger().send(sender, configs().lang().get("listings.delete.errors.not-found"), Map.of("id", id));
             return;
         }
 
@@ -108,14 +75,14 @@ public final class SubDelete implements SubCommand {
 
     private void requestChatConfirmation(Player player, String[] args, Listing listing) {
         PendingDelete context = new PendingDelete(List.of(args), listing);
-        services.confirmations().request(player, KEY, confirmationTimeout(), context, () -> sendExpired(player, context));
+        services().confirmations().request(player, KEY, confirmationTimeout(), context, () -> sendExpired(player, context));
         sendConfirmationRequest(player, context);
     }
 
     private void applyDelete(CommandSender sender, Listing listing) {
         switch (listing) {
-            case Listing.Auction auction -> services.auctions().delete(auction, sender);
-            case Listing.Bid bid -> services.bids().delete(bid, sender);
+            case Listing.Auction auction -> services().auctions().delete(auction, sender);
+            case Listing.Bid bid -> services().bids().delete(bid, sender);
         }
     }
 
@@ -124,9 +91,9 @@ public final class SubDelete implements SubCommand {
     private void finalizeDelete(Player player, PendingDelete context) {
         // re-checked against the cache rather than trusting the snapshot
         String id = context.snapshot().info().id();
-        Optional<Listing> current = services.listings().find(id);
+        Optional<Listing> current = services().listings().find(id);
         if (current.isEmpty()) {
-            messenger.send(player, configs.lang().get("listings.delete.errors.not-found"), Map.of("id", id));
+            messenger().send(player, configs().lang().get("listings.delete.errors.not-found"), Map.of("id", id));
             return;
         }
 
@@ -138,11 +105,11 @@ public final class SubDelete implements SubCommand {
     private void sendConfirmationRequest(Player player, PendingDelete context) {
         Map<String, String> placeholders = new HashMap<>(placeholders(context.snapshot()));
         placeholders.put("timeout", formatTimeout(confirmationTimeout()));
-        messenger.send(player, configs.lang().get("listings.delete.confirmation.request"), placeholders);
+        messenger().send(player, configs().lang().get("listings.delete.confirmation.request"), placeholders);
     }
 
     private void sendExpired(Player player, PendingDelete context) {
-        messenger.send(player, configs.lang().get("listings.delete.confirmation.expired"), placeholders(context.snapshot()));
+        messenger().send(player, configs().lang().get("listings.delete.confirmation.expired"), placeholders(context.snapshot()));
     }
 
     private Map<String, String> placeholders(Listing listing) {
@@ -154,35 +121,31 @@ public final class SubDelete implements SubCommand {
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("id", info.id());
-        placeholders.put("seller", services.players().name(info.seller()));
+        placeholders.put("seller", services().players().name(info.seller()));
         placeholders.put("amount", String.valueOf(info.amount()));
-        ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
-        services.economy().formatInto(placeholders, "price", info.economy(), price);
+        ItemDisplay.formatInto(placeholders, "item", info.item(), configs().lang());
+        services().economy().formatInto(placeholders, "price", info.economy(), price);
         return placeholders;
     }
 
     private String formatTimeout(int timeoutSeconds) {
         return timeoutSeconds < 0
-                ? configs.lang().get("placeholders.never").getFirst()
-                : TimeFormatter.duration(Duration.ofSeconds(timeoutSeconds), configs.main().formatting(), configs.lang());
+                ? configs().lang().get("placeholders.never").getFirst()
+                : TimeFormatter.duration(Duration.ofSeconds(timeoutSeconds), configs().main().formatting(), configs().lang());
     }
 
     // Config
 
     private boolean requireConfirmation() {
-        return configs.main().listings().requireDeleteConfirmation();
+        return configs().main().listings().requireDeleteConfirmation();
     }
 
     private int confirmationTimeout() {
-        return configs.main().listings().deleteConfirmationTimeout();
+        return configs().main().listings().deleteConfirmationTimeout();
     }
 
     private boolean guiConfirmationEnabled() {
         return guis.definition(ConfirmGui.DELETE).map(gui -> gui.settings().enabled()).orElse(false);
-    }
-
-    private DynamicCommand config() {
-        return configs.commands().findSubcommandOrDisabled(KEY);
     }
 
     // Internal types

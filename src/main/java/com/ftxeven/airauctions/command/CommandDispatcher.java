@@ -44,9 +44,8 @@ public final class CommandDispatcher {
     }
 
     private void run(SubCommand subCommand, CommandSender sender, String label, String subLabel, String[] args) {
-        String permission = subCommand.permission();
-        if (permission != null && !sender.hasPermission(permission)) {
-            messenger.send(sender, configs.lang().get("errors.access.no-permission"), Map.of("permission", permission));
+        if (!subCommand.hasPermission(sender)) {
+            messenger.send(sender, configs.lang().get("errors.access.no-permission"), Map.of("permission", subCommand.permission()));
             return;
         }
 
@@ -89,7 +88,7 @@ public final class CommandDispatcher {
     private List<String> matchingNames(CommandRegistry registry, CommandSender sender, String prefix) {
         List<String> candidates = new ArrayList<>();
         for (SubCommand subCommand : registry.all()) {
-            if (!subCommand.enabled() || (subCommand.permission() != null && !sender.hasPermission(subCommand.permission()))) {
+            if (!subCommand.isVisibleTo(sender)) {
                 continue;
             }
             candidates.add(subCommand.name());
