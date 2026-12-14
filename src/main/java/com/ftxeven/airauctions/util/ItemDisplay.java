@@ -14,7 +14,7 @@ public final class ItemDisplay {
 
     public static String name(ItemStack item, LangConfig lang) {
         Component displayName = customDisplayName(item);
-        return displayName != null ? MiniText.mini().serialize(displayName) : lang.item(item.getType().getKey().getKey());
+        return displayName != null ? MiniText.fragment(displayName) : lang.item(item.getType().getKey().getKey());
     }
 
     // Writes %key% (with tooltip) and %key_no_tooltip%
@@ -33,7 +33,7 @@ public final class ItemDisplay {
         try {
             Component styled = MiniText.mini().deserialize(formatted)
                     .hoverEvent(item.asHoverEvent());
-            return MiniText.mini().serialize(styled);
+            return MiniText.fragment(styled);
         } catch (IllegalArgumentException e) {
             return formatted;
         }
