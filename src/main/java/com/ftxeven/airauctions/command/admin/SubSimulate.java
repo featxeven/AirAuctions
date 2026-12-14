@@ -11,22 +11,34 @@ import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.command.CommandSender;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class SubSimulate implements SubCommand {
 
-    private static final int DEFAULT_COUNT = 200;
+    private static final String USAGE = "/airauctions simulate <generate|clear|status>";
+    private static final String GENERATE_USAGE =
+            "/airauctions simulate generate <amount> [mixed|auctions|bids] [players=N] [seed=N]";
+    private static final List<String> TYPES = List.of("mixed", "auctions", "bids");
+
     private static final int CONFIRM_THRESHOLD = 500;
-    private static final long PROGRESS_INTERVAL_MS = 400;
+    private static final long CONFIRM_TIMEOUT_MS = 30_000;
+    private static final long PROGRESS_INTERVAL_MS = 2_000;
 
     private final Messenger messenger;
     private final ConfigManager configs;
     private final ServiceManager services;
     private final Logger logger;
+
+    private final Map<String, Pending> pending = new ConcurrentHashMap<>();
+    private final AtomicBoolean busy = new AtomicBoolean();
 
     public SubSimulate(Messenger messenger, ConfigManager configs, ServiceManager services, Logger logger) {
         this.messenger = messenger;
@@ -42,179 +54,212 @@ public final class SubSimulate implements SubCommand {
     public String permission() { return Permissions.ADMIN; }
 
     @Override
-    public int minArgs() { return 1; }
+    public int minArgs() { return 0; }
 
     @Override
     public int maxArgs() { return -1; }
 
     @Override
-    public String usage() { return "/airauctions simulate <generate|clear|status>"; }
+    public String usage() { return USAGE; }
 
     @Override
     public void execute(CommandSender sender, String label, String subLabel, String[] args) {
-        switch (args[0].toLowerCase(Locale.ROOT)) {
+        String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
             case "generate" -> generate(sender, args);
+            case "confirm" -> confirm(sender);
             case "clear" -> clear(sender);
             case "status" -> status(sender);
-            default -> messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage()));
+            default -> sendUsage(sender, USAGE);
         }
     }
 
+    // Actions
+
     private void generate(CommandSender sender, String[] args) {
-        Optional<Parsed> parsed = parseGenerate(args);
+        Optional<SimulationService.GenerateOptions> parsed = parseGenerate(args);
         if (parsed.isEmpty()) {
-            messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage()));
+            sendUsage(sender, GENERATE_USAGE);
             return;
         }
 
-        Parsed request = parsed.get();
-        if (request.count() <= 0) {
-            messenger.send(sender, configs.lang().get("general.simulate.invalid-count"));
-            return;
-        }
-        if (request.count() > CONFIRM_THRESHOLD && !request.confirmed()) {
-            messenger.send(sender, configs.lang().get("general.simulate.confirm-required"),
-                    Map.of("count", String.valueOf(request.count())));
+        SimulationService.GenerateOptions options = parsed.get();
+        if (options.count() <= 0) {
+            send(sender, "invalid-count", Map.of());
             return;
         }
 
-        messenger.send(sender, configs.lang().get("general.simulate.started"), Map.of("count", String.valueOf(request.count())));
+        pending.remove(sender.getName()); // a newer request replaces a waiting one
+        if (options.count() > CONFIRM_THRESHOLD) {
+            pending.put(sender.getName(), new Pending(options, System.currentTimeMillis() + CONFIRM_TIMEOUT_MS));
+            send(sender, "confirm-required", Map.of("count", String.valueOf(options.count())));
+            return;
+        }
+        start(sender, options);
+    }
 
-        SimulationService.GenerateOptions options = new SimulationService.GenerateOptions(
-                request.count(), request.mix(), request.seed(), request.playerPoolSize());
+    private void confirm(CommandSender sender) {
+        Pending request = pending.remove(sender.getName());
+        if (request == null || request.expired()) {
+            send(sender, "nothing-to-confirm", Map.of());
+            return;
+        }
+        start(sender, request.options());
+    }
 
-        long[] lastReport = {0L};
+    private void start(CommandSender sender, SimulationService.GenerateOptions options) {
+        runExclusive(sender, "generate", () -> {
+            send(sender, "started", Map.of("count", String.valueOf(options.count())));
 
-        runAsyncGuarded(sender, "generate", () -> {
+            long[] lastReport = {System.currentTimeMillis()};
             SimulationService.Result result = services.simulation().generate(options, (completed, total) -> {
                 long now = System.currentTimeMillis();
-                if (completed != total && now - lastReport[0] < PROGRESS_INTERVAL_MS) {
-                    return;
+                if (completed == total || now - lastReport[0] < PROGRESS_INTERVAL_MS) {
+                    return; // the result message covers 100%
                 }
                 lastReport[0] = now;
-                int percent = (int) (completed * 100L / total);
-
-                Scheduler.runTargetAware(sender, () -> messenger.send(sender, configs.lang().get("general.simulate.progress"), Map.of(
-                        "percent", String.valueOf(percent),
+                send(sender, "progress", Map.of(
+                        "percent", String.valueOf(completed * 100L / total),
                         "count", String.valueOf(completed),
-                        "total", String.valueOf(total))));
+                        "total", String.valueOf(total)));
             });
 
-            Scheduler.runTargetAware(sender, () -> messenger.send(sender, configs.lang().get("general.simulate.result"), Map.of(
+            send(sender, "result", Map.of(
                     "auctions", String.valueOf(result.auctionsCreated()),
                     "bids", String.valueOf(result.bidsCreated()),
                     "purchases", String.valueOf(result.purchasesSimulated()),
                     "players", String.valueOf(result.playersUsed()),
-                    "seed", String.valueOf(result.seed()))));
+                    "seed", String.valueOf(result.seed())));
         });
     }
 
     private void clear(CommandSender sender) {
-        runAsyncGuarded(sender, "clear", () -> {
+        runExclusive(sender, "clear", () -> {
             int removed = services.simulation().clear();
-
-            Scheduler.runTargetAware(sender, () ->
-                    messenger.send(sender, configs.lang().get("general.simulate.cleared"), Map.of("count", String.valueOf(removed))));
+            send(sender, "cleared", Map.of("count", String.valueOf(removed)));
         });
     }
 
     private void status(CommandSender sender) {
-        runAsyncGuarded(sender, "status", () -> {
+        runGuarded(sender, "status", () -> {
             SimulationService.Status status = services.simulation().status();
-            Scheduler.runTargetAware(sender, () -> messenger.send(sender, configs.lang().get("general.simulate.status"), Map.of(
+            send(sender, "status", Map.of(
                     "listings", String.valueOf(status.trackedListings()),
                     "players", String.valueOf(status.syntheticPlayers()),
-                    "providers", String.valueOf(status.usableProviders()))));
+                    "providers", String.valueOf(status.usableProviders())));
         });
     }
 
-    private void runAsyncGuarded(CommandSender sender, String action, Runnable task) {
+    // Execution
+
+    // one generate or clear at a time, so a clear can't run underneath a generate
+    private void runExclusive(CommandSender sender, String action, Runnable task) {
+        if (!busy.compareAndSet(false, true)) {
+            send(sender, "busy", Map.of());
+            return;
+        }
+        runGuarded(sender, action, () -> {
+            try {
+                task.run();
+            } finally {
+                busy.set(false);
+            }
+        });
+    }
+
+    private void runGuarded(CommandSender sender, String action, Runnable task) {
         Scheduler.runAsync(() -> {
             try {
                 task.run();
             } catch (Exception e) {
-                logger.warning("Simulation '" + action + "' failed: " + e.getMessage());
-                Scheduler.runTargetAware(sender, () -> messenger.send(sender, configs.lang().get("general.simulate.failed")));
+                logger.log(Level.WARNING, "Simulation '" + action + "' failed", e);
+                send(sender, "failed", Map.of());
             }
         });
     }
 
-    private Optional<Parsed> parseGenerate(String[] args) {
-        int count = DEFAULT_COUNT;
-        SimulationService.Mix mix = SimulationService.Mix.MIXED;
-        long seed = System.nanoTime();
-        int playerPoolSize = -1;
-        boolean confirmed = false;
+    // Messaging
 
-        for (int i = 1; i < args.length; i++) {
-            String arg = args[i];
-            if (arg.equalsIgnoreCase("confirm")) {
-                confirmed = true;
-            } else if (startsWithIgnoreCase(arg, "seed=")) {
-                Long value = parseLong(arg.substring(5));
-                if (value == null) return Optional.empty();
-                seed = value;
-            } else if (startsWithIgnoreCase(arg, "players=")) {
-                Integer value = parseInt(arg.substring(8));
-                if (value == null) return Optional.empty();
-                playerPoolSize = value;
-            } else if (isMix(arg)) {
-                mix = SimulationService.Mix.valueOf(arg.toUpperCase(Locale.ROOT));
-            } else {
-                Integer value = parseInt(arg);
-                if (value == null) return Optional.empty();
-                count = value;
-            }
+    private void send(CommandSender sender, String key, Map<String, String> placeholders) {
+        Scheduler.runTargetAware(sender, () ->
+                messenger.send(sender, configs.lang().get("general.simulate." + key), placeholders));
+    }
+
+    private void sendUsage(CommandSender sender, String usage) {
+        messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage));
+    }
+
+    // Parsing
+
+    // generate <amount> [type] [players=N] [seed=N]
+    private Optional<SimulationService.GenerateOptions> parseGenerate(String[] args) {
+        if (args.length < 2) {
+            return Optional.empty();
         }
+        try {
+            int count = Integer.parseInt(args[1]);
+            SimulationService.Mix mix = SimulationService.Mix.MIXED;
+            long seed = System.nanoTime();
+            int players = -1; // picked from the amount
 
-        return Optional.of(new Parsed(count, mix, seed, playerPoolSize, confirmed));
+            for (int i = 2; i < args.length; i++) {
+                String arg = args[i].toLowerCase(Locale.ROOT);
+                if (arg.startsWith("players=")) {
+                    players = Integer.parseInt(arg.substring("players=".length()));
+                    if (players < 2) {
+                        return Optional.empty(); // a sale needs a seller and a buyer
+                    }
+                } else if (arg.startsWith("seed=")) {
+                    seed = Long.parseLong(arg.substring("seed=".length()));
+                } else {
+                    mix = SimulationService.Mix.valueOf(arg.toUpperCase(Locale.ROOT));
+                }
+            }
+            return Optional.of(new SimulationService.GenerateOptions(count, mix, seed, players));
+        } catch (IllegalArgumentException e) { // also covers bad numbers
+            return Optional.empty();
+        }
     }
 
-    private boolean isMix(String arg) {
-        return arg.equalsIgnoreCase("auctions") || arg.equalsIgnoreCase("bids") || arg.equalsIgnoreCase("mixed");
-    }
-
-    private boolean startsWithIgnoreCase(String value, String prefix) {
-        return value.regionMatches(true, 0, prefix, 0, prefix.length());
-    }
-
-    private Long parseLong(String raw) {
-        try { return Long.parseLong(raw); } catch (NumberFormatException e) { return null; }
-    }
-
-    private Integer parseInt(String raw) {
-        try { return Integer.parseInt(raw); } catch (NumberFormatException e) { return null; }
-    }
+    // Tab completion
 
     @Override
     public List<String> tabComplete(CommandSender sender, String[] args) {
-        return CommandDispatcher.filterPrefix(candidates(args), args[args.length - 1]);
+        return CommandDispatcher.filterPrefix(candidates(sender, args), args[args.length - 1]);
     }
 
-    private List<String> candidates(String[] args) {
+    private List<String> candidates(CommandSender sender, String[] args) {
         if (args.length == 1) {
-            return List.of("generate", "clear", "status");
+            return pending.containsKey(sender.getName())
+                    ? List.of("confirm", "generate", "clear", "status")
+                    : List.of("generate", "clear", "status");
         }
-        if (args[0].equalsIgnoreCase("generate")) {
-            return switch (args.length) {
-                case 2 -> List.of("100", "200", "1000", "5000");
-                case 3 -> List.of("mixed", "auctions", "bids");
-                default -> unusedGenerateFlags(args);
-            };
+        if (!args[0].equalsIgnoreCase("generate")) {
+            return List.of();
         }
-        return List.of();
+        if (args.length == 2) {
+            return List.of("100", "500", "1000", "5000");
+        }
+
+        List<String> used = Arrays.stream(args, 2, args.length - 1)
+                .map(arg -> arg.toLowerCase(Locale.ROOT))
+                .toList();
+        List<String> options = new ArrayList<>();
+        if (used.stream().noneMatch(TYPES::contains)) {
+            options.addAll(TYPES);
+        }
+        if (used.stream().noneMatch(arg -> arg.startsWith("players="))) {
+            options.add("players=");
+        }
+        if (used.stream().noneMatch(arg -> arg.startsWith("seed="))) {
+            options.add("seed=");
+        }
+        return options;
     }
 
-    private List<String> unusedGenerateFlags(String[] args) {
-        List<String> flags = new ArrayList<>(List.of("seed=", "players=", "confirm"));
-        for (int i = 3; i < args.length - 1; i++) {
-            String used = args[i];
-            flags.removeIf(flag -> flag.equals("confirm")
-                    ? used.equalsIgnoreCase("confirm")
-                    : startsWithIgnoreCase(used, flag));
+    private record Pending(SimulationService.GenerateOptions options, long expiresAt) {
+        boolean expired() {
+            return System.currentTimeMillis() > expiresAt;
         }
-        return flags;
     }
-
-    private record Parsed(int count, SimulationService.Mix mix, long seed, int playerPoolSize, boolean confirmed) {}
 }

@@ -48,7 +48,11 @@ general:
 
     confirm-required:
       - "<ref:prefix> <gold>Generating <white>%count%</white> listings is a large operation."
-      - "<gray>  Re-run the command with <white>confirm</white> appended to proceed."
+      - "<gray>  Run <click:run_command:'/airauctions simulate confirm'><hover:show_text:'<gray>Click to confirm'><white>/airauctions simulate confirm</white></hover></click> within 30 seconds to proceed."
+
+    nothing-to-confirm: "<ref:prefix> <red>There is nothing to confirm. The request may have expired."
+
+    busy: "<ref:prefix> <red>A simulation is already running. Please wait for it to finish."
 
     started: "<ref:prefix> <gray>Generating <white>%count%</white> simulated listings..."
 
@@ -57,7 +61,7 @@ general:
     result:
       - "<ref:prefix> <green>Simulation complete!"
       - "<gray>  Auctions: <white>%auctions%</white> <dark_gray>| <gray>Bids: <white>%bids%</white> <dark_gray>| <gray>Purchases: <white>%purchases%"
-      - "<gray>  Players used: <white>%players%</white> <dark_gray>| <gray>Seed: <hover:show_text:'<gray>Copy to clipboard'><click:suggest_command:'%seed%'><white>%seed%</click></hover>"
+      - "<gray>  Players used: <white>%players%</white> <dark_gray>| <gray>Seed: <hover:show_text:'<gray>Copy to clipboard'><click:copy_to_clipboard:'%seed%'><white>%seed%</click></hover>"
       - "<sound:entity.experience_orb.pickup:1:1.5>"
 
     cleared: "<ref:prefix> <green>Cleared <white>%count%</white> simulated listing(s)."
@@ -65,8 +69,8 @@ general:
     status:
       - "<ref:prefix> <white>Simulation status:"
       - "<gray>  Tracked listings: <white>%listings%"
-      - "<gray>  Last player pool size: <white>%players%"
-      - "<gray>  Usable economy providers: <white>%providers%"
+      - "<gray>  Simulated players: <white>%players%"
+      - "<gray>  Economy providers: <white>%providers%"
 
     failed: "<ref:prefix> <red>Simulation failed. Check console for details."
 
