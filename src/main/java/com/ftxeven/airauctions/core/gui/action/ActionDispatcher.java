@@ -11,12 +11,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.logging.Level;
 
 public final class ActionDispatcher {
 
     private static final String CONFIRM_PREFIX = "confirm:";
+    private static final CompletableFuture<Boolean> PROCEED = CompletableFuture.completedFuture(true);
+    private static final CompletableFuture<Boolean> STOP = CompletableFuture.completedFuture(false);
 
     private final ActionRegistry registry;
     private final ActionParser parser;
@@ -36,45 +39,67 @@ public final class ActionDispatcher {
         for (String raw : lines) {
             gates.add(flags.apply(raw, snapshot));
         }
-        for (Optional<String> gated : gates) {
-            if (!runOne(gated, context)) {
+        runFrom(gates, 0, context, false);
+    }
+
+    private void runFrom(List<Optional<String>> gated, int from, ActionContext context, boolean resumed) {
+        for (int i = from; i < gated.size(); i++) {
+            CompletableFuture<Boolean> step = runOne(gated.get(i), context);
+            if (!step.isDone()) {
+                int next = i + 1;
+                Scheduler.continueOn(context.viewer(), step, (proceeded, error) -> runFrom(gated, next, context, true));
                 return;
             }
+            if (!step.join()) {
+                break;
+            }
+        }
+        if (resumed) {
+            redraw(context);
         }
     }
 
-    private boolean runOne(Optional<String> gated, ActionContext context) {
+    private CompletableFuture<Boolean> runOne(Optional<String> gated, ActionContext context) {
         if (gated.isEmpty()) {
-            return true;
+            return PROCEED;
         }
 
         ActionParser.ParsedAction parsed = parser.parse(gated.get());
         if (!parsed.isValid()) {
-            return true;
+            return PROCEED;
         }
 
         if (parsed.key().equals("requirement")) {
-            return conditions.evaluate(parsed.args(), context.placeholderResolver());
+            return conditions.evaluate(parsed.args(), context.placeholderResolver()) ? PROCEED : STOP;
         }
         if (parsed.key().equals("delay")) {
             dispatchDelayed(parsed.args(), context);
-            return true;
+            return PROCEED;
         }
 
         ActionRegistry.Handler handler = resolveHandler(parsed.key());
         if (handler == null) {
             context.logger().warning("Unknown action '[" + parsed.key() + "]' on item '" + context.itemKey()
                     + "' in GUI '" + context.guiId() + "'");
-            return true;
+            return PROCEED;
         }
 
         try {
-            handler.execute(context, parsed.args());
+            return handler.start(context, parsed.args()).handle((ignored, failure) -> {
+                if (failure != null) {
+                    warnFailed(context, parsed.key(), failure);
+                }
+                return true;
+            });
         } catch (Exception e) {
-            context.logger().log(Level.WARNING, "Action '[" + parsed.key() + "]' failed on item '" + context.itemKey()
-                    + "' in GUI '" + context.guiId() + "'", e);
+            warnFailed(context, parsed.key(), e);
+            return PROCEED;
         }
-        return true;
+    }
+
+    private void warnFailed(ActionContext context, String key, Throwable failure) {
+        context.logger().log(Level.WARNING, "Action '[" + key + "]' failed on item '" + context.itemKey()
+                + "' in GUI '" + context.guiId() + "'", failure);
     }
 
     private @Nullable ActionRegistry.Handler resolveHandler(String key) {
@@ -100,10 +125,13 @@ public final class ActionDispatcher {
 
         String wrapped = args.substring(space + 1).trim();
 
-        Scheduler.runEntityLater(context.viewer(), () -> {
-            runOne(flags.apply(wrapped, snapshot(context)), context);
-            context.manager().redrawIfCurrent(context.viewer(), context.session());
-        }, Math.max(1, ticks));
+        Scheduler.runEntityLater(context.viewer(), () ->
+                Scheduler.continueOn(context.viewer(), runOne(flags.apply(wrapped, snapshot(context)), context),
+                        (proceeded, error) -> redraw(context)), Math.max(1, ticks));
+    }
+
+    private static void redraw(ActionContext context) {
+        context.manager().redrawIfCurrent(context.viewer(), context.session());
     }
 
     private static Function<String, String> snapshot(ActionContext context) {

@@ -1,5 +1,6 @@
 package com.ftxeven.airauctions.core.gui.action;
 
+import com.ftxeven.airauctions.core.command.CommandExecution;
 import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.Bukkit;
 
@@ -7,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,6 +18,22 @@ public final class ActionRegistry {
     @FunctionalInterface
     public interface Handler {
         void execute(ActionContext context, String args);
+
+        default CompletableFuture<Void> start(ActionContext context, String args) {
+            execute(context, args);
+            return CompletableFuture.completedFuture(null);
+        }
+    }
+
+    @FunctionalInterface
+    public interface AwaitedHandler extends Handler {
+        @Override
+        CompletableFuture<Void> start(ActionContext context, String args);
+
+        @Override
+        default void execute(ActionContext context, String args) {
+            start(context, args);
+        }
     }
 
     private static final Pattern TIMED_PARAM = Pattern.compile("<[a-zA-Z]+:([^>]*)>");
@@ -36,11 +54,11 @@ public final class ActionRegistry {
 
         register("broadcast", (ctx, args) -> ctx.messenger().broadcast(List.of(args), ctx.placeholders()));
 
-        register("player", (ctx, args) ->
-                Bukkit.dispatchCommand(ctx.viewer(), Placeholders.apply(ctx.viewer(), args, ctx.placeholders())));
+        registerAwaited("player", (ctx, args) ->
+                CommandExecution.asPlayer(ctx.viewer(), Placeholders.apply(ctx.viewer(), args, ctx.placeholders())));
 
-        register("console", (ctx, args) ->
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), Placeholders.apply(ctx.viewer(), args, ctx.placeholders())));
+        registerAwaited("console", (ctx, args) ->
+                CommandExecution.asConsole(Placeholders.apply(ctx.viewer(), args, ctx.placeholders())));
 
         register("sound", (ctx, args) -> {
             String tag = "<sound:" + args.trim().replaceAll("\\s+", ":") + ">";
@@ -61,6 +79,11 @@ public final class ActionRegistry {
     }
 
     public ActionRegistry register(String key, Handler handler) {
+        handlers.put(key, handler);
+        return this;
+    }
+
+    public ActionRegistry registerAwaited(String key, AwaitedHandler handler) {
         handlers.put(key, handler);
         return this;
     }
