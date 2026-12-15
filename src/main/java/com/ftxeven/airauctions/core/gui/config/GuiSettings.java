@@ -8,6 +8,7 @@ public record GuiSettings(
         String title,
         boolean enabled,
         int rows,
+        int pages,
         boolean trimLore,
         boolean forceReopen,
         int refreshInterval,

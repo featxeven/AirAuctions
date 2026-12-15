@@ -99,7 +99,7 @@ public final class ListingGuiManager {
             return layout(current);
         }
         return guis.definition(id)
-                .map(home -> layout(home.effective(chain)))
+                .map(home -> layout(home.effective(chain).forPage(session.page())))
                 .orElseGet(() -> layout(current));
     }
 

@@ -193,20 +193,41 @@ public final class GuiRegistry {
 
     // per-GUI files
 
-    private GuiConfig readDefinition(File file, String id, SharedConfig shared, AliasExpander aliasExpander) throws IOException, InvalidConfigurationException {
+    private GuiConfig readDefinition(
+            File file,
+            String id,
+            SharedConfig shared,
+            AliasExpander aliasExpander
+    ) throws IOException, InvalidConfigurationException {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.load(file);
 
         ConfigurationSection settingsSec = yaml.getConfigurationSection("settings");
         ConfigurationSection itemsSec = yaml.getConfigurationSection("items");
         ConfigurationSection layoutSec = yaml.getConfigurationSection("layout");
+        ConfigurationSection pagesSec = yaml.getConfigurationSection("pages");
 
-        GuiSettings settings = readSettings(settingsSec, shared.defaults(), aliasExpander, "GUI '" + id + "' settings");
-        Map<String, ItemConfig> items = readItems(itemsSec, id, shared, aliasExpander, settings.rows());
-        Map<String, GuiConfig.ContextOverride> contexts = readContexts(yaml.getConfigurationSection("contexts"), id, shared, aliasExpander,
-                settingsSec, itemsSec, layoutSec);
+        GuiSettings settings = readSettings(
+                settingsSec, shared.defaults(), aliasExpander,
+                "GUI '" + id + "' settings"
+        );
 
-        return new GuiConfig(id, settings, items, layoutSec, contexts);
+        Map<String, ItemConfig> items = readItems(
+                itemsSec, id, shared, aliasExpander, settings.rows()
+        );
+
+        Layer base = new Layer(settingsSec, itemsSec, layoutSec, settings, items);
+
+        Map<Integer, GuiConfig.PageOverride> pages = readPages(
+                pagesSec, id, "", shared, aliasExpander, base
+        );
+
+        Map<String, GuiConfig.ContextOverride> contexts = readContexts(
+                yaml.getConfigurationSection("contexts"),
+                id, shared, aliasExpander, base, pagesSec
+        );
+
+        return new GuiConfig(id, settings, items, layoutSec, contexts, pages);
     }
 
     private Map<String, ItemConfig> readItems(@Nullable ConfigurationSection itemsSec, String guiId, SharedConfig shared, AliasExpander aliasExpander, int rows) {
@@ -235,8 +256,7 @@ public final class GuiRegistry {
     }
 
     private Map<String, GuiConfig.ContextOverride> readContexts(@Nullable ConfigurationSection sec, String id, SharedConfig shared, AliasExpander aliasExpander,
-                                                                @Nullable ConfigurationSection baseSettings, @Nullable ConfigurationSection baseItems,
-                                                                @Nullable ConfigurationSection baseLayout) {
+                                                                Layer base, @Nullable ConfigurationSection pagesSec) {
         if (sec == null) {
             return Map.of();
         }
@@ -248,20 +268,67 @@ public final class GuiRegistry {
                 continue;
             }
 
-            ConfigurationSection mergedSettings = SectionMerge.merge(baseSettings, entry.getConfigurationSection("settings"));
-            GuiSettings settings = readSettings(mergedSettings, shared.defaults(), aliasExpander,
-                    "GUI '" + id + "', contexts.'" + pathKey + "' settings");
+            String label = "contexts.'" + pathKey + "'";
+            Layer layer = overlay(entry, base, id, shared, aliasExpander, label);
 
-            ConfigurationSection mergedItems = SectionMerge.merge(baseItems, entry.getConfigurationSection("items"), SectionMerge.KeyOrder.OVERRIDE_LAST);
-            Map<String, ItemConfig> items = readItems(mergedItems, id, shared, aliasExpander, settings.rows());
+            Map<Integer, GuiConfig.PageOverride> pages = readPages(pagesSec, id, label + " ", shared, aliasExpander, layer);
 
-            ConfigurationSection layoutOverride = entry.getConfigurationSection("layout");
-            ConfigurationSection mergedLayout = SectionMerge.merge(baseLayout, layoutOverride);
-            mergedLayout = replaceFullReplaceKeys(baseLayout, layoutOverride, mergedLayout);
-
-            contexts.put(pathKey, new GuiConfig.ContextOverride(settings, items, mergedLayout));
+            contexts.put(pathKey, new GuiConfig.ContextOverride(layer.settings(), layer.items(), layer.layoutSec(), pages
+            ));
         }
         return contexts;
+    }
+
+    private Map<Integer, GuiConfig.PageOverride> readPages(@Nullable ConfigurationSection sec, String id, String scope, SharedConfig shared,
+                                                           AliasExpander aliasExpander, Layer base) {
+        if (sec == null) {
+            return Map.of();
+        }
+
+        int pageCount = base.settings().pages();
+        Map<Integer, Layer> built = new LinkedHashMap<>();
+        for (String pageKey : sec.getKeys(false)) {
+            ConfigurationSection entry = sec.getConfigurationSection(pageKey);
+            if (entry == null) {
+                continue;
+            }
+
+            String label = scope + "pages.'" + pageKey + "'";
+            Set<Integer> numbers = SlotParser.parse(pageKey, "GUI '" + id + "', " + label, logger);
+
+            // pages that reach this block with the same layers beneath it share one parsed copy of it
+            Map<Layer, Layer> layered = new IdentityHashMap<>();
+            for (int page : numbers) {
+                if (page < 1) {
+                    logger.warning("Page " + page + " in GUI '" + id + "', " + label + " must be 1 or higher, skipping");
+                    continue;
+                }
+                if (pageCount > 1 && page > pageCount) {
+                    logger.warning("Page " + page + " in GUI '" + id + "', " + label + " is beyond the GUI's " + pageCount + " pages (settings.pages), it won't show there");
+                }
+                Layer beneath = built.getOrDefault(page, base);
+                built.put(page, layered.computeIfAbsent(beneath, below -> overlay(entry, below, id, shared, aliasExpander, label)));
+            }
+        }
+
+        Map<Integer, GuiConfig.PageOverride> pages = new LinkedHashMap<>();
+        built.forEach((page, layer) -> pages.put(page, new GuiConfig.PageOverride(layer.settings(), layer.items(), layer.layoutSec())));
+        return pages;
+    }
+
+    // one override entry (a context or a page block) merged onto what's beneath it
+    private Layer overlay(ConfigurationSection entry, Layer base, String id, SharedConfig shared, AliasExpander aliasExpander, String label) {
+        ConfigurationSection settingsSec = SectionMerge.merge(base.settingsSec(), entry.getConfigurationSection("settings"));
+        GuiSettings settings = readSettings(settingsSec, shared.defaults(), aliasExpander, "GUI '" + id + "', " + label + " settings");
+
+        ConfigurationSection itemsSec = SectionMerge.merge(base.itemsSec(), entry.getConfigurationSection("items"), SectionMerge.KeyOrder.OVERRIDE_LAST);
+        Map<String, ItemConfig> items = readItems(itemsSec, id, shared, aliasExpander, settings.rows());
+
+        ConfigurationSection layoutOverride = entry.getConfigurationSection("layout");
+        ConfigurationSection layoutSec = SectionMerge.merge(base.layoutSec(), layoutOverride);
+        layoutSec = replaceFullReplaceKeys(base.layoutSec(), layoutOverride, layoutSec);
+
+        return new Layer(settingsSec, itemsSec, layoutSec, settings, items);
     }
 
     private @Nullable ConfigurationSection replaceFullReplaceKeys(@Nullable ConfigurationSection base,
@@ -302,6 +369,7 @@ public final class GuiRegistry {
                 sec.isSet("title") ? expander.expand(sec.getString("title", ""), context + " title") : orDefault(fallback, GuiSettings::title, ""),
                 sec.getBoolean("enabled", orDefault(fallback, GuiSettings::enabled, true)),
                 clampRows(sec.getInt("rows", orDefault(fallback, GuiSettings::rows, 6)), context),
+                clampPages(sec.getInt("pages", orDefault(fallback, GuiSettings::pages, 1)), context),
                 sec.getBoolean("trim-lore", orDefault(fallback, GuiSettings::trimLore, true)),
                 sec.getBoolean("force-reopen", orDefault(fallback, GuiSettings::forceReopen, false)),
                 sec.getInt("refresh-interval", orDefault(fallback, GuiSettings::refreshInterval, -1)),
@@ -312,7 +380,8 @@ public final class GuiRegistry {
     }
 
     private GuiSettings defaultSettings() {
-        return new GuiSettings("", true, 6, true, false, -1, InputType.DIALOG, List.of(), List.of());
+        return new GuiSettings("", true, 6, 1, true, false, -1,
+                InputType.DIALOG, List.of(), List.of());
     }
 
     private <T> T orDefault(GuiSettings fallback, Function<GuiSettings, T> getter, T hardDefault) {
@@ -339,6 +408,15 @@ public final class GuiRegistry {
         return clamped;
     }
 
+    private int clampPages(int pages, String context) {
+        if (pages < 1) {
+            logger.warning("Invalid 'pages: " + pages + "' in " + context
+                    + " (must be 1 or higher), using 1");
+            return 1;
+        }
+        return pages;
+    }
+
     private boolean isReserved(Path relativeToGuisFolder) {
         for (Path segment : relativeToGuisFolder) {
             if (reservedPaths.contains(segment.toString())) {
@@ -356,4 +434,9 @@ public final class GuiRegistry {
         }
         return false;
     }
+
+    // a GUI's settings/items/layout as the raw sections they were read from plus what those parsed to,
+    // so a context (and then a page) can be layered on top
+    private record Layer(@Nullable ConfigurationSection settingsSec, @Nullable ConfigurationSection itemsSec,
+                         @Nullable ConfigurationSection layoutSec, GuiSettings settings, Map<String, ItemConfig> items) {}
 }

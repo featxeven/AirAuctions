@@ -29,6 +29,11 @@ public final class GuiRenderer {
     }
 
     public void prepare(Player viewer, GuiSession session) {
+        int fixedPages = session.baseDefinition().settings().pages();
+        if (fixedPages > 1) {
+            session.totalPages(fixedPages);
+        }
+
         DynamicRenderer dynamic = dynamicRenderers.get(session.definition().id());
         if (dynamic != null) {
             dynamic.prepare(viewer, session);

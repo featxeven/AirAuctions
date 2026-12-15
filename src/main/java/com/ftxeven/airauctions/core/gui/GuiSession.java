@@ -26,11 +26,13 @@ public final class GuiSession {
     private static final int MAX_ANCESTOR_CHAIN = 6;
 
     private final UUID viewer;
-    private final GuiConfig definition;
+    private final GuiConfig baseDefinition;
+    private GuiConfig shown;
+    private int shownPage = -1;
     private Inventory inventory;
     private final Map<String, String> placeholders;
     private Function<String, String> flagResolver;
-    private final Map<Integer, ItemConfig> slotIndex;
+    private Map<Integer, ItemConfig> slotIndex = Map.of();
     private final Map<String, Object> attributes = new HashMap<>();
     private final long openTick;
     private final List<String> originChain;
@@ -49,12 +51,12 @@ public final class GuiSession {
     public GuiSession(UUID viewer, GuiConfig definition, Map<String, String> placeholders, Function<String, String> flagResolver,
                       long openTick, List<String> originChain) {
         this.viewer = viewer;
-        this.definition = definition;
+        this.baseDefinition = definition;
+        this.shown = definition;
         this.placeholders = placeholders;
         this.flagResolver = flagResolver;
         this.openTick = openTick;
         this.originChain = List.copyOf(originChain);
-        this.slotIndex = buildSlotIndex(definition);
     }
 
     public void attachInventory(Inventory inventory) {
@@ -85,6 +87,16 @@ public final class GuiSession {
     public record DynamicSlot(String key, Map<String, String> placeholders, ItemResolver.ResolvedFields resolved,
                               @Nullable String entryId, @Nullable String kind) {}
 
+    private void showPage() {
+        int page = page();
+        if (page == shownPage) {
+            return;
+        }
+        shown = baseDefinition.forPage(page);
+        slotIndex = buildSlotIndex(shown);
+        shownPage = page;
+    }
+
     private static Map<Integer, ItemConfig> buildSlotIndex(GuiConfig definition) {
         Map<Integer, ItemConfig> index = new HashMap<>();
         for (ItemConfig item : definition.items().values()) {
@@ -97,7 +109,12 @@ public final class GuiSession {
 
     public UUID viewer() { return viewer; }
 
-    public GuiConfig definition() { return definition; }
+    public GuiConfig definition() {
+        showPage();
+        return shown;
+    }
+
+    public GuiConfig baseDefinition() { return baseDefinition; }
 
     public Inventory inventory() { return inventory; }
 
@@ -107,7 +124,13 @@ public final class GuiSession {
 
     public void flagResolver(Function<String, String> flagResolver) { this.flagResolver = flagResolver; }
 
-    public @Nullable ItemConfig itemAt(int slot) { return slotIndex.get(slot); }
+    public @Nullable ItemConfig itemAt(int slot) {
+        if (claimedSlots.contains(slot)) {
+            return null;
+        }
+        showPage();
+        return slotIndex.get(slot);
+    }
 
     public @Nullable ScheduledTask refreshTask() { return refreshTask; }
 
@@ -122,7 +145,7 @@ public final class GuiSession {
     public List<String> originChain() { return originChain; }
 
     public List<String> forwardChain() {
-        return forwardChain(definition.id());
+        return forwardChain(baseDefinition.id());
     }
 
     public List<String> forwardChain(String tail) {
@@ -215,7 +238,7 @@ public final class GuiSession {
     }
 
     public ScreenKey screenKey() {
-        return new ScreenKey(definition.id(), target());
+        return new ScreenKey(baseDefinition.id(), target());
     }
 
     public boolean passesGlobalFloor(long nowMillis) {

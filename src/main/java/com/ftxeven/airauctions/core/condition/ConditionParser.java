@@ -362,7 +362,7 @@ public final class ConditionParser {
     }
 
     private static boolean isWordChar(char c) {
-        return Character.isLetterOrDigit(c) || c == '_' || c == '.' || c == ':';
+        return Character.isLetterOrDigit(c) || c == '_' || c == '.' || c == ':' || c == '/' || c == '-';
     }
 
     public static final class SyntaxException extends RuntimeException {

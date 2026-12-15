@@ -31,8 +31,10 @@ public final class LayoutGuiRegistry {
         for (String id : guis.ids()) {
             guis.definition(id).ifPresent(config -> {
                 cacheSection(config.layout(), config.id(), config.settings().rows(), expander);
+                config.pages().values().forEach(page -> cacheSection(page.layout(), config.id(), page.settings().rows(), expander));
                 for (GuiConfig.ContextOverride override : config.contexts().values()) {
                     cacheSection(override.layout(), config.id(), override.settings().rows(), expander);
+                    override.pages().values().forEach(page -> cacheSection(page.layout(), config.id(), page.settings().rows(), expander));
                 }
             });
         }

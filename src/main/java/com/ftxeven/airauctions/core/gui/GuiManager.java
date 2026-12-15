@@ -217,7 +217,6 @@ public final class GuiManager {
         List<String> originChain = reopen ? previous.originChain() : options.ancestorChain();
 
         GuiConfig effective = definition.effective(originChain);
-        GuiSettings settings = effective.settings();
 
         long openTick = reopen ? previous.openTick() : animations.currentTick();
 
@@ -232,6 +231,7 @@ public final class GuiManager {
         session.placeholders().put("gui", session.definition().id());
 
         renderer.prepare(viewer, session);
+        GuiSettings settings = session.definition().settings();
         session.attachInventory(Bukkit.createInventory(null, Math.max(1, settings.rows()) * 9));
         sessions.put(viewer.getUniqueId(), session);
 
@@ -398,7 +398,7 @@ public final class GuiManager {
 
     private void reopenOrRedraw(Player viewer, GuiSession session, boolean reshow) {
         if (session.definition().settings().forceReopen()) {
-            open(viewer, session.definition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
+            open(viewer, session.baseDefinition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
             return;
         }
         renderer.render(viewer, session);
@@ -542,7 +542,7 @@ public final class GuiManager {
     // a stale click's resync can silently correct session.page()/placeholders
     private void notifyStaleClick(Player viewer, GuiSession session) {
         if (session.definition().settings().forceReopen()) {
-            open(viewer, session.definition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
+            open(viewer, session.baseDefinition(), session.placeholders(), OpenOptions.silentReopen(session.flagResolver()));
             GuiSession reopened = sessions.get(viewer.getUniqueId());
             if (reopened == null) {
                 return;
