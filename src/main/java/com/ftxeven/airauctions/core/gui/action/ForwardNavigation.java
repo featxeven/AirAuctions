@@ -163,7 +163,7 @@ public final class ForwardNavigation {
         context.manager().lockContextFields(context.viewer().getUniqueId(), current.screenKey(), page, attributes);
     }
 
-    // an explicit step wins, then a page pinned by restore:<page:...>, then the page being left. 'page:cached' swaps
+    // an explicit step wins, then a page pinned by restore:<page:...>, then the page being left. 'page:persist' swaps
     // that last fallback for the page the destination itself was last on (1 if it was never open)
     private static int resolvePage(@Nullable String override, @Nullable Integer lockedPage, int cachedPage, int sourceLivePage, ActionContext context) {
         if (override != null && !override.equalsIgnoreCase("current")) {
