@@ -86,16 +86,16 @@ templates:
     actions:
       left:
         - "[sound] $click"
-        - "[open] gui:player/active page:1 restore:<page:current>"
+        - "[open] gui:player/active page:persist"
       right:
         - "[sound] $click"
-        - "[open] gui:player/expired page:1 restore:<page:current>"
+        - "[open] gui:player/expired page:persist"
       left-shift:
         - "[sound] $click"
-        - "[open] gui:player/storage page:1 restore:<page:current>"
+        - "[open] gui:player/storage page:persist"
       right-shift:
         - "[sound] $click"
-        - "[open] gui:player/history page:1 restore:<page:current>"
+        - "[open] gui:player/history page:persist"
 
   info-button:
     display-name: "<aqua><bold>Listings</bold>"
@@ -125,7 +125,7 @@ templates:
     actions:
       any:
         - "[sound] $click"
-        - "[search] page:1 target:current restore:<page:current>"
+        - "[search] page:1 target:current page:persist"
 
   # --- Pagination ---
   previous-page:
@@ -330,10 +330,10 @@ templates:
         - "=is:bid =can:bid !=is:owned [place_bid]"
       left-shift:
         - "=is:bid =is:valid [sound] $click"
-        - "=is:bid [view_bid] page:1 restore:<page:current>"
+        - "=is:bid [view_bid] page:1"
       right:
         - "!=is:owned [sound] $click"
-        - "!=is:owned [open] gui:target/active page:1 target:%seller% restore:<page:current>"
+        - "!=is:owned [open] gui:target/active page:1 target:%seller%"
       right-shift:
         - "=is:shulker =is:valid [sound] $click"
         - "=is:shulker [view_shulker]"
@@ -380,7 +380,7 @@ templates:
         - "=is:bid =can:bid !=is:owned [place_bid]"
       left-shift:
         - "=is:bid =is:valid [sound] $click"
-        - "=is:bid [view_bid] page:1 restore:<page:current>"
+        - "=is:bid [view_bid] page:1"
       right-shift:
         - "=is:shulker =is:valid [sound] $click"
         - "=is:shulker [view_shulker]"
@@ -419,7 +419,7 @@ templates:
         - "=is:owned =can:claim [confirm:claim]"
       left-shift:
         - "=is:bid =is:valid [sound] $click"
-        - "=is:bid [view_bid] page:1 restore:<page:current>"
+        - "=is:bid [view_bid] page:1"
       right-shift:
         - "=is:shulker =is:valid [sound] $click"
         - "=is:shulker [view_shulker]"
@@ -458,7 +458,7 @@ templates:
         - "=is:owned =can:collect [confirm:collect]"
       left-shift:
         - "=is:valid [sound] $click"
-        - "[view_bid] page:1 restore:<page:current>"
+        - "[view_bid] page:1"
       right-shift:
         - "=is:shulker =is:valid [sound] $click"
         - "=is:shulker [view_shulker]"
@@ -494,7 +494,7 @@ templates:
     actions:
       left-shift:
         - "=is:bid [sound] $click"
-        - "=is:bid [view_bid] page:1 restore:<page:current>"
+        - "=is:bid [view_bid] page:1"
       right-shift:
         - "=is:shulker [sound] $click"
         - "=is:shulker [view_shulker]"
@@ -527,7 +527,7 @@ templates:
     actions:
       left-shift:
         - "=is:bid [sound] $click"
-        - "=is:bid [view_bid] page:1 restore:<page:current>"
+        - "=is:bid [view_bid] page:1"
       right-shift:
         - "=is:shulker [sound] $click"
         - "=is:shulker [view_shulker]"
