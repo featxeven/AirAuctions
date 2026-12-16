@@ -134,7 +134,7 @@ public final class ForwardNavigation {
         });
         attributes.putAll(locked.attributes());
 
-        return new ScreenState(page, sourceLive.totalPages(), attributes);
+        return new ScreenState(page, attributes);
     }
 
     // 'restore:<...>' pins ONLY the named fields into 'current's own locked context

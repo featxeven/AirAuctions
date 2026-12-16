@@ -7,6 +7,7 @@ import com.ftxeven.airauctions.core.gui.nav.ScreenKey;
 import com.ftxeven.airauctions.core.gui.nav.ScreenState;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 
 
 // [open] gui:<id> <optional params>  -  forward navigation
@@ -39,8 +40,11 @@ public final class OpenAction implements ActionRegistry.Handler {
         ScreenKey forwardScreen = ForwardNavigation.resolveForwardScreen(context, parsed.guiId(), currentScreen, parsed);
         ScreenState forward = ForwardNavigation.resolveForwardState(context, forwardScreen, currentLive, parsed);
 
-        GuiContext backLink = current.backLink();
-        OpenOptions options = OpenOptions.forScreen(context.flagResolver(), forwardScreen, forward, backLink, current.forwardChain());
+        // 'replace:true' puts the destination in the current screen's place in the history, so going back from it
+        // lands wherever going back from the current screen would have
+        GuiContext backLink = parsed.replace() ? current.navBack() : current.backLink();
+        List<String> ancestorChain = parsed.replace() ? current.originChain() : current.forwardChain();
+        OpenOptions options = OpenOptions.forScreen(context.flagResolver(), forwardScreen, forward, backLink, ancestorChain);
         context.manager().open(context.viewer(), forwardScreen.guiId(), new LinkedHashMap<>(current.placeholders()), options);
     }
 }
