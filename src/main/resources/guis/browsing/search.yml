@@ -82,7 +82,7 @@ items:
         actions:
           any:
             - "[sound] $click"
-            - "[open] gui:browsing/global page:persist"
+            - "[open] gui:browsing/global page:resume"
 
   filter-category:
     template: filter-category

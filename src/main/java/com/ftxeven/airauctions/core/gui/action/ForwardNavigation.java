@@ -143,12 +143,8 @@ public final class ForwardNavigation {
             return;
         }
 
-        Integer page = null;
-        if (parsed.restorePage() != null) {
-            page = parsed.restorePage().equalsIgnoreCase("current")
-                    ? live.page()
-                    : Cycle.resolvePage(live.page(), current.totalPages(), parsed.restorePage().trim(), context.logger(), "restore:<page:> block");
-        }
+        Integer page = parsed.restorePage() == null ? null
+                : Cycle.resolvePage(live.page(), current.totalPages(), parsed.restorePage().trim(), context.logger(), "restore:<page:> block");
 
         Map<String, String> attributes = new LinkedHashMap<>();
         parsed.restoreDimensions().forEach((key, value) -> {
@@ -163,12 +159,12 @@ public final class ForwardNavigation {
         context.manager().lockContextFields(context.viewer().getUniqueId(), current.screenKey(), page, attributes);
     }
 
-    // an explicit step wins, then a page pinned by restore:<page:...>, then the page being left. 'page:persist' swaps
+    // an explicit step wins, then a page pinned by restore:<page:...>, then the page being left. 'page:resume' swaps
     // that last fallback for the page the destination itself was last on (1 if it was never open)
     private static int resolvePage(@Nullable String override, @Nullable Integer lockedPage, int cachedPage, int sourceLivePage, ActionContext context) {
         if (override != null && !override.equalsIgnoreCase("current")) {
             String step = override.trim();
-            if (step.equalsIgnoreCase("persist")) {
+            if (step.equalsIgnoreCase("resume")) {
                 return lockedPage != null ? lockedPage : cachedPage;
             }
             Integer resolved = resolveForwardPageStep(sourceLivePage, step, context);
@@ -200,7 +196,7 @@ public final class ForwardNavigation {
         try {
             return Math.max(1, Integer.parseInt(step.trim()));
         } catch (NumberFormatException e) {
-            context.logger().warning("Invalid 'page:" + step + "', expected first/next/previous/persist or a number");
+            context.logger().warning("Invalid 'page:" + step + "', expected first/next/previous/resume or a number");
             return null;
         }
     }

@@ -66,7 +66,7 @@ items:
       - "<gray>Return to Marketplace."
     actions:
       any:
-        - "[open] gui:browsing/global page:persist"
+        - "[open] gui:browsing/global page:resume"
         - "[sound] $click"
 
   # --- Footer ---

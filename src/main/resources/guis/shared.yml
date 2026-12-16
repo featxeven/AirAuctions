@@ -86,16 +86,16 @@ templates:
     actions:
       left:
         - "[sound] $click"
-        - "[open] gui:player/active page:persist"
+        - "[open] gui:player/active page:resume"
       right:
         - "[sound] $click"
-        - "[open] gui:player/expired page:persist"
+        - "[open] gui:player/expired page:resume"
       left-shift:
         - "[sound] $click"
-        - "[open] gui:player/storage page:persist"
+        - "[open] gui:player/storage page:resume"
       right-shift:
         - "[sound] $click"
-        - "[open] gui:player/history page:persist"
+        - "[open] gui:player/history page:resume"
 
   info-button:
     display-name: "<aqua><bold>Listings</bold>"
@@ -125,7 +125,7 @@ templates:
     actions:
       any:
         - "[sound] $click"
-        - "[search] page:1 target:current page:persist"
+        - "[search] page:1 target:current page:resume"
 
   # --- Pagination ---
   previous-page:

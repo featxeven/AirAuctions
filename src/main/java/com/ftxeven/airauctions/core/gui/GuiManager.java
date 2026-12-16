@@ -310,7 +310,7 @@ public final class GuiManager {
         ScreenState currentLive = ScreenState.liveStateOf(current);
         // back always resumes the screen where it was left, unless a restore:<page:...> pinned another page
         ScreenState restored = ForwardNavigation.resolveForwardState(navContext, back.screen(), currentLive,
-                ForwardNavigation.parse("page:persist", navContext));
+                ForwardNavigation.parse("page:resume", navContext));
 
         OpenOptions options = OpenOptions.forScreen(back.flagResolver(), back.screen(), restored,
                 back.previous(), back.originChain(), back.arguments());
