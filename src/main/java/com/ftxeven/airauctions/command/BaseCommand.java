@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-public abstract class BaseCommand implements SubCommand {
+public abstract class BaseCommand implements CommandHandler {
 
     public record Context(
             ConfigManager configs,
@@ -63,7 +63,7 @@ public abstract class BaseCommand implements SubCommand {
     }
 
     protected final DynamicCommand config() {
-        return configs().commands().findSubcommandOrDisabled(key);
+        return configs().commands().findCommandOrDisabled(key);
     }
 
     protected final Optional<String> resolveAction(String typed) {

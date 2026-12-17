@@ -1,25 +1,19 @@
 package com.ftxeven.airauctions.command.admin;
 
 import com.ftxeven.airauctions.AirAuctions;
-import com.ftxeven.airauctions.command.SubCommand;
-import com.ftxeven.airauctions.config.ConfigManager;
+import com.ftxeven.airauctions.command.CommandHandler;
 import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.util.Messenger;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.command.CommandSender;
 
 import java.util.Map;
 
-public final class SubReload implements SubCommand {
+public final class SubReload implements CommandHandler {
 
     private final AirAuctions plugin;
-    private final Messenger messenger;
-    private final ConfigManager configs;
 
-    public SubReload(AirAuctions plugin, Messenger messenger, ConfigManager configs) {
+    public SubReload(AirAuctions plugin) {
         this.plugin = plugin;
-        this.messenger = messenger;
-        this.configs = configs;
     }
 
     @Override
@@ -41,8 +35,8 @@ public final class SubReload implements SubCommand {
     public void execute(CommandSender sender, String label, String subLabel, String[] args) {
         long start = System.currentTimeMillis();
 
-        if (!configs.reload()) {
-            messenger.send(sender, configs.lang().get("errors.reload-failed"));
+        if (!plugin.configs().reload()) {
+            plugin.messenger().send(sender, plugin.configs().lang().get("errors.reload-failed"));
             return;
         }
 
@@ -51,13 +45,13 @@ public final class SubReload implements SubCommand {
         plugin.services().reload();
 
         if (!plugin.listingGuis().reload()) {
-            messenger.send(sender, configs.lang().get("errors.reload-failed"));
+            plugin.messenger().send(sender, plugin.configs().lang().get("errors.reload-failed"));
             return;
         }
 
         plugin.services().resyncMetadataAsync(() -> Scheduler.runTargetAware(sender, () -> {
             long elapsed = System.currentTimeMillis() - start;
-            messenger.send(sender, configs.lang().get("general.commands.reload"), Map.of("time", String.valueOf(elapsed)));
+            plugin.messenger().send(sender, plugin.configs().lang().get("general.commands.reload"), Map.of("time", String.valueOf(elapsed)));
         }));
     }
 }

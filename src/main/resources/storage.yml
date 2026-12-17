@@ -8,9 +8,9 @@
 # SERVER
 # --------------------------------------------------
 
-# Unique identifier for this server instance.
-# Leave it empty to auto-generate one on first startup - the generated
-# id is saved to data/.server-id.
+# Unique identifier for this server instance. Required when Redis is enabled:
+# every server sharing the same Redis must use a different value (e.g. "survival-1"),
+# so a server can tell its own cache invalidations apart from the ones sent by the others.
 server-id: ""
 
 # --------------------------------------------------

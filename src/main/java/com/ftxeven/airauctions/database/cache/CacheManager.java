@@ -14,12 +14,7 @@ import redis.clients.jedis.JedisClientConfig;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.Duration;
-import java.util.UUID;
 
 public final class CacheManager {
 
@@ -33,9 +28,10 @@ public final class CacheManager {
         writes = new WriteBehind("airauctions-writeback", plugin.getLogger());
 
         StorageConfig.Redis redis = configs.storage().redis();
-        String serverId = resolveServerId(plugin, configs.storage());
+        String serverId = configs.storage().serverId();
+        boolean redisActive = redis.enabled() && hasServerId(plugin, serverId);
 
-        sync = redis.enabled()
+        sync = redisActive
                 ? new RedisCacheSync(plugin, buildJedisPool(redis), redis, serverId)
                 : CacheSync.disabled();
 
@@ -45,7 +41,7 @@ public final class CacheManager {
         players = new PlayerCache(database.players(), sync, Duration.ofMinutes(5));
         history = new HistoryCache();
 
-        if (redis.enabled() && redis.resyncInterval() > 0) {
+        if (redisActive && redis.resyncInterval() > 0) {
             long periodTicks = redis.resyncInterval() * 20L;
             Scheduler.runGlobalTimer(this::resync, periodTicks, periodTicks);
         }
@@ -80,6 +76,16 @@ public final class CacheManager {
         });
     }
 
+    // every server must identify itself so it can ignore the invalidations it published itself
+    private static boolean hasServerId(JavaPlugin plugin, String serverId) {
+        if (!serverId.isBlank()) {
+            return true;
+        }
+        plugin.getLogger().severe("Redis is enabled but 'server-id' is empty in storage.yml. Set a unique server-id "
+                + "on every server, cross-server sync stays disabled until then.");
+        return false;
+    }
+
     private JedisPool buildJedisPool(StorageConfig.Redis redis) {
         JedisPoolConfig poolConfig = new JedisPoolConfig();
         poolConfig.setMaxTotal(redis.poolSize());
@@ -91,47 +97,5 @@ public final class CacheManager {
                 .build();
 
         return new JedisPool(poolConfig, new HostAndPort(redis.host(), redis.port()), clientConfig);
-    }
-
-    // an explicit server-id always wins; otherwise it's read from (or generated and
-    // persisted to) data/.server-id
-    private String resolveServerId(JavaPlugin plugin, StorageConfig config) {
-        String configured = config.serverId();
-        if (!configured.isBlank()) {
-            return configured;
-        }
-
-        File file = new File(plugin.getDataFolder(), "data/.server-id");
-        String stored = readServerId(file);
-        if (stored != null) {
-            return stored;
-        }
-
-        String generated = UUID.randomUUID().toString();
-        writeServerId(plugin, file, generated);
-        plugin.getLogger().info("No server-id configured, generated new server-id: " + generated);
-        return generated;
-    }
-
-    private String readServerId(File file) {
-        if (!file.isFile()) {
-            return null;
-        }
-        try {
-            String content = Files.readString(file.toPath(), StandardCharsets.UTF_8).trim();
-            return content.isEmpty() ? null : content;
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    private void writeServerId(JavaPlugin plugin, File file, String serverId) {
-        try {
-            Files.createDirectories(file.getParentFile().toPath());
-            Files.writeString(file.toPath(), serverId, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            plugin.getLogger().warning("Could not persist generated server-id to " + file.getPath()
-                    + ", a new one will be generated on next restart: " + e.getMessage());
-        }
     }
 }

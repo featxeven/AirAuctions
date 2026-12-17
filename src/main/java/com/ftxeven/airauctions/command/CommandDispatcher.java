@@ -4,7 +4,10 @@ import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.core.command.CommandRegistry;
 import com.ftxeven.airauctions.util.Messenger;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -34,7 +37,7 @@ public final class CommandDispatcher {
             return;
         }
 
-        Optional<SubCommand> matched = registry.match(args[0]);
+        Optional<CommandHandler> matched = registry.match(args[0]);
         if (matched.isEmpty()) {
             onNoMatch.run();
             return;
@@ -43,35 +46,49 @@ public final class CommandDispatcher {
         run(matched.get(), sender, label, viaShortcut ? null : args[0], tail(args));
     }
 
-    private void run(SubCommand subCommand, CommandSender sender, String label, String subLabel, String[] args) {
-        if (!subCommand.hasPermission(sender)) {
-            messenger.send(sender, configs.lang().get("errors.access.no-permission"), Map.of("permission", subCommand.permission()));
+    public void dispatchDirect(CommandHandler commandHandler, CommandSender sender, String label, String[] args) {
+        run(commandHandler, sender, label, null, args);
+    }
+
+    public Executor asExecutor(CommandHandler commandHandler) {
+        return new Executor(this, commandHandler);
+    }
+
+    private void run(CommandHandler commandHandler, CommandSender sender, String label, String subLabel, String[] args) {
+        if (!commandHandler.enabled()) {
             return;
         }
 
-        if (subCommand.playerOnly() && !(sender instanceof Player)) {
+        if (!commandHandler.hasPermission(sender)) {
+            messenger.send(sender, configs.lang().get("errors.access.no-permission"), Map.of("permission", commandHandler.permission()));
+            return;
+        }
+
+        if (commandHandler.playerOnly() && !(sender instanceof Player)) {
             messenger.send(sender, configs.lang().get("errors.access.player-only"));
             return;
         }
 
-        if (args.length < subCommand.minArgs(sender)) {
-            sendUsageError(sender, "errors.access.incorrect-usage", subCommand, label, subLabel);
+        if (args.length < commandHandler.minArgs(sender, args)) {
+            sendUsageError(sender, "errors.access.incorrect-usage", commandHandler, label, subLabel);
             return;
         }
 
-        int maxArgs = subCommand.maxArgs(sender);
+        int maxArgs = commandHandler.maxArgs(sender, args);
         if (maxArgs >= 0 && args.length > maxArgs && configs.main().general().strictArgs()) {
-            sendUsageError(sender, "errors.access.too-many-arguments", subCommand, label, subLabel);
+            sendUsageError(sender, "errors.access.too-many-arguments", commandHandler, label, subLabel);
             return;
         }
 
-        subCommand.execute(sender, label, subLabel, args);
+        commandHandler.execute(sender, label, subLabel, args);
     }
 
-    private void sendUsageError(CommandSender sender, String langKey, SubCommand subCommand, String label, String subLabel) {
-        String usage = CommandDispatch.format(subCommand.usage(sender), label, subLabel);
+    private void sendUsageError(CommandSender sender, String langKey, CommandHandler commandHandler, String label, String subLabel) {
+        String usage = CommandDispatch.format(commandHandler.usage(sender), label, subLabel);
         messenger.send(sender, configs.lang().get(langKey), Map.of("usage", usage));
     }
+
+    // Tab-complete
 
     public List<String> tabComplete(CommandRegistry registry, CommandSender sender, String[] args) {
         String[] effectiveArgs = args.length == 0 ? new String[]{""} : args;
@@ -81,18 +98,22 @@ public final class CommandDispatcher {
         }
 
         return registry.match(effectiveArgs[0])
-                .map(subCommand -> subCommand.tabComplete(sender, tail(effectiveArgs)))
+                .map(commandHandler -> commandHandler.tabComplete(sender, tail(effectiveArgs)))
                 .orElse(List.of());
+    }
+
+    public List<String> tabCompleteDirect(CommandHandler commandHandler, CommandSender sender, String[] args) {
+        return commandHandler.isVisibleTo(sender) ? commandHandler.tabComplete(sender, args) : List.of();
     }
 
     private List<String> matchingNames(CommandRegistry registry, CommandSender sender, String prefix) {
         List<String> candidates = new ArrayList<>();
-        for (SubCommand subCommand : registry.all()) {
-            if (!subCommand.isVisibleTo(sender)) {
+        for (CommandHandler commandHandler : registry.all()) {
+            if (!commandHandler.isVisibleTo(sender)) {
                 continue;
             }
-            candidates.add(subCommand.name());
-            candidates.addAll(subCommand.aliases());
+            candidates.add(commandHandler.name());
+            candidates.addAll(commandHandler.aliases());
         }
         return filterPrefix(candidates, prefix);
     }
@@ -110,5 +131,27 @@ public final class CommandDispatcher {
 
     private static String[] tail(String[] args) {
         return args.length <= 1 ? new String[0] : Arrays.copyOfRange(args, 1, args.length);
+    }
+
+    public static final class Executor implements CommandExecutor, TabCompleter {
+
+        private final CommandDispatcher dispatcher;
+        private final CommandHandler commandHandler;
+
+        private Executor(CommandDispatcher dispatcher, CommandHandler commandHandler) {
+            this.dispatcher = dispatcher;
+            this.commandHandler = commandHandler;
+        }
+
+        @Override
+        public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+            dispatcher.dispatchDirect(commandHandler, sender, label, args);
+            return true;
+        }
+
+        @Override
+        public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+            return dispatcher.tabCompleteDirect(commandHandler, sender, args);
+        }
     }
 }

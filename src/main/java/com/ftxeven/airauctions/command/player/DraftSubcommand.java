@@ -44,7 +44,7 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
         this.langPrefix = langPrefix;
     }
 
-    // SubCommand
+    // CommandHandler
 
     @Override
     public final boolean playerOnly() { return true; }
@@ -59,7 +59,7 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
         return CommandDispatch.maxArgs(leadingArgs, extraAvailability(), amountAvailability(), economyAvailability());
     }
 
-    // SubCommand - dispatch
+    // CommandHandler - dispatch
 
     @Override
     public final void execute(CommandSender sender, String label, String subLabel, String[] args) {

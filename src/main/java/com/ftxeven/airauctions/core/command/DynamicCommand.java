@@ -12,6 +12,7 @@ public record DynamicCommand(
         String usage,
         String usageOthers,
         Map<String, String> actions,
+        Map<String, DynamicCommand> subcommands,
         Map<Integer, TabPosition> tabComplete
 ) {
     public DynamicCommand {
@@ -19,6 +20,6 @@ public record DynamicCommand(
     }
 
     public static DynamicCommand disabled(String key) {
-        return new DynamicCommand(false, key, List.of(), "", "", Map.of(), Map.of());
+        return new DynamicCommand(false, key, List.of(), "", "", Map.of(), Map.of(), Map.of());
     }
 }

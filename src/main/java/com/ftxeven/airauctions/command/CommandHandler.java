@@ -4,7 +4,7 @@ import org.bukkit.command.CommandSender;
 
 import java.util.List;
 
-public interface SubCommand {
+public interface CommandHandler {
 
     String name();
 
@@ -47,6 +47,14 @@ public interface SubCommand {
 
     default int maxArgs(CommandSender sender) {
         return maxArgs();
+    }
+
+    default int minArgs(CommandSender sender, String[] args) {
+        return minArgs(sender);
+    }
+
+    default int maxArgs(CommandSender sender, String[] args) {
+        return maxArgs(sender);
     }
 
     String usage();

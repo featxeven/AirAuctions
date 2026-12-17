@@ -6,6 +6,9 @@
 # Maps a short alias to a full command string.
 #
 # Requires restart to reflect changes.
+#
+# Note: 'runs' MUST reference a command defined in
+#        the bundles section by its 'name'.
 # --------------------------------------------------
 shortcuts:
   auction:
@@ -45,145 +48,142 @@ selectors:
   server: "@s"   # All players (including from database)
 
 # --------------------------------------------------
-# MAIN COMMAND
-# Requires restart to reflect changes.
+# COMMANDS
 # --------------------------------------------------
-main:
-  name: "auctionhouse"
-  aliases: [ah]
-  usage: "/%label% [subcommand] [...]"
-
-# --------------------------------------------------
-# SUBCOMMANDS
-# --------------------------------------------------
-subcommands:
-
-  sell:
+commands:
+  auctionhouse:
     enabled: true
-    name: "sell"
-    aliases: []
-    usage: "/%label% %sublabel% <price> [amount] [economy]"
-    tab-complete:
-      1:
-        sources: [100, 500, 1000, 5000, 10000]
-        requires: airauctions.command.sell
-      2:
-        sources: [1, 5, 10, 16, 32, 64]
-        requires: airauctions.command.sell
-      3:
-        sources: [ECONOMY_OPTIONS]
-        requires: airauctions.command.sell
+    name: "auctionhouse"
+    aliases: [ah]
+    usage: "/%label% [subcommand] [...]"
 
-  bid:
-    enabled: true
-    name: "bid"
-    aliases: []
-    usage: "/%label% %sublabel% <initial-price> [duration] [amount] [economy]"
-    tab-complete:
-      1:
-        sources: [100, 500, 1000, 5000, 10000]
-        requires: airauctions.command.bid
-      2:
-        sources: [DURATION_UNITS:<s, m, h, d>]
-        suffix-mode: true
-        requires: airauctions.command.bid
-      3:
-        sources: [1, 5, 10, 16, 32, 64]
-        requires: airauctions.command.bid
-      4:
-        sources: [ECONOMY_OPTIONS]
-        requires: airauctions.command.bid
+    subcommands:
+      sell:
+        enabled: true
+        name: "sell"
+        aliases: []
+        usage: "/%label% %sublabel% <price> [amount] [economy]"
+        tab-complete:
+          1:
+            sources: [100, 500, 1000, 5000, 10000]
+            requires: airauctions.command.sell
+          2:
+            sources: [1, 5, 10, 16, 32, 64]
+            requires: airauctions.command.sell
+          3:
+            sources: [ECONOMY_OPTIONS]
+            requires: airauctions.command.sell
 
-  listings:
-    enabled: true
-    name: "listings"
-    aliases: []
-    usage: "/%label% %sublabel%"
-    usage-others: "/%label% %sublabel% [player]"
-    tab-complete:
-      1:
-        sources: [ONLINE_PLAYERS:20]
-        requires: airauctions.command.listings.others
+      bid:
+        enabled: true
+        name: "bid"
+        aliases: []
+        usage: "/%label% %sublabel% <initial-price> [duration] [amount] [economy]"
+        tab-complete:
+          1:
+            sources: [100, 500, 1000, 5000, 10000]
+            requires: airauctions.command.bid
+          2:
+            sources: [DURATION_UNITS:<s, m, h, d>]
+            suffix-mode: true
+            requires: airauctions.command.bid
+          3:
+            sources: [1, 5, 10, 16, 32, 64]
+            requires: airauctions.command.bid
+          4:
+            sources: [ECONOMY_OPTIONS]
+            requires: airauctions.command.bid
 
-  expired:
-    enabled: true
-    name: "expired"
-    aliases: []
-    usage: "/%label% %sublabel%"
-    usage-others: "/%label% %sublabel% [player]"
-    tab-complete:
-      1:
-        sources: [ONLINE_PLAYERS:20]
-        requires: airauctions.command.expired.others
+      listings:
+        enabled: true
+        name: "listings"
+        aliases: []
+        usage: "/%label% %sublabel%"
+        usage-others: "/%label% %sublabel% [player]"
+        tab-complete:
+          1:
+            sources: [ONLINE_PLAYERS:20]
+            requires: airauctions.command.listings.others
 
-  history:
-    enabled: true
-    name: "history"
-    aliases: []
-    usage: "/%label% %sublabel%"
-    usage-others: "/%label% %sublabel% [player]"
-    tab-complete:
-      1:
-        sources: [ONLINE_PLAYERS:20]
-        requires: airauctions.command.history.others
+      expired:
+        enabled: true
+        name: "expired"
+        aliases: []
+        usage: "/%label% %sublabel%"
+        usage-others: "/%label% %sublabel% [player]"
+        tab-complete:
+          1:
+            sources: [ONLINE_PLAYERS:20]
+            requires: airauctions.command.expired.others
 
-  storage:
-    enabled: true
-    name: "storage"
-    aliases: []
-    usage: "/%label% %sublabel%"
-    usage-others: "/%label% %sublabel% [player]"
-    tab-complete:
-      1:
-        sources: [ONLINE_PLAYERS:20]
-        requires: airauctions.command.storage.others
+      history:
+        enabled: true
+        name: "history"
+        aliases: []
+        usage: "/%label% %sublabel%"
+        usage-others: "/%label% %sublabel% [player]"
+        tab-complete:
+          1:
+            sources: [ONLINE_PLAYERS:20]
+            requires: airauctions.command.history.others
 
-  search:
-    enabled: true
-    name: "search"
-    aliases: []
-    usage: "/%label% %sublabel% <query>"
-    tab-complete: []
+      storage:
+        enabled: true
+        name: "storage"
+        aliases: []
+        usage: "/%label% %sublabel%"
+        usage-others: "/%label% %sublabel% [player]"
+        tab-complete:
+          1:
+            sources: [ONLINE_PLAYERS:20]
+            requires: airauctions.command.storage.others
 
-  player:
-    enabled: true
-    name: "player"
-    aliases: []
-    usage: "/%label% %sublabel% <player>"
-    tab-complete:
-      1:
-        sources: [ONLINE_PLAYERS:20]
-        requires: airauctions.command.player
+      search:
+        enabled: true
+        name: "search"
+        aliases: []
+        usage: "/%label% %sublabel% <query>"
+        tab-complete: []
 
-  delete:
-    enabled: true
-    name: "delete"
-    aliases: []
-    usage: "/%label% %sublabel% <id>"
-    tab-complete:
-      1:
-        sources: [LISTING_IDS:20]
-        requires: airauctions.command.delete
+      player:
+        enabled: true
+        name: "player"
+        aliases: []
+        usage: "/%label% %sublabel% <player>"
+        tab-complete:
+          1:
+            sources: [ONLINE_PLAYERS:20]
+            requires: airauctions.command.player
 
-  slots:
-    enabled: true
-    name: "slots"
-    aliases: []
-    usage: "/%label% %sublabel% <action> <player> <amount>"
-    actions:
-      give: "give"
-      take: "take"
-    tab-complete:
-      1:
-        sources: [ACTIONS]
-        requires: airauctions.command.slots
-      2:
-        - sources: [ONLINE_PLAYERS:20]
-          requires: airauctions.command.slots
-        - sources: [SELECTOR:all]
-          requires: airauctions.command.slots.all
-        - sources: [SELECTOR:server]
-          requires: airauctions.command.slots.server
-      3:
-        sources: [1, 5, 10, 25, 50]
-        requires: airauctions.command.slots
+      delete:
+        enabled: true
+        name: "delete"
+        aliases: []
+        usage: "/%label% %sublabel% <id>"
+        tab-complete:
+          1:
+            sources: [LISTING_IDS:20]
+            requires: airauctions.command.delete
+
+      slots:
+        enabled: true
+        name: "slots"
+        aliases: []
+        usage: "/%label% %sublabel% <action> <player> <amount>"
+        actions:
+          give: "give"
+          take: "take"
+        tab-complete:
+          1:
+            sources: [ACTIONS]
+            requires: airauctions.command.slots
+          2:
+            - sources: [ONLINE_PLAYERS:20]
+              requires: airauctions.command.slots
+            - sources: [SELECTOR:all]
+              requires: airauctions.command.slots.all
+            - sources: [SELECTOR:server]
+              requires: airauctions.command.slots.server
+          3:
+            sources: [1, 5, 10, 25, 50]
+            requires: airauctions.command.slots

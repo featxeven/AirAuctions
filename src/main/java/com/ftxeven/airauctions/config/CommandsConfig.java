@@ -1,9 +1,8 @@
 package com.ftxeven.airauctions.config;
 
+import com.ftxeven.airauctions.command.Selectors;
 import com.ftxeven.airauctions.core.command.DurationUnits.DurationUnit;
 import com.ftxeven.airauctions.core.command.DynamicCommand;
-import com.ftxeven.airauctions.core.command.RootCommand;
-import com.ftxeven.airauctions.command.Selectors;
 import com.ftxeven.airauctions.core.command.Shortcuts.Shortcut;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabPosition;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabPosition.CopyPosition;
@@ -20,8 +19,7 @@ public final class CommandsConfig extends BaseConfig {
     private volatile Map<String, Shortcut> shortcuts;
     private volatile Map<String, DurationUnit> durationUnits;
     private volatile Map<String, String> selectors;
-    private volatile RootCommand main;
-    private volatile Map<String, DynamicCommand> subcommands;
+    private volatile Map<String, Bundle> bundles;
 
     public CommandsConfig(JavaPlugin plugin) {
         super(plugin, "commands.yml");
@@ -32,14 +30,12 @@ public final class CommandsConfig extends BaseConfig {
         Map<String, Shortcut> newShortcuts = readShortcuts(yaml.getConfigurationSection("shortcuts"));
         Map<String, DurationUnit> newDurationUnits = readDurationUnits(yaml.getConfigurationSection("duration-units"));
         Map<String, String> newSelectors = readSelectors(yaml.getConfigurationSection("selectors"));
-        RootCommand newMain = readMain(yaml.getConfigurationSection("main"));
-        Map<String, DynamicCommand> newSubcommands = readSubcommands(yaml.getConfigurationSection("subcommands"));
+        Map<String, Bundle> newBundles = readBundles(yaml.getConfigurationSection("commands"));
 
         shortcuts = newShortcuts;
         durationUnits = newDurationUnits;
         selectors = newSelectors;
-        main = newMain;
-        subcommands = newSubcommands;
+        bundles = newBundles;
     }
 
     public Map<String, Shortcut> shortcuts() {
@@ -55,21 +51,41 @@ public final class CommandsConfig extends BaseConfig {
         return selectors;
     }
 
-    public RootCommand main() {
-        return main;
+    public Map<String, Bundle> bundles() {
+        return bundles;
     }
 
-    public Map<String, DynamicCommand> subcommands() {
-        return subcommands;
+    /** a command, or a subcommand of one, by its id */
+    public Optional<DynamicCommand> findCommand(String id) {
+        for (Bundle bundle : bundles.values()) {
+            if (!bundle.enabled()) {
+                continue;
+            }
+            Optional<DynamicCommand> found = find(bundle.commands(), id);
+            if (found.isPresent()) {
+                return found;
+            }
+        }
+        return Optional.empty();
     }
 
-    public Optional<DynamicCommand> findSubcommand(String id) {
-        return Optional.ofNullable(subcommands.get(id));
+    /** the command config for id, or a disabled placeholder if it's missing or its bundle is disabled */
+    public DynamicCommand findCommandOrDisabled(String id) {
+        return findCommand(id).orElseGet(() -> DynamicCommand.disabled(id));
     }
 
-    /** the subcommand config for id, or a disabled placeholder if it's missing */
-    public DynamicCommand findSubcommandOrDisabled(String id) {
-        return findSubcommand(id).orElseGet(() -> DynamicCommand.disabled(id));
+    private static Optional<DynamicCommand> find(Map<String, DynamicCommand> commands, String id) {
+        DynamicCommand direct = commands.get(id);
+        if (direct != null) {
+            return Optional.of(direct);
+        }
+        for (DynamicCommand command : commands.values()) {
+            Optional<DynamicCommand> nested = find(command.subcommands(), id);
+            if (nested.isPresent()) {
+                return nested;
+            }
+        }
+        return Optional.empty();
     }
 
     // Section readers
@@ -134,112 +150,152 @@ public final class CommandsConfig extends BaseConfig {
         return token;
     }
 
-    private RootCommand readMain(ConfigurationSection sec) {
+    // Commands
+
+    private Map<String, Bundle> readBundles(ConfigurationSection sec) {
+        if (sec == null) {
+            return Map.of();
+        }
+        Map<String, Bundle> bundles = new LinkedHashMap<>();
+        for (String key : sec.getKeys(false)) {
+            bundles.put(key, readBundle(sec.getConfigurationSection(key), key));
+        }
+        return Collections.unmodifiableMap(bundles);
+    }
+
+    private Bundle readBundle(ConfigurationSection sec, String id) {
         sec = orEmpty(sec);
-        return new RootCommand(
-                getString(sec, "name", "auctionhouse"),
+
+        boolean enabled = getBoolean(sec, "enabled", true);
+
+        if (!sec.isSet("bundle")) {
+            return new Bundle(enabled, Map.of(id, readCommand(sec, id, id)));
+        }
+
+        if (!sec.isConfigurationSection("bundle")) {
+            plugin.getLogger().warning("'bundle' for '" + id + "' in " + fileName() + " is not a valid map, skipping");
+            return new Bundle(enabled, Map.of());
+        }
+
+        return new Bundle(enabled, readBundleCommands(sec.getConfigurationSection("bundle"), id));
+    }
+
+    private Map<String, DynamicCommand> readBundleCommands(ConfigurationSection sec, String bundleId) {
+        Map<String, DynamicCommand> commands = new LinkedHashMap<>();
+        for (String key : sec.getKeys(false)) {
+            commands.put(key, readCommand(sec.getConfigurationSection(key), bundleId, key));
+        }
+        return Collections.unmodifiableMap(commands);
+    }
+
+    private DynamicCommand readCommand(ConfigurationSection sec, String bundleId, String cmdId) {
+        sec = orEmpty(sec);
+        return new DynamicCommand(
+                getBoolean(sec, "enabled", true),
+                getString(sec, "name", cmdId),
                 optionalStringList(sec, "aliases"),
-                getString(sec, "usage", "/%label% [subcommand] [...]")
+                getString(sec, "usage", ""),
+                sec.getString("usage-others", ""),
+                readLabelMap(sec.getConfigurationSection("actions")),
+                readSubcommands(sec.getConfigurationSection("subcommands"), bundleId),
+                readTabComplete(sec, bundleId, cmdId)
         );
     }
 
-    private Map<String, DynamicCommand> readSubcommands(ConfigurationSection sec) {
+    private Map<String, DynamicCommand> readSubcommands(ConfigurationSection sec, String bundleId) {
         if (sec == null) {
             return Map.of();
         }
         Map<String, DynamicCommand> subcommands = new LinkedHashMap<>();
         for (String key : sec.getKeys(false)) {
-            subcommands.put(key, readSubcommand(sec.getConfigurationSection(key), key));
+            subcommands.put(key, readCommand(sec.getConfigurationSection(key), bundleId, key));
         }
         return Collections.unmodifiableMap(subcommands);
     }
 
-    private DynamicCommand readSubcommand(ConfigurationSection sec, String key) {
-        sec = orEmpty(sec);
-        return new DynamicCommand(
-                getBoolean(sec, "enabled", true),
-                getString(sec, "name", key),
-                optionalStringList(sec, "aliases"),
-                getString(sec, "usage", ""),
-                sec.getString("usage-others", ""),
-                readLabelMap(sec.getConfigurationSection("actions")),
-                readTabComplete(sec.getConfigurationSection("tab-complete"), key)
-        );
-    }
+    // Tab-complete
 
-    private Map<Integer, TabPosition> readTabComplete(ConfigurationSection sec, String subLabel) {
-        if (sec == null) {
-            return Map.of();
+    // positions sit under 'tab-complete', or directly on the command when that section is omitted
+    private Map<Integer, TabPosition> readTabComplete(ConfigurationSection cmdSec, String bundleId, String cmdId) {
+        ConfigurationSection tabSec = cmdSec.getConfigurationSection("tab-complete");
+        boolean wrapped = tabSec != null;
+        if (!wrapped) {
+            tabSec = cmdSec;
         }
+
+        String context = bundleId + "." + cmdId;
         Map<Integer, TabPosition> positions = new LinkedHashMap<>();
-        for (String key : sec.getKeys(false)) {
+
+        for (String key : tabSec.getKeys(false)) {
             int position;
             try {
                 position = Integer.parseInt(key);
             } catch (NumberFormatException e) {
-                plugin.getLogger().warning("Tab-complete key '" + key + "' for '" + subLabel + "' in " + fileName() + " is not a valid position number, skipping");
+                if (wrapped) {
+                    plugin.getLogger().warning("Tab-complete key '" + key + "' for '" + context + "' in " + fileName() + " is not a valid position number, skipping");
+                }
                 continue;
             }
-            TabPosition parsed = readPosition(sec, key, subLabel);
+            TabPosition parsed = readPosition(tabSec, key, context);
             if (parsed != null) {
                 positions.put(position, parsed);
             }
         }
-        validateCopyPositions(positions, subLabel);
+        validateCopyPositions(positions, context);
         return Collections.unmodifiableMap(positions);
     }
 
     // a copy-arg pointing at itself or at another copy-arg position can't be resolved
-    private void validateCopyPositions(Map<Integer, TabPosition> positions, String subLabel) {
+    private void validateCopyPositions(Map<Integer, TabPosition> positions, String context) {
         for (Map.Entry<Integer, TabPosition> entry : positions.entrySet()) {
             if (!(entry.getValue() instanceof CopyPosition copy)) {
                 continue;
             }
             if (copy.copyArg() == entry.getKey()) {
-                plugin.getLogger().warning("Tab-complete position " + entry.getKey() + " for '" + subLabel + "' in " + fileName()
+                plugin.getLogger().warning("Tab-complete position " + entry.getKey() + " for '" + context + "' in " + fileName()
                         + " has copy-arg pointing to itself, ignoring");
                 entry.setValue(new EntriesPosition(List.of()));
             } else if (positions.get(copy.copyArg()) instanceof CopyPosition) {
-                plugin.getLogger().warning("Tab-complete position " + entry.getKey() + " for '" + subLabel + "' in " + fileName()
+                plugin.getLogger().warning("Tab-complete position " + entry.getKey() + " for '" + context + "' in " + fileName()
                         + " has copy-arg pointing to another copy-arg position, ignoring");
                 entry.setValue(new EntriesPosition(List.of()));
             }
         }
     }
 
-    private TabPosition readPosition(ConfigurationSection tabSec, String key, String subLabel) {
+    private TabPosition readPosition(ConfigurationSection tabSec, String key, String context) {
         if (tabSec.isConfigurationSection(key)) {
             ConfigurationSection entrySec = tabSec.getConfigurationSection(key);
             if (entrySec.isSet("copy-arg")) {
-                return readCopyPosition(entrySec, key, subLabel);
+                return readCopyPosition(entrySec, key, context);
             }
-            return new EntriesPosition(readEntries(entrySec, subLabel, key));
+            return new EntriesPosition(readEntries(entrySec, context, key));
         }
         if (tabSec.isList(key)) {
-            return new EntriesPosition(readEntries(tabSec.getList(key), subLabel, key));
+            return new EntriesPosition(readEntries(tabSec.getList(key), context, key));
         }
-        plugin.getLogger().warning("Tab-complete position '" + key + "' for '" + subLabel + "' in " + fileName() + " is not a valid map or list, skipping");
+        plugin.getLogger().warning("Tab-complete position '" + key + "' for '" + context + "' in " + fileName() + " is not a valid map or list, skipping");
         return null;
     }
 
-    private TabPosition readCopyPosition(ConfigurationSection sec, String key, String subLabel) {
+    private TabPosition readCopyPosition(ConfigurationSection sec, String key, String context) {
         int copyArg = sec.getInt("copy-arg", -1);
         if (copyArg <= 0) {
-            plugin.getLogger().warning("Invalid copy-arg at tab-complete position '" + key + "' for '" + subLabel + "' in " + fileName() + ", skipping");
+            plugin.getLogger().warning("Invalid copy-arg at tab-complete position '" + key + "' for '" + context + "' in " + fileName() + ", skipping");
             return null;
         }
         return new CopyPosition(
                 copyArg,
                 sec.getStringList("exclude-sources"),
-                readEntries(sec.get("append-sources"), subLabel, key)
+                readEntries(sec.get("append-sources"), context, key)
         );
     }
 
     // a position's entries can be a single entry map, a list of entry maps, or a flat
     // list of literals (shorthand, collapsed to one sources-only entry)
-    private List<TabEntry> readEntries(Object raw, String subLabel, String context) {
+    private List<TabEntry> readEntries(Object raw, String context, String position) {
         if (raw instanceof ConfigurationSection cs) {
-            TabEntry entry = readEntry(cs, subLabel, context);
+            TabEntry entry = readEntry(cs, context, position);
             return entry != null ? List.of(entry) : List.of();
         }
         if (raw instanceof List<?> list) {
@@ -249,7 +305,7 @@ public final class CommandsConfig extends BaseConfig {
             if (list.get(0) instanceof Map || list.get(0) instanceof ConfigurationSection) {
                 List<TabEntry> entries = new ArrayList<>();
                 for (Object item : list) {
-                    TabEntry entry = readEntry(item, subLabel, context);
+                    TabEntry entry = readEntry(item, context, position);
                     if (entry != null) {
                         entries.add(entry);
                     }
@@ -261,15 +317,15 @@ public final class CommandsConfig extends BaseConfig {
         return List.of();
     }
 
-    private TabEntry readEntry(Object raw, String subLabel, String context) {
+    private TabEntry readEntry(Object raw, String context, String position) {
         Function<String, Object> field = fieldAccessor(raw);
         if (field == null) {
-            plugin.getLogger().warning("Tab-complete entry at position '" + context + "' for '" + subLabel + "' in " + fileName() + " is not a valid map, skipping");
+            plugin.getLogger().warning("Tab-complete entry at position '" + position + "' for '" + context + "' in " + fileName() + " is not a valid map, skipping");
             return null;
         }
         List<String> sources = readSources(field.apply("sources"));
         if (sources.isEmpty()) {
-            plugin.getLogger().warning("Tab-complete entry at position '" + context + "' for '" + subLabel + "' in " + fileName() + " has no sources");
+            plugin.getLogger().warning("Tab-complete entry at position '" + position + "' for '" + context + "' in " + fileName() + " has no sources");
         }
         return new TabEntry(
                 sources,
@@ -333,4 +389,8 @@ public final class CommandsConfig extends BaseConfig {
     private static String asString(Object raw, String fallback) {
         return raw != null ? String.valueOf(raw) : fallback;
     }
+
+    // Section types
+
+    public record Bundle(boolean enabled, Map<String, DynamicCommand> commands) {}
 }

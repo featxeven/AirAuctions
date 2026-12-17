@@ -15,7 +15,6 @@ general:
 # FORMATTING
 # --------------------------------------------------
 formatting:
-
   # How durations are displayed in placeholders.
   # DETAILED    - "2 days 3 hours 4 minutes 36 seconds"
   # SEQUENTIAL  - One unit at a time, largest first

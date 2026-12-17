@@ -2,36 +2,21 @@ package com.ftxeven.airauctions.core.command;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 public final class Shortcuts {
 
     private Shortcuts() {
     }
 
-    public static boolean isRoot(RootCommand main, String label) {
-        return label.equalsIgnoreCase(main.name()) || main.aliases().stream().anyMatch(label::equalsIgnoreCase);
+    public record Target(String command, String[] args) {
     }
 
-    // empty if 'label' matches neither the root command nor any shortcut
-    public static Optional<String[]> resolveArgs(RootCommand main, Map<String, Shortcut> shortcuts, String label, String[] typedArgs) {
-        if (isRoot(main, label)) {
-            return Optional.of(typedArgs);
-        }
-        for (Map.Entry<String, Shortcut> entry : shortcuts.entrySet()) {
-            Shortcut shortcut = entry.getValue();
-            boolean matches = entry.getKey().equalsIgnoreCase(label) || shortcut.aliases().stream().anyMatch(label::equalsIgnoreCase);
-            if (matches) {
-                return Optional.of(merge(virtualArgs(shortcut), typedArgs));
-            }
-        }
-        return Optional.empty();
-    }
-
-    public static String[] virtualArgs(Shortcut shortcut) {
+    // splits a shortcut's "runs" into the command it points at and the args it always prepends
+    public static Target target(Shortcut shortcut) {
         String[] tokens = shortcut.runs().trim().split("\\s+");
-        return tokens.length <= 1 ? new String[0] : Arrays.copyOfRange(tokens, 1, tokens.length);
+        String command = tokens[0];
+        String[] virtualArgs = tokens.length <= 1 ? new String[0] : Arrays.copyOfRange(tokens, 1, tokens.length);
+        return new Target(command, virtualArgs);
     }
 
     public static String[] merge(String[] virtualArgs, String[] typedArgs) {

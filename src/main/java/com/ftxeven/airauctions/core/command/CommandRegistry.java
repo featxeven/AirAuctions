@@ -1,6 +1,6 @@
 package com.ftxeven.airauctions.core.command;
 
-import com.ftxeven.airauctions.command.SubCommand;
+import com.ftxeven.airauctions.command.CommandHandler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,23 +8,23 @@ import java.util.Optional;
 
 public final class CommandRegistry {
 
-    private final List<SubCommand> subCommands = new ArrayList<>();
+    private final List<CommandHandler> commandHandlers = new ArrayList<>();
 
-    public CommandRegistry register(SubCommand subCommand) {
-        subCommands.add(subCommand);
+    public CommandRegistry register(CommandHandler commandHandler) {
+        commandHandlers.add(commandHandler);
         return this;
     }
 
-    public Optional<SubCommand> match(String label) {
-        for (SubCommand subCommand : subCommands) {
-            if (subCommand.enabled() && (subCommand.name().equalsIgnoreCase(label) || subCommand.aliases().stream().anyMatch(label::equalsIgnoreCase))) {
-                return Optional.of(subCommand);
+    public Optional<CommandHandler> match(String label) {
+        for (CommandHandler commandHandler : commandHandlers) {
+            if (commandHandler.enabled() && (commandHandler.name().equalsIgnoreCase(label) || commandHandler.aliases().stream().anyMatch(label::equalsIgnoreCase))) {
+                return Optional.of(commandHandler);
             }
         }
         return Optional.empty();
     }
 
-    public List<SubCommand> all() {
-        return subCommands;
+    public List<CommandHandler> all() {
+        return commandHandlers;
     }
 }

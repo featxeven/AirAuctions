@@ -1,12 +1,10 @@
 package com.ftxeven.airauctions.command.admin;
 
+import com.ftxeven.airauctions.AirAuctions;
 import com.ftxeven.airauctions.command.CommandDispatcher;
-import com.ftxeven.airauctions.command.SubCommand;
-import com.ftxeven.airauctions.config.ConfigManager;
+import com.ftxeven.airauctions.command.CommandHandler;
 import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.simulation.SimulationService;
-import com.ftxeven.airauctions.util.Messenger;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.command.CommandSender;
 
@@ -19,9 +17,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
-import java.util.logging.Logger;
 
-public final class SubSimulate implements SubCommand {
+public final class SubSimulate implements CommandHandler {
 
     private static final String USAGE = "/airauctions simulate <generate|clear|status>";
     private static final String GENERATE_USAGE =
@@ -32,35 +29,34 @@ public final class SubSimulate implements SubCommand {
     private static final long CONFIRM_TIMEOUT_MS = 30_000;
     private static final long PROGRESS_INTERVAL_MS = 2_000;
 
-    private final Messenger messenger;
-    private final ConfigManager configs;
-    private final ServiceManager services;
-    private final Logger logger;
+    private final AirAuctions plugin;
 
     private final Map<String, Pending> pending = new ConcurrentHashMap<>();
     private final AtomicBoolean busy = new AtomicBoolean();
 
-    public SubSimulate(Messenger messenger, ConfigManager configs, ServiceManager services, Logger logger) {
-        this.messenger = messenger;
-        this.configs = configs;
-        this.services = services;
-        this.logger = logger;
+    public SubSimulate(AirAuctions plugin) {
+        this.plugin = plugin;
     }
 
     @Override
-    public String name() { return "simulate"; }
+    public String name() {
+        return "simulate";
+    }
 
     @Override
-    public String permission() { return Permissions.ADMIN; }
+    public String permission() {
+        return Permissions.ADMIN;
+    }
 
     @Override
-    public int minArgs() { return 0; }
+    public int maxArgs() {
+        return -1;
+    }
 
     @Override
-    public int maxArgs() { return -1; }
-
-    @Override
-    public String usage() { return USAGE; }
+    public String usage() {
+        return USAGE;
+    }
 
     @Override
     public void execute(CommandSender sender, String label, String subLabel, String[] args) {
@@ -112,7 +108,7 @@ public final class SubSimulate implements SubCommand {
             send(sender, "started", Map.of("count", String.valueOf(options.count())));
 
             long[] lastReport = {System.currentTimeMillis()};
-            SimulationService.Result result = services.simulation().generate(options, (completed, total) -> {
+            SimulationService.Result result = plugin.services().simulation().generate(options, (completed, total) -> {
                 long now = System.currentTimeMillis();
                 if (completed == total || now - lastReport[0] < PROGRESS_INTERVAL_MS) {
                     return; // the result message covers 100%
@@ -135,14 +131,14 @@ public final class SubSimulate implements SubCommand {
 
     private void clear(CommandSender sender) {
         runExclusive(sender, "clear", () -> {
-            int removed = services.simulation().clear();
+            int removed = plugin.services().simulation().clear();
             send(sender, "cleared", Map.of("count", String.valueOf(removed)));
         });
     }
 
     private void status(CommandSender sender) {
         runGuarded(sender, "status", () -> {
-            SimulationService.Status status = services.simulation().status();
+            SimulationService.Status status = plugin.services().simulation().status();
             send(sender, "status", Map.of(
                     "listings", String.valueOf(status.trackedListings()),
                     "players", String.valueOf(status.syntheticPlayers()),
@@ -172,7 +168,7 @@ public final class SubSimulate implements SubCommand {
             try {
                 task.run();
             } catch (Exception e) {
-                logger.log(Level.WARNING, "Simulation '" + action + "' failed", e);
+                plugin.getLogger().log(Level.WARNING, "Simulation '" + action + "' failed", e);
                 send(sender, "failed", Map.of());
             }
         });
@@ -182,11 +178,11 @@ public final class SubSimulate implements SubCommand {
 
     private void send(CommandSender sender, String key, Map<String, String> placeholders) {
         Scheduler.runTargetAware(sender, () ->
-                messenger.send(sender, configs.lang().get("general.simulate." + key), placeholders));
+                plugin.messenger().send(sender, plugin.configs().lang().get("general.simulate." + key), placeholders));
     }
 
     private void sendUsage(CommandSender sender, String usage) {
-        messenger.send(sender, configs.lang().get("errors.access.incorrect-usage"), Map.of("usage", usage));
+        plugin.messenger().send(sender, plugin.configs().lang().get("errors.access.incorrect-usage"), Map.of("usage", usage));
     }
 
     // Parsing

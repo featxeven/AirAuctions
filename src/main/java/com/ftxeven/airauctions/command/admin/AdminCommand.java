@@ -18,10 +18,11 @@ public final class AdminCommand implements BasicCommand {
         this.plugin = plugin;
 
         this.registry = new CommandRegistry()
-                .register(new SubReload(plugin, plugin.messenger(), plugin.configs()))
-                .register(new SubVersion(plugin, plugin.messenger(), plugin.configs()))
-                .register(new SubSimulate(plugin.messenger(), plugin.configs(), plugin.services(), plugin.getLogger()))
-                .register(new SubOpen(plugin.configs(), plugin.messenger(), plugin.services(), plugin.guis()));
+                .register(new SubReload(plugin))
+                .register(new SubVersion(plugin))
+                .register(new SubSimulate(plugin))
+                .register(new SubOpen(plugin));
+
         this.dispatcher = new CommandDispatcher(plugin.messenger(), plugin.configs());
     }
 
