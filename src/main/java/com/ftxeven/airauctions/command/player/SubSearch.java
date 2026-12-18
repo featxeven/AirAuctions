@@ -20,7 +20,8 @@ public final class SubSearch extends BaseCommand {
 
     private final GuiManager guis;
 
-    public SubSearch(Context ctx, GuiManager guis) {
+    public SubSearch(Context ctx,
+                     GuiManager guis) {
         super(ctx, KEY);
         this.guis = guis;
     }
@@ -35,16 +36,24 @@ public final class SubSearch extends BaseCommand {
     public int maxArgs() { return -1; }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
 
         String normalized = services().search().normalize(String.join(" ", args));
         ValidationResult validation = services().search().validate(normalized);
+
         if (validation instanceof ValidationResult.QueryTooLong tooLong) {
-            messenger().send(player, configs().lang().get("errors.limits.search-too-long"), Map.of(
-                    "length", String.valueOf(tooLong.length()),
-                    "limit", String.valueOf(tooLong.limit())
-            ));
+            messenger().send(
+                    player,
+                    configs().lang().get("errors.limits.search-too-long"),
+                    Map.of(
+                            "length", String.valueOf(tooLong.length()),
+                            "limit", String.valueOf(tooLong.limit())
+                    )
+            );
             return;
         }
 
@@ -53,6 +62,16 @@ public final class SubSearch extends BaseCommand {
             attributes.put(BaseGui.ATTR_SEARCH_QUERY, normalized);
         }
 
-        guis.open(player, SearchGui.ID, new HashMap<>(), new OpenOptions(FlagGate.NO_FLAGS, attributes, OpenOptions.Kind.ENTRY, List.of()));
+        guis.open(
+                player,
+                SearchGui.ID,
+                new HashMap<>(),
+                new OpenOptions(
+                        FlagGate.NO_FLAGS,
+                        attributes,
+                        OpenOptions.Kind.ENTRY,
+                        List.of()
+                )
+        );
     }
 }

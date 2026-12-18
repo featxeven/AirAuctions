@@ -26,23 +26,32 @@ public final class ActionDispatcher {
     private final ConditionEvaluator conditions;
     private final FlagGate flags;
 
-    public ActionDispatcher(ActionRegistry registry, ActionParser parser, ConditionEvaluator conditions, FlagGate flags) {
+    public ActionDispatcher(ActionRegistry registry,
+                            ActionParser parser,
+                            ConditionEvaluator conditions,
+                            FlagGate flags) {
         this.registry = registry;
         this.parser = parser;
         this.conditions = conditions;
         this.flags = flags;
     }
 
-    public void run(List<String> lines, ActionContext context) {
+    public void run(List<String> lines,
+                    ActionContext context) {
         Function<String, String> snapshot = snapshot(context);
         List<Optional<String>> gates = new ArrayList<>(lines.size());
+
         for (String raw : lines) {
             gates.add(flags.apply(raw, snapshot));
         }
+
         runFrom(gates, 0, context, false);
     }
 
-    private void runFrom(List<Optional<String>> gated, int from, ActionContext context, boolean resumed) {
+    private void runFrom(List<Optional<String>> gated,
+                         int from,
+                         ActionContext context,
+                         boolean resumed) {
         for (int i = from; i < gated.size(); i++) {
             CompletableFuture<Boolean> step = runOne(gated.get(i), context);
             if (!step.isDone()) {
@@ -50,16 +59,19 @@ public final class ActionDispatcher {
                 Scheduler.continueOn(context.viewer(), step, (proceeded, error) -> runFrom(gated, next, context, true));
                 return;
             }
+
             if (!step.join()) {
                 break;
             }
         }
+
         if (resumed) {
             redraw(context);
         }
     }
 
-    private CompletableFuture<Boolean> runOne(Optional<String> gated, ActionContext context) {
+    private CompletableFuture<Boolean> runOne(Optional<String> gated,
+                                              ActionContext context) {
         if (gated.isEmpty()) {
             return PROCEED;
         }
@@ -72,6 +84,7 @@ public final class ActionDispatcher {
         if (parsed.key().equals("requirement")) {
             return conditions.evaluate(parsed.args(), context.placeholderResolver()) ? PROCEED : STOP;
         }
+
         if (parsed.key().equals("delay")) {
             dispatchDelayed(parsed.args(), context);
             return PROCEED;
@@ -97,7 +110,8 @@ public final class ActionDispatcher {
         }
     }
 
-    private void warnFailed(ActionContext context, String key, Throwable failure) {
+    private void warnFailed(ActionContext context,
+                            String key, Throwable failure) {
         context.logger().log(Level.WARNING, "Action '[" + key + "]' failed on item '" + context.itemKey()
                 + "' in GUI '" + context.guiId() + "'", failure);
     }
@@ -106,7 +120,8 @@ public final class ActionDispatcher {
         return key.startsWith(CONFIRM_PREFIX) ? registry.confirmGate(key.substring(CONFIRM_PREFIX.length())) : registry.get(key);
     }
 
-    private void dispatchDelayed(String args, ActionContext context) {
+    private void dispatchDelayed(String args,
+                                 ActionContext context) {
         int space = args.indexOf(' ');
         if (space < 0) {
             context.logger().warning("Malformed [delay] action on item '" + context.itemKey()

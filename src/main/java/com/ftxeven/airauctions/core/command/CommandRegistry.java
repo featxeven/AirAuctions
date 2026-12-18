@@ -17,10 +17,13 @@ public final class CommandRegistry {
 
     public Optional<CommandHandler> match(String label) {
         for (CommandHandler commandHandler : commandHandlers) {
-            if (commandHandler.enabled() && (commandHandler.name().equalsIgnoreCase(label) || commandHandler.aliases().stream().anyMatch(label::equalsIgnoreCase))) {
+            if (commandHandler.enabled()
+                    && (commandHandler.name().equalsIgnoreCase(label)
+                    || commandHandler.aliases().stream().anyMatch(label::equalsIgnoreCase))) {
                 return Optional.of(commandHandler);
             }
         }
+
         return Optional.empty();
     }
 

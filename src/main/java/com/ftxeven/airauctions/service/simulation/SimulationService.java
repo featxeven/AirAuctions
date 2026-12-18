@@ -40,8 +40,13 @@ public final class SimulationService {
     private final PlayerPool playerPool;
     private final ItemPool itemPool;
 
-    public SimulationService(ConfigManager configs, ListingService listings, HistoryService history,
-                             EconomyService economy, PlayerService players, AuctionService auctions, BidService bids) {
+    public SimulationService(ConfigManager configs,
+                             ListingService listings,
+                             HistoryService history,
+                             EconomyService economy,
+                             PlayerService players,
+                             AuctionService auctions,
+                             BidService bids) {
         this.configs = configs;
         this.listings = listings;
         this.history = history;
@@ -55,7 +60,8 @@ public final class SimulationService {
 
     // Generation
 
-    public Result generate(GenerateOptions options, ProgressListener progress) {
+    public Result generate(GenerateOptions options,
+                           ProgressListener progress) {
         List<EconomyProvider> providers = availableProviders();
         if (providers.isEmpty()) {
             return new Result(0, 0, 0, 0, options.seed());
@@ -65,6 +71,7 @@ public final class SimulationService {
         int poolSize = options.playerPoolSize() > 0
                 ? options.playerPoolSize()
                 : Math.clamp(options.count() / 8, MIN_POOL, MAX_POOL);
+
         List<UUID> pool = playerPool.ensure(poolSize);
 
         int auctionsCreated = 0, bidsCreated = 0, purchases = 0;
@@ -89,7 +96,9 @@ public final class SimulationService {
                 bidsCreated++;
             } else {
                 // counts purchases, not the units bought
-                purchases += createAuction(seller, item, amount, provider, fresh, pool, random) > 0 ? 1 : 0;
+                purchases += createAuction(seller, item, amount, provider, fresh, pool, random) > 0
+                        ? 1
+                        : 0;
                 auctionsCreated++;
             }
 
@@ -106,47 +115,92 @@ public final class SimulationService {
         for (String key : economy.economyKeys()) {
             economy.findByKey(key).ifPresent(available::add);
         }
+
         return available;
     }
 
-    private Instant randomCreatedAt(boolean fresh, double durationSeconds, Random random) {
+    private Instant randomCreatedAt(boolean fresh,
+                                    double durationSeconds,
+                                    Random random) {
         Instant now = Instant.now();
         if (durationSeconds < 0) {
             return now.minusSeconds(random.nextInt(HISTORY_WINDOW_SECONDS));
         }
+
         long duration = Math.max(1, (long) durationSeconds);
         if (fresh) {
             long age = (long) (random.nextDouble() * duration * 0.9);
             return now.minusSeconds(age);
         }
+
         long window = Math.max(duration + 1, HISTORY_WINDOW_SECONDS);
         long age = duration + 1 + (long) (random.nextDouble() * (window - duration - 1));
+
         return now.minusSeconds(age);
     }
 
-    private Draft draftListing(UUID seller, ItemStack item, int amount, EconomyProvider provider,
-                               Instant createdAt, Instant expiresAt, ListingType type, Random random) {
+    private Draft draftListing(UUID seller,
+                               ItemStack item,
+                               int amount,
+                               EconomyProvider provider,
+                               Instant createdAt,
+                               Instant expiresAt,
+                               ListingType type,
+                               Random random) {
         double price = randomPrice(random, provider);
 
         // stored on the listing for display and settlement math, never collected
         EconomyService.ChargeResult fee = economy.fee(NullPermissible.INSTANCE, provider, price);
         EconomyService.ChargeResult tax = economy.tax(NullPermissible.INSTANCE, provider, price);
-        double taxRate = type == ListingType.BID ? tax.rate() : -1;
+
+        double taxRate = type == ListingType.BID
+                ? tax.rate()
+                : -1;
 
         var metadata = listings.resolveMetadata(item);
-        Listing.Info info = new Listing.Info("", seller, item, amount, provider.id(), fee.amount(), tax.amount(), taxRate,
-                metadata.category(), metadata.searchName(), createdAt, expiresAt, null, ListingStatus.ACTIVE);
+        Listing.Info info = new Listing.Info(
+                "",
+                seller,
+                item,
+                amount,
+                provider.id(),
+                fee.amount(),
+                tax.amount(),
+                taxRate,
+                metadata.category(),
+                metadata.searchName(),
+                createdAt,
+                expiresAt,
+                null,
+                ListingStatus.ACTIVE);
+
         return new Draft(info, price);
     }
 
     // returns the number of units bought from the new auction
-    private int createAuction(UUID seller, ItemStack item, int amount, EconomyProvider provider,
-                              boolean fresh, List<UUID> pool, Random random) {
+    private int createAuction(UUID seller,
+                              ItemStack item,
+                              int amount,
+                              EconomyProvider provider,
+                              boolean fresh,
+                              List<UUID> pool,
+                              Random random) {
         double lifetime = configs.main().auctions().lifetime();
         Instant createdAt = randomCreatedAt(fresh, lifetime, random);
-        Instant expiresAt = lifetime < 0 ? Listing.NEVER_EXPIRES : createdAt.plusSeconds((long) lifetime);
+        Instant expiresAt = lifetime < 0
+                ? Listing.NEVER_EXPIRES
+                : createdAt.plusSeconds((long) lifetime);
 
-        Draft draft = draftListing(seller, item, amount, provider, createdAt, expiresAt, ListingType.AUCTION, random);
+        Draft draft = draftListing(
+                seller,
+                item,
+                amount,
+                provider,
+                createdAt,
+                expiresAt,
+                ListingType.AUCTION,
+                random);
+
         Listing.Auction auction = listings.create(new Listing.Auction(draft.info(), draft.price(), amount));
 
         if (expiresAt.isAfter(Instant.now()) && random.nextInt(3) == 0) {
@@ -158,11 +212,14 @@ public final class SimulationService {
         return 0;
     }
 
-    private int simulatePurchase(Listing.Auction auction, UUID buyer, Random random) {
+    private int simulatePurchase(Listing.Auction auction,
+                                 UUID buyer,
+                                 Random random) {
         Listing.Info info = auction.info();
         if (buyer.equals(info.seller())) {
             return 0;
         }
+
         Optional<EconomyProvider> provider = economy.get(info.economy());
         if (provider.isEmpty()) {
             return 0;
@@ -175,29 +232,62 @@ public final class SimulationService {
         if (remainingAfter.isEmpty()) {
             return 0;
         }
+
         if (remainingAfter.getAsInt() <= 0) {
             listings.transition(info.id(), ListingStatus.ENDED);
         }
 
         history.record(new HistoryEntry.Auction(
-                new HistoryEntry.Info(info.id(), info.seller(), buyer, info.item(), amount, info.economy(),
-                        0, quote.tax(), info.category(), info.searchName(), info.createdAt(), Instant.now()),
+                new HistoryEntry.Info(
+                        info.id(),
+                        info.seller(),
+                        buyer,
+                        info.item(),
+                        amount,
+                        info.economy(),
+                        0,
+                        quote.tax(),
+                        info.category(),
+                        info.searchName(),
+                        info.createdAt(),
+                        Instant.now()),
                 quote.price()));
+
         return amount;
     }
 
-    private void createBid(UUID seller, ItemStack item, int amount, EconomyProvider provider,
-                           boolean fresh, List<UUID> pool, Random random) {
+    private void createBid(UUID seller,
+                           ItemStack item,
+                           int amount,
+                           EconomyProvider provider,
+                           boolean fresh,
+                           List<UUID> pool,
+                           Random random) {
         int min = configs.main().bids().minDuration();
         int max = configs.main().bids().maxDuration();
         int durationSeconds = min + random.nextInt(Math.max(1, max - min));
         Instant createdAt = randomCreatedAt(fresh, durationSeconds, random);
         Instant expiresAt = createdAt.plusSeconds(durationSeconds);
 
-        Draft draft = draftListing(seller, item, amount, provider, createdAt, expiresAt, ListingType.BID, random);
+        Draft draft = draftListing(
+                seller,
+                item,
+                amount,
+                provider,
+                createdAt,
+                expiresAt,
+                ListingType.BID,
+                random);
 
         double startingPrice = draft.price();
-        Listing.Bid created = listings.create(new Listing.Bid(draft.info(), startingPrice, startingPrice, null, 0, 0));
+        Listing.Bid created = listings.create(new Listing.Bid(
+                draft.info(),
+                startingPrice,
+                startingPrice,
+                null,
+                0,
+                0));
+
         String id = created.info().id();
 
         int rounds = random.nextInt(6);
@@ -223,18 +313,24 @@ public final class SimulationService {
                 .orElse(null);
     }
 
-    private double randomPrice(Random random, EconomyProvider provider) {
+    private double randomPrice(Random random,
+                               EconomyProvider provider) {
         double min = Math.max(1, economy.minPrice());
-        double cap = economy.maxPrice() < 0 ? PRICE_CEILING : Math.min(economy.maxPrice(), PRICE_CEILING);
+        double cap = economy.maxPrice() < 0
+                ? PRICE_CEILING
+                : Math.min(economy.maxPrice(), PRICE_CEILING);
+
         double max = Math.max(min, cap);
         double low = Math.clamp(PRICE_FLOOR, min, max);
 
         double rolled = low * Math.pow(max / low, random.nextDouble());
         double price = Math.clamp(roundTo(rolled, 2), min, max);
+
         return provider.allowDecimals() ? price : Math.round(price);
     }
 
-    private int randomAmount(ItemStack item, Random random) {
+    private int randomAmount(ItemStack item,
+                             Random random) {
         int max = item.getMaxStackSize();
         int min = Math.clamp(configs.main().listings().minAmount(), 1, max);
 
@@ -246,17 +342,23 @@ public final class SimulationService {
         };
     }
 
-    private double randomOffer(Listing.Bid live, EconomyProvider provider, Random random) {
+    private double randomOffer(Listing.Bid live,
+                               EconomyProvider provider,
+                               Random random) {
         BidService.NextOffer bounds = bids.nextOfferBounds(live);
         double offer = roundTo(bounds.min() + live.currentPrice() * MAX_RAISE_RATIO * random.nextDouble(), 3);
+
         if (!provider.allowDecimals()) {
             offer = Math.round(offer);
         }
+
         offer = Math.max(offer, bounds.min());
+
         return bounds.max() < 0 ? offer : Math.min(offer, bounds.max());
     }
 
-    private static double roundTo(double value, int figures) {
+    private static double roundTo(double value,
+                                  int figures) {
         return BigDecimal.valueOf(value).round(new MathContext(figures)).doubleValue();
     }
 
@@ -278,24 +380,41 @@ public final class SimulationService {
 
     public Status status() {
         List<UUID> synthetic = players.findByNamePrefix(PlayerPool.NAME_PREFIX);
-        int trackedListings = synthetic.isEmpty() ? 0 : listings.countBySeller(synthetic);
+        int trackedListings = synthetic.isEmpty()
+                ? 0
+                : listings.countBySeller(synthetic);
+
         return new Status(trackedListings, synthetic.size(), availableProviders().size());
     }
 
     // Types
 
-    public enum Mix { AUCTIONS, BIDS, MIXED }
+    public enum Mix {
+        AUCTIONS,
+        BIDS,
+        MIXED
+    }
 
     @FunctionalInterface
     public interface ProgressListener {
         void onProgress(int completed, int total);
     }
 
-    private record Draft(Listing.Info info, double price) {}
+    private record Draft(Listing.Info info,
+                         double price) {}
 
-    public record GenerateOptions(int count, Mix mix, long seed, int playerPoolSize) {}
+    public record GenerateOptions(int count,
+                                  Mix mix,
+                                  long seed,
+                                  int playerPoolSize) {}
 
-    public record Result(int auctionsCreated, int bidsCreated, int purchasesSimulated, int playersUsed, long seed) {}
+    public record Result(int auctionsCreated,
+                         int bidsCreated,
+                         int purchasesSimulated,
+                         int playersUsed,
+                         long seed) {}
 
-    public record Status(int trackedListings, int syntheticPlayers, int usableProviders) {}
+    public record Status(int trackedListings,
+                         int syntheticPlayers,
+                         int usableProviders) {}
 }

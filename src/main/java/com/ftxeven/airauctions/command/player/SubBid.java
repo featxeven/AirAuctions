@@ -19,7 +19,9 @@ public final class SubBid extends DraftSubcommand<Integer> {
 
     private final DurationUnits durationUnits;
 
-    public SubBid(Context ctx, DurationUnits durationUnits, GuiManager guis) {
+    public SubBid(Context ctx,
+                  DurationUnits durationUnits,
+                  GuiManager guis) {
         super(ctx, "bid", 1, "bids.create", guis);
         this.durationUnits = durationUnits;
     }
@@ -43,49 +45,113 @@ public final class SubBid extends DraftSubcommand<Integer> {
         }
 
         Integer seconds = parseSeconds(token.get());
-        boolean valid = seconds != null && seconds >= bounds.min() && (bounds.max() < 0 || seconds <= bounds.max());
+        boolean valid = seconds != null
+                && seconds >= bounds.min()
+                && (bounds.max() < 0 || seconds <= bounds.max());
+
         if (!valid) {
             Map<String, String> placeholders = new HashMap<>();
-            placeholders.put("min", TimeFormatter.duration(Duration.ofSeconds(bounds.min()), configs().main().formatting(), configs().lang()));
-            placeholders.put("max", TimeFormatter.durationOrUnlimited(bounds.max(), configs().main().formatting(), configs().lang()));
-            messenger().send(seller, configs().lang().get("bids.create.errors.invalid-duration"), placeholders);
+
+            placeholders.put(
+                    "min",
+                    TimeFormatter.duration(
+                            Duration.ofSeconds(bounds.min()),
+                            configs().main().formatting(),
+                            configs().lang()
+                    )
+            );
+
+            placeholders.put(
+                    "max",
+                    TimeFormatter.durationOrUnlimited(
+                            bounds.max(),
+                            configs().main().formatting(),
+                            configs().lang()
+                    )
+            );
+
+            messenger().send(
+                    seller,
+                    configs().lang().get("bids.create.errors.invalid-duration"),
+                    placeholders
+            );
+
             return Optional.empty();
         }
+
         return Optional.of(seconds);
     }
 
     @Override
-    protected Map<String, String> previewPlaceholders(Player seller, Integer durationSeconds) {
-        return Map.of("duration", TimeFormatter.duration(Duration.ofSeconds(durationSeconds), configs().main().formatting(), configs().lang()));
+    protected Map<String, String> previewPlaceholders(Player seller,
+                                                      Integer durationSeconds) {
+        return Map.of(
+                "duration",
+                TimeFormatter.duration(
+                        Duration.ofSeconds(durationSeconds),
+                        configs().main().formatting(),
+                        configs().lang()
+                )
+        );
     }
 
     @Override
-    protected Optional<ListingService.Prepared> prepareListing(Player seller, ItemStack item, int amount, double price, EconomyProvider provider, Integer durationSeconds) {
-        return services().bids().prepare(seller, item, amount, price, durationSeconds, provider);
+    protected Optional<ListingService.Prepared> prepareListing(Player seller,
+                                                               ItemStack item,
+                                                               int amount,
+                                                               double price,
+                                                               EconomyProvider provider,
+                                                               Integer durationSeconds) {
+        return services().bids().prepare(
+                seller,
+                item,
+                amount,
+                price,
+                durationSeconds,
+                provider
+        );
     }
 
     @Override
-    protected ListingDraft buildDraft(ItemStack itemSnapshot, int slot, int amount, double price, EconomyProvider provider, Integer durationSeconds) {
-        return ListingDraft.bid(itemSnapshot, slot, amount, durationSeconds, price, provider.id());
+    protected ListingDraft buildDraft(ItemStack itemSnapshot,
+                                      int slot,
+                                      int amount,
+                                      double price,
+                                      EconomyProvider provider,
+                                      Integer durationSeconds) {
+        return ListingDraft.bid(
+                itemSnapshot,
+                slot,
+                amount,
+                durationSeconds,
+                price,
+                provider.id()
+        );
     }
 
     @Override
-    protected void announceCreated(Player seller, ListingService.Prepared prepared) {
+    protected void announceCreated(Player seller,
+                                   ListingService.Prepared prepared) {
         services().bids().announceCreated(seller, prepared);
     }
 
-    // a bare "300" or a chain of unit segments like "2h45m"
+    // A bare "300" or a chain of unit segments like "2h45m"
+
     private Integer parseSeconds(String raw) {
         OptionalLong parsedTicks = durationUnits.parse(raw, durationFilter());
         if (parsedTicks.isEmpty()) {
             return null;
         }
+
         OptionalInt seconds = DurationUnits.wholeSeconds(parsedTicks.getAsLong());
         return seconds.isPresent() ? seconds.getAsInt() : null;
     }
 
-    private static int clamp(int seconds, BidService.DurationBounds bounds) {
-        return bounds.max() < 0 ? Math.max(seconds, bounds.min()) : Math.clamp(seconds, bounds.min(), bounds.max());
+    private static int clamp(int seconds,
+                             BidService.DurationBounds bounds) {
+        return bounds.max() < 0
+                ? Math.max(seconds, bounds.min())
+                : Math.clamp(seconds, bounds.min(), bounds.max());
     }
 
     private String durationFilter() {

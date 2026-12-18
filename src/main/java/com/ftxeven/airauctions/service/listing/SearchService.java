@@ -16,6 +16,7 @@ public final class SearchService {
         if (rawQuery == null) {
             return null;
         }
+
         String trimmed = rawQuery.trim().toLowerCase(Locale.ROOT);
         return trimmed.isEmpty() ? null : trimmed;
     }
@@ -24,6 +25,7 @@ public final class SearchService {
         if (normalizedQuery == null) {
             return new ValidationResult.Ok();
         }
+
         int max = maxLength();
         return max >= 0 && normalizedQuery.length() > max
                 ? new ValidationResult.QueryTooLong(normalizedQuery.length(), max)

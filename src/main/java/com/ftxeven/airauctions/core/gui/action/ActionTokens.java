@@ -73,7 +73,8 @@ public final class ActionTokens {
 
     // Shared quote scanning
 
-    public static int closingQuoteIndex(String text, int openIndex) {
+    public static int closingQuoteIndex(String text,
+                                        int openIndex) {
         int i = openIndex + 1;
         while (i < text.length()) {
             if (text.charAt(i) == '\'') {

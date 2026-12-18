@@ -8,13 +8,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public record GuiConfig(
-        String id,
-        GuiSettings settings,
-        Map<String, ItemConfig> items,
-        @Nullable ConfigurationSection layout,
-        Map<String, ContextOverride> contexts,
-        Map<Integer, PageOverride> pages
+public record GuiConfig(String id,
+                        GuiSettings settings,
+                        Map<String, ItemConfig> items,
+                        @Nullable ConfigurationSection layout,
+                        Map<String, ContextOverride> contexts,
+                        Map<Integer, PageOverride> pages
 ) {
     public GuiConfig {
         items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
@@ -22,11 +21,10 @@ public record GuiConfig(
         pages = Map.copyOf(pages);
     }
 
-    public record ContextOverride(
-            GuiSettings settings,
-            Map<String, ItemConfig> items,
-            @Nullable ConfigurationSection layout,
-            Map<Integer, PageOverride> pages
+    public record ContextOverride(GuiSettings settings,
+                                  Map<String, ItemConfig> items,
+                                  @Nullable ConfigurationSection layout,
+                                  Map<Integer, PageOverride> pages
     ) {
         public ContextOverride {
             items = Map.copyOf(items);
@@ -34,10 +32,9 @@ public record GuiConfig(
         }
     }
 
-    public record PageOverride(
-            GuiSettings settings,
-            Map<String, ItemConfig> items,
-            @Nullable ConfigurationSection layout
+    public record PageOverride(GuiSettings settings,
+                               Map<String, ItemConfig> items,
+                               @Nullable ConfigurationSection layout
     ) {
         public PageOverride {
             items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
@@ -75,7 +72,8 @@ public record GuiConfig(
         return key.split("\\|");
     }
 
-    private static boolean matchesTail(List<String> chain, String[] path) {
+    private static boolean matchesTail(List<String> chain,
+                                       String[] path) {
         if (path.length > chain.size()) {
             return false;
         }

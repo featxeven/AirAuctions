@@ -22,10 +22,13 @@ public final class PlayerCache {
     private final CacheSync sync;
     private final TtlCache<UUID, PlayerData> cache;
 
-    public PlayerCache(PlayerRepository repository, CacheSync sync, Duration ttl) {
+    public PlayerCache(PlayerRepository repository,
+                       CacheSync sync,
+                       Duration ttl) {
         this.repository = repository;
         this.sync = sync;
         this.cache = new TtlCache<>(ttl);
+
         sync.subscribe(CHANNEL, key -> dropLocal(UUID.fromString(key)));
     }
 
@@ -33,6 +36,7 @@ public final class PlayerCache {
         return cache.get(uuid).or(() -> {
             Optional<PlayerData> loaded = repository.find(uuid);
             loaded.ifPresent(this::warm);
+
             return loaded;
         });
     }
@@ -42,7 +46,10 @@ public final class PlayerCache {
         List<UUID> missing = new ArrayList<>();
 
         for (UUID uuid : uuids) {
-            cache.get(uuid).ifPresentOrElse(data -> result.put(uuid, data), () -> missing.add(uuid));
+            cache.get(uuid).ifPresentOrElse(
+                    data -> result.put(uuid, data),
+                    () -> missing.add(uuid)
+            );
         }
 
         if (!missing.isEmpty()) {
@@ -56,6 +63,7 @@ public final class PlayerCache {
 
     public Optional<PlayerData> findByName(String name) {
         String nameLower = name.toLowerCase(Locale.ROOT);
+
         for (PlayerData data : cache.liveValues()) {
             if (data.name().toLowerCase(Locale.ROOT).equals(nameLower)) {
                 return Optional.of(data);
@@ -64,6 +72,7 @@ public final class PlayerCache {
 
         Optional<PlayerData> loaded = repository.findByName(name);
         loaded.ifPresent(this::warm);
+
         return loaded;
     }
 

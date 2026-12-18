@@ -11,13 +11,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-public record OpenOptions(
-        Function<String, String> flagResolver,
-        Map<String, Object> attributes,
-        Kind kind,
-        List<String> ancestorChain
+public record OpenOptions(Function<String, String> flagResolver,
+                          Map<String, Object> attributes,
+                          Kind kind,
+                          List<String> ancestorChain
 ) {
-    public static final OpenOptions DEFAULT = new OpenOptions(FlagGate.NO_FLAGS, Map.of(), Kind.ENTRY, List.of());
+
+    public static final OpenOptions DEFAULT = new OpenOptions(
+            FlagGate.NO_FLAGS,
+            Map.of(),
+            Kind.ENTRY,
+            List.of()
+    );
 
     public OpenOptions {
         attributes = Map.copyOf(attributes);
@@ -29,28 +34,41 @@ public record OpenOptions(
     }
 
     // Plain entry point (like DEFAULT) that also seeds initial session attributes and, when the
-    // GUI has context: overrides, an ancestor chain to resolve them against
-    public static OpenOptions entry(Map<String, Object> attributes, List<String> ancestorChain) {
+    // GUI has context: overrides, an ancestor chain to resolve them against.
+    public static OpenOptions entry(Map<String, Object> attributes,
+                                    List<String> ancestorChain) {
         return new OpenOptions(FlagGate.NO_FLAGS, attributes, Kind.ENTRY, ancestorChain);
     }
 
-    public static OpenOptions forScreen(Function<String, String> flagResolver, ScreenKey screen, ScreenState state,
-                                        @Nullable GuiContext navBack, List<String> ancestorChain, Map<String, Object> extra) {
+    public static OpenOptions forScreen(Function<String, String> flagResolver,
+                                        ScreenKey screen,
+                                        ScreenState state,
+                                        @Nullable GuiContext navBack,
+                                        List<String> ancestorChain,
+                                        Map<String, Object> extra) {
         Map<String, Object> attrs = new LinkedHashMap<>();
+
         attrs.put(GuiSession.ATTR_PAGE, state.page());
         attrs.putAll(state.attributes());
+
         if (screen.target() != null) {
             attrs.put(GuiSession.ATTR_TARGET, screen.target());
         }
+
         if (navBack != null) {
             attrs.put(GuiSession.ATTR_NAV_BACK, navBack);
         }
+
         attrs.putAll(extra);
+
         return new OpenOptions(flagResolver, attrs, Kind.NAVIGATE, ancestorChain);
     }
 
-    public static OpenOptions forScreen(Function<String, String> flagResolver, ScreenKey screen, ScreenState state,
-                                        @Nullable GuiContext navBack, List<String> ancestorChain) {
+    public static OpenOptions forScreen(Function<String, String> flagResolver,
+                                        ScreenKey screen,
+                                        ScreenState state,
+                                        @Nullable GuiContext navBack,
+                                        List<String> ancestorChain) {
         return forScreen(flagResolver, screen, state, navBack, ancestorChain, Map.of());
     }
 

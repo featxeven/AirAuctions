@@ -32,8 +32,12 @@ public final class NotificationService {
     private final BidService bids;
     private final Messenger messenger;
 
-    public NotificationService(ConfigManager configs, PlayerService players, EconomyService economy,
-                               ListingService listings, BidService bids, Messenger messenger) {
+    public NotificationService(ConfigManager configs,
+                               PlayerService players,
+                               EconomyService economy,
+                               ListingService listings,
+                               BidService bids,
+                               Messenger messenger) {
         this.configs = configs;
         this.players = players;
         this.economy = economy;
@@ -70,11 +74,25 @@ public final class NotificationService {
         Map<String, String> placeholders = new HashMap<>();
 
         if (!earnings.isEmpty()) {
-            appendPending(earnings, "notifications.earnings", "earned", "earnings", lines, placeholders);
+            appendPending(
+                    earnings,
+                    "notifications.earnings",
+                    "earned",
+                    "earnings",
+                    lines,
+                    placeholders);
         }
+
         if (!refunds.isEmpty()) {
-            appendPending(refunds, "notifications.refunds", "refund", "refunds", lines, placeholders);
+            appendPending(
+                    refunds,
+                    "notifications.refunds",
+                    "refund",
+                    "refunds",
+                    lines,
+                    placeholders);
         }
+
         if (!due.isEmpty()) {
             appendWonBids(due, lines, placeholders);
             due.forEach(bid -> listings.markBidReminderShown(bid.info().id()));
@@ -84,6 +102,7 @@ public final class NotificationService {
         if (!earnings.isEmpty()) {
             deliverPendingEarnings(uuid, earnings);
         }
+
         if (!refunds.isEmpty()) {
             deliverPendingRefunds(uuid, refunds);
         }
@@ -100,10 +119,13 @@ public final class NotificationService {
         if (repeatTimes < 0) {
             return wonBids;
         }
+
         return wonBids.stream().filter(bid -> bid.remindersShown() < repeatTimes).toList();
     }
 
-    private void appendWonBids(List<Listing.Bid> due, List<String> lines, Map<String, String> placeholders) {
+    private void appendWonBids(List<Listing.Bid> due,
+                               List<String> lines,
+                               Map<String, String> placeholders) {
         if (due.size() == 1) {
             Listing.Bid bid = due.getFirst();
             lines.addAll(configs.lang().get("notifications.won-bids.single"));
@@ -146,8 +168,12 @@ public final class NotificationService {
 
     // Pending payouts (earnings / refunds)
 
-    private void appendPending(Map<String, Double> pending, String langPrefix, String singlePlaceholder,
-                               String multiplePlaceholder, List<String> lines, Map<String, String> placeholders) {
+    private void appendPending(Map<String, Double> pending,
+                               String langPrefix,
+                               String singlePlaceholder,
+                               String multiplePlaceholder,
+                               List<String> lines,
+                               Map<String, String> placeholders) {
         if (pending.size() == 1) {
             Map.Entry<String, Double> only = pending.entrySet().iterator().next();
             lines.addAll(configs.lang().get(langPrefix + ".single"));
@@ -158,7 +184,8 @@ public final class NotificationService {
         }
     }
 
-    private String joinedPending(Map<String, Double> pending, String langPrefix) {
+    private String joinedPending(Map<String, Double> pending,
+                                 String langPrefix) {
         String template = configs.lang().get(langPrefix + ".entry").getFirst();
         String separator = configs.lang().get(langPrefix + ".separator").getFirst();
 
@@ -172,14 +199,16 @@ public final class NotificationService {
                 .collect(Collectors.joining(separator));
     }
 
-    private void deliverPendingEarnings(UUID uuid, Map<String, Double> earnings) {
+    private void deliverPendingEarnings(UUID uuid,
+                                        Map<String, Double> earnings) {
         Scheduler.runAsync(() -> {
             players.clearPendingEarnings(uuid);
             earnings.forEach((economyId, amount) -> players.payout(uuid, economyId, amount));
         });
     }
 
-    private void deliverPendingRefunds(UUID uuid, Map<String, Double> refunds) {
+    private void deliverPendingRefunds(UUID uuid,
+                                       Map<String, Double> refunds) {
         Scheduler.runAsync(() -> {
             players.clearPendingRefunds(uuid);
             refunds.forEach((economyId, amount) -> players.refund(uuid, economyId, amount));

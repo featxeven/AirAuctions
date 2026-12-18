@@ -28,25 +28,38 @@ public final class BuyAmountGui extends BaseGui {
 
     private final Messenger messenger;
 
-    public BuyAmountGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis, Messenger messenger) {
+    public BuyAmountGui(ServiceManager services,
+                        ConfigManager configs,
+                        ListingGuiManager guis,
+                        Messenger messenger) {
         super(services, configs, guis);
         this.messenger = messenger;
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         Listing resolved = resolveTargetListing(viewer, session);
         Listing.Auction auction = resolved instanceof Listing.Auction a ? a : null;
-        EconomyProvider provider = auction != null ? services.economy().get(auction.info().economy()).orElse(null) : null;
+
+        EconomyProvider provider = auction != null
+                ? services.economy().get(auction.info().economy()).orElse(null)
+                : null;
 
         session.attribute(ATTR_PROVIDER, provider);
         session.flagResolver(guis.flags().forBuyAmount(viewer, auction, () -> buyAmount(session, auction)));
-        session.attribute(AmountAction.ATTR_EDITOR, AmountEditor.quantity(
-                () -> buyAmount(session, auction),
-                amount -> session.attribute(BuyAction.ATTR_BUY_AMOUNT, amount),
-                () -> auction != null ? auction.remainingAmount() : 0,
-                () -> auction != null,
-                configs, messenger));
+
+        session.attribute(
+                AmountAction.ATTR_EDITOR,
+                AmountEditor.quantity(
+                        () -> buyAmount(session, auction),
+                        amount -> session.attribute(BuyAction.ATTR_BUY_AMOUNT, amount),
+                        () -> auction != null ? auction.remainingAmount() : 0,
+                        () -> auction != null,
+                        configs,
+                        messenger
+                )
+        );
 
         if (auction == null || provider == null) {
             return;
@@ -54,42 +67,55 @@ public final class BuyAmountGui extends BaseGui {
 
         int clamped = clampedBuyAmount(session, auction);
         session.attribute(BuyAction.ATTR_BUY_AMOUNT, clamped);
+
         session.placeholders().putAll(guis.placeholders().forBuyAmount(viewer, auction, provider, clamped));
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         Listing.Auction auction = targetListing(session) instanceof Listing.Auction a ? a : null;
         EconomyProvider provider = session.attribute(ATTR_PROVIDER, EconomyProvider.class);
         LayoutConfig.ListingRender listingRender = layout(session).listing();
+
         if (auction == null || provider == null || listingRender == null) {
             return;
         }
 
         ItemConfig.Template template = listingRender.forType(null);
+
         if (template == null) {
             return;
         }
 
         int buyAmount = buyAmount(session, auction);
+
         ItemStack displayItem = auction.info().item().clone();
         displayItem.setAmount(buyAmount);
 
-        RenderEntry entry = new RenderEntry(template, displayItem,
+        RenderEntry entry = new RenderEntry(
+                template,
+                displayItem,
                 guis.placeholders().forBuyAmount(viewer, auction, provider, buyAmount),
-                guis.flags().forBuyAmount(viewer, auction, () -> buyAmount(session, auction)));
+                guis.flags().forBuyAmount(viewer, auction, () -> buyAmount(session, auction))
+        );
+
         drawEntries(viewer, session, List.of(entry), layout(session).listingSlots());
     }
 
-    private int clampedBuyAmount(GuiSession session, Listing.Auction auction) {
+    private int clampedBuyAmount(GuiSession session,
+                                 Listing.Auction auction) {
         return Math.clamp(buyAmount(session, auction), 1, auction.remainingAmount());
     }
 
-    private int buyAmount(GuiSession session, @Nullable Listing.Auction auction) {
+    private int buyAmount(GuiSession session,
+                          @Nullable Listing.Auction auction) {
         Integer amount = session.attribute(BuyAction.ATTR_BUY_AMOUNT, Integer.class);
+
         if (amount != null) {
             return amount;
         }
+
         return auction != null ? auction.remainingAmount() : 0;
     }
 }

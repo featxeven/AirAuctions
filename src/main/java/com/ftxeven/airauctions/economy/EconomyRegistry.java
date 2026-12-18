@@ -22,7 +22,8 @@ public final class EconomyRegistry {
     private final ConfigManager configs;
     private volatile Map<String, EconomyProvider> providers = Map.of();
 
-    public EconomyRegistry(JavaPlugin plugin, ConfigManager configs) {
+    public EconomyRegistry(JavaPlugin plugin,
+                           ConfigManager configs) {
         this.plugin = plugin;
         this.configs = configs;
         reload();
@@ -33,6 +34,7 @@ public final class EconomyRegistry {
         for (Map.Entry<String, ExpansionsConfig.Provider> entry : configs.expansions().economy().providers().entrySet()) {
             build(entry.getKey(), entry.getValue()).ifPresent(provider -> built.put(entry.getKey(), provider));
         }
+
         providers = Collections.unmodifiableMap(built);
 
         if (providers.isEmpty()) {
@@ -54,7 +56,8 @@ public final class EconomyRegistry {
         return Optional.ofNullable(providers.get(id));
     }
 
-    private Optional<EconomyProvider> build(String id, ExpansionsConfig.Provider providerConfig) {
+    private Optional<EconomyProvider> build(String id,
+                                            ExpansionsConfig.Provider providerConfig) {
         if (!providerConfig.enabled() || providerConfig.type() == null) {
             return Optional.empty();
         }
@@ -62,7 +65,12 @@ public final class EconomyRegistry {
         try {
             return switch (providerConfig.type()) {
                 case VAULT -> buildVault(id, providerConfig);
-                case EXP -> Optional.of(new ExpProvider(id, providerConfig.key(), providerConfig.displayName(), providerConfig.format(), providerConfig.allowDecimals()));
+                case EXP -> Optional.of(new ExpProvider(
+                        id,
+                        providerConfig.key(),
+                        providerConfig.displayName(),
+                        providerConfig.format(),
+                        providerConfig.allowDecimals()));
                 case PLACEHOLDER -> buildPlaceholder(id, providerConfig);
                 case PLAYERPOINTS -> buildPlayerPoints(id, providerConfig);
                 case EXCELLENTECONOMY -> buildExcellentEconomy(id, providerConfig);
@@ -73,34 +81,51 @@ public final class EconomyRegistry {
         }
     }
 
-    private Optional<EconomyProvider> buildVault(String id, ExpansionsConfig.Provider providerConfig) {
+    private Optional<EconomyProvider> buildVault(String id,
+                                                 ExpansionsConfig.Provider providerConfig) {
         if (!plugin.getServer().getPluginManager().isPluginEnabled("Vault")) {
             plugin.getLogger().warning("Economy provider '" + id + "' is type VAULT but Vault is not installed, skipping");
             return Optional.empty();
         }
 
-        RegisteredServiceProvider<Economy> registration = plugin.getServer().getServicesManager().getRegistration(Economy.class);
+        RegisteredServiceProvider<Economy> registration = plugin.getServer().getServicesManager()
+                .getRegistration(Economy.class);
         if (registration == null) {
             plugin.getLogger().warning("Economy provider '" + id + "' is type VAULT but no economy plugin is registered with Vault, skipping");
             return Optional.empty();
         }
 
-        return Optional.of(new VaultProvider(id, providerConfig.key(), providerConfig.displayName(), providerConfig.format(), providerConfig.allowDecimals(), registration.getProvider()));
+        return Optional.of(new VaultProvider(
+                id,
+                providerConfig.key(),
+                providerConfig.displayName(),
+                providerConfig.format(),
+                providerConfig.allowDecimals(),
+                registration.getProvider()));
     }
 
-    private Optional<EconomyProvider> buildPlaceholder(String id, ExpansionsConfig.Provider providerConfig) {
+    private Optional<EconomyProvider> buildPlaceholder(String id,
+                                                       ExpansionsConfig.Provider providerConfig) {
         if (!plugin.getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             plugin.getLogger().warning("Economy provider '" + id + "' is type PLACEHOLDER but PlaceholderAPI is not installed, skipping");
             return Optional.empty();
         }
+
         if (providerConfig.settings() == null) {
             return Optional.empty();
         }
 
-        return Optional.of(new PlaceholderProvider(id, providerConfig.key(), providerConfig.displayName(), providerConfig.format(), providerConfig.allowDecimals(), providerConfig.settings()));
+        return Optional.of(new PlaceholderProvider(
+                id,
+                providerConfig.key(),
+                providerConfig.displayName(),
+                providerConfig.format(),
+                providerConfig.allowDecimals(),
+                providerConfig.settings()));
     }
 
-    private Optional<EconomyProvider> buildPlayerPoints(String id, ExpansionsConfig.Provider providerConfig) {
+    private Optional<EconomyProvider> buildPlayerPoints(String id,
+                                                        ExpansionsConfig.Provider providerConfig) {
         if (!plugin.getServer().getPluginManager().isPluginEnabled("PlayerPoints")) {
             plugin.getLogger().warning("Economy provider '" + id + "' is type PLAYERPOINTS but PlayerPoints is not installed, skipping");
             return Optional.empty();
@@ -112,19 +137,27 @@ public final class EconomyRegistry {
             return Optional.empty();
         }
 
-        return Optional.of(new PlayerPointsProvider(id, providerConfig.key(), providerConfig.displayName(), providerConfig.format(), api));
+        return Optional.of(new PlayerPointsProvider(
+                id,
+                providerConfig.key(),
+                providerConfig.displayName(),
+                providerConfig.format(),
+                api));
     }
 
-    private Optional<EconomyProvider> buildExcellentEconomy(String id, ExpansionsConfig.Provider providerConfig) {
+    private Optional<EconomyProvider> buildExcellentEconomy(String id,
+                                                            ExpansionsConfig.Provider providerConfig) {
         if (!plugin.getServer().getPluginManager().isPluginEnabled("ExcellentEconomy")) {
             plugin.getLogger().warning("Economy provider '" + id + "' is type EXCELLENTECONOMY but ExcellentEconomy is not installed, skipping");
             return Optional.empty();
         }
+
         if (providerConfig.excellentEconomySettings() == null) {
             return Optional.empty(); // ExpansionsConfig already warned about the missing settings block
         }
 
-        RegisteredServiceProvider<ExcellentEconomyAPI> registration = plugin.getServer().getServicesManager().getRegistration(ExcellentEconomyAPI.class);
+        RegisteredServiceProvider<ExcellentEconomyAPI> registration = plugin.getServer().getServicesManager()
+                .getRegistration(ExcellentEconomyAPI.class);
         if (registration == null) {
             plugin.getLogger().warning("Economy provider '" + id + "' is type EXCELLENTECONOMY but its API service isn't registered, skipping");
             return Optional.empty();
@@ -138,6 +171,13 @@ public final class EconomyRegistry {
             return Optional.empty();
         }
 
-        return Optional.of(new ExcellentEconomyProvider(id, providerConfig.key(), providerConfig.displayName(), providerConfig.format(), providerConfig.allowDecimals(), api, currency));
+        return Optional.of(new ExcellentEconomyProvider(
+                id,
+                providerConfig.key(),
+                providerConfig.displayName(),
+                providerConfig.format(),
+                providerConfig.allowDecimals(),
+                api,
+                currency));
     }
 }

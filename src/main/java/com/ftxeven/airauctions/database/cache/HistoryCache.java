@@ -20,32 +20,51 @@ public final class HistoryCache {
     private static final Duration ENTRY_TTL = Duration.ofSeconds(30);
     private static final int MAX_CACHED_ENTRIES = 200;
 
-    private final TtlCache<HistoryQuery, PageResult<HistoryEntry>> pages = new TtlCache<>(QUERY_TTL, MAX_CACHED_QUERIES);
-    private final TtlCache<HistoryQuery, FacetCounts> facets = new TtlCache<>(QUERY_TTL, MAX_CACHED_QUERIES);
-    private final TtlCache<EntryKey, HistoryEntry> entries = new TtlCache<>(ENTRY_TTL, MAX_CACHED_ENTRIES);
-    private final TtlCache<EntryKey, List<BidEntry>> ledgers = new TtlCache<>(ENTRY_TTL, MAX_CACHED_ENTRIES);
+    private final TtlCache<HistoryQuery, PageResult<HistoryEntry>> pages =
+            new TtlCache<>(QUERY_TTL, MAX_CACHED_QUERIES);
 
-    public PageResult<HistoryEntry> queryPage(HistoryQuery query, Supplier<PageResult<HistoryEntry>> loader) {
+    private final TtlCache<HistoryQuery, FacetCounts> facets =
+            new TtlCache<>(QUERY_TTL, MAX_CACHED_QUERIES);
+
+    private final TtlCache<EntryKey, HistoryEntry> entries =
+            new TtlCache<>(ENTRY_TTL, MAX_CACHED_ENTRIES);
+
+    private final TtlCache<EntryKey, List<BidEntry>> ledgers =
+            new TtlCache<>(ENTRY_TTL, MAX_CACHED_ENTRIES);
+
+    public PageResult<HistoryEntry> queryPage(HistoryQuery query,
+                                              Supplier<PageResult<HistoryEntry>> loader) {
         return pages.resolve(query, loader);
     }
 
-    public FacetCounts queryFacets(HistoryQuery query, Supplier<FacetCounts> loader) {
+    public FacetCounts queryFacets(HistoryQuery query,
+                                   Supplier<FacetCounts> loader) {
         return facets.resolve(query, loader);
     }
 
-    public Optional<HistoryEntry> entry(String listingId, Instant completedAt, Supplier<Optional<HistoryEntry>> loader) {
+    public Optional<HistoryEntry> entry(String listingId,
+                                        Instant completedAt,
+                                        Supplier<Optional<HistoryEntry>> loader) {
         EntryKey key = new EntryKey(listingId, completedAt);
+
         Optional<HistoryEntry> cached = entries.get(key);
         if (cached.isPresent()) {
             return cached;
         }
+
         Optional<HistoryEntry> loaded = loader.get();
         loaded.ifPresent(found -> entries.put(key, found));
+
         return loaded;
     }
 
-    public List<BidEntry> ledger(String listingId, Instant completedAt, Supplier<List<BidEntry>> loader) {
-        return ledgers.resolve(new EntryKey(listingId, completedAt), loader);
+    public List<BidEntry> ledger(String listingId,
+                                 Instant completedAt,
+                                 Supplier<List<BidEntry>> loader) {
+        return ledgers.resolve(
+                new EntryKey(listingId, completedAt),
+                loader
+        );
     }
 
     public void invalidateAll() {
@@ -55,5 +74,6 @@ public final class HistoryCache {
         ledgers.clear();
     }
 
-    private record EntryKey(String listingId, Instant completedAt) {}
+    private record EntryKey(String listingId,
+                            Instant completedAt) {}
 }

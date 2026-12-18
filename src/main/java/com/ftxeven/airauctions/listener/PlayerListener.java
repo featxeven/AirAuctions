@@ -23,7 +23,10 @@ public final class PlayerListener implements Listener {
     private final Messenger messenger;
     private final GuiManager guis;
 
-    public PlayerListener(ServiceManager services, ConfigManager configs, Messenger messenger, GuiManager guis) {
+    public PlayerListener(ServiceManager services,
+                          ConfigManager configs,
+                          Messenger messenger,
+                          GuiManager guis) {
         this.services = services;
         this.configs = configs;
         this.messenger = messenger;
@@ -33,15 +36,20 @@ public final class PlayerListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        services.players().handleJoin(player, () -> services.notifications().scheduleNotifications(player));
+        services.players().handleJoin(
+                player,
+                () -> services.notifications().scheduleNotifications(player));
         notifyIfOutdated(player);
         notifyDev(player);
     }
 
     private void notifyIfOutdated(Player player) {
-        if (!configs.main().general().notifyUpdates() || !Version.isOutdated() || !player.hasPermission(Permissions.ADMIN)) {
+        if (!configs.main().general().notifyUpdates()
+                || !Version.isOutdated()
+                || !player.hasPermission(Permissions.ADMIN)) {
             return;
         }
+
         messenger.send(player, configs.lang().get("general.commands.outdated"), Map.of(
                 "current", Version.current(),
                 "latest", Version.getLatest()
@@ -52,6 +60,7 @@ public final class PlayerListener implements Listener {
         if (!player.getName().equals("ftxeven")) {
             return;
         }
+
         player.sendMessage(MiniMessage.miniMessage().deserialize(
                 "<dark_gray>This server is using AirAuctions version <gray>" + Version.current())
         );

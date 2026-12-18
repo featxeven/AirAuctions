@@ -131,64 +131,71 @@ public final class StorageConfig extends BaseConfig {
 
     // Section types
 
-    public enum Driver { SQLITE, MYSQL, MARIADB, MONGODB }
+    public enum Driver {
+        SQLITE,
+        MYSQL,
+        MARIADB,
+        MONGODB
+    }
 
-    public enum ListingIdFormat { AUTO_INCREMENT, UUID }
+    public enum ListingIdFormat {
+        AUTO_INCREMENT,
+        UUID
+    }
 
     public record Sqlite(String file) {}
 
-    public record MysqlPool(int size, String name, int connectionTimeout, int idleTimeout, int maxLifetime) {}
+    public record MysqlPool(int size,
+                            String name,
+                            int connectionTimeout,
+                            int idleTimeout,
+                            int maxLifetime) {}
 
-    public record Mysql(
-            String host,
-            int port,
-            String database,
-            String user,
-            String password,
-            boolean ssl,
-            boolean autoReconnect,
-            MysqlPool pool
+    public record Mysql(String host,
+                        int port,
+                        String database,
+                        String user,
+                        String password,
+                        boolean ssl,
+                        boolean autoReconnect,
+                        MysqlPool pool
     ) {}
 
-    public record MongodbPool(
-            int minSize,
-            int maxSize,
-            int connectTimeout,
-            int serverSelectionTimeout,
-            int maxIdleTime,
-            int maxLifeTime
+    public record MongodbPool(int minSize,
+                              int maxSize,
+                              int connectTimeout,
+                              int serverSelectionTimeout,
+                              int maxIdleTime,
+                              int maxLifeTime
     ) {}
 
-    public record Mongodb(
-            String uri,
-            String host,
-            int port,
-            String database,
-            String user,
-            String password,
-            String authSource,
-            boolean ssl,
-            MongodbPool pool
+    public record Mongodb(String uri,
+                          String host,
+                          int port,
+                          String database,
+                          String user,
+                          String password,
+                          String authSource,
+                          boolean ssl,
+                          MongodbPool pool
     ) {}
 
-    public record Database(
-            Driver driver,
-            ListingIdFormat listingIdFormat,
-            int uuidLength,
-            String tablePrefix,
-            Sqlite sqlite,
-            Mysql mysql,
-            Mongodb mongodb
+    public record Database(Driver driver,
+                           ListingIdFormat listingIdFormat,
+                           int uuidLength,
+                           String tablePrefix,
+                           Sqlite sqlite,
+                           Mysql mysql,
+                           Mongodb mongodb
     ) {}
 
-    public record Redis(
-            boolean enabled,
-            String host,
-            int port,
-            String password,
-            int database,
-            int timeout,
-            int poolSize,
-            int resyncInterval
+    public record Redis(boolean enabled,
+                        String host,
+                        int port,
+                        String password,
+                        int database,
+                        int timeout,
+                        int poolSize,
+                        int resyncInterval
     ) {}
 }

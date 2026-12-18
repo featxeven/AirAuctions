@@ -50,7 +50,8 @@ public final class InputRegistry {
     private volatile DialogInputConfig dialog = DialogInputConfig.EMPTY;
     private volatile SignInputConfig sign = SignInputConfig.EMPTY;
 
-    public InputRegistry(JavaPlugin plugin, Messenger messenger) {
+    public InputRegistry(JavaPlugin plugin,
+                         Messenger messenger) {
         this.plugin = plugin;
         this.logger = plugin.getLogger();
         this.folder = plugin.getDataFolder().toPath().resolve("guis").resolve(INPUT_FOLDER);
@@ -102,7 +103,9 @@ public final class InputRegistry {
 
     // Dispatch
 
-    public void request(ActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(ActionContext context,
+                        String inputKey,
+                        Consumer<String> onSubmit) {
         InputType type = context.session().definition().settings().inputType();
         Player viewer = context.viewer();
 
@@ -192,7 +195,11 @@ public final class InputRegistry {
     }
 
     public interface Handler {
-        void request(ActionContext context, String inputKey, Consumer<String> onSubmit);
+
+        void request(ActionContext context,
+                     String inputKey,
+                     Consumer<String> onSubmit);
+
         void disconnect(UUID uuid);
     }
 }

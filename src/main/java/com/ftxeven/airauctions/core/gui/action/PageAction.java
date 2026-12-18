@@ -9,7 +9,8 @@ import java.util.Map;
 public final class PageAction implements ActionRegistry.Handler {
 
     @Override
-    public void execute(ActionContext context, String args) {
+    public void execute(ActionContext context,
+                        String args) {
         Map<String, String> parsed = ActionTokens.parse(args);
         String to = parsed.get("to");
         if (to == null) {

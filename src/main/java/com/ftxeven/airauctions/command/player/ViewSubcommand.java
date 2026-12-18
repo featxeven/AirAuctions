@@ -22,7 +22,11 @@ public final class ViewSubcommand extends BaseCommand {
     private final ScopeAccess access;
     private final GuiManager guis;
 
-    public ViewSubcommand(Context ctx, String key, String selfId, String targetId, GuiManager guis) {
+    public ViewSubcommand(Context ctx,
+                          String key,
+                          String selfId,
+                          String targetId,
+                          GuiManager guis) {
         super(ctx, key);
         this.selfId = selfId;
         this.targetId = targetId;
@@ -44,7 +48,10 @@ public final class ViewSubcommand extends BaseCommand {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Player player = (Player) sender;
         String typed = args.length > 0 ? args[0] : null;
 
@@ -52,18 +59,35 @@ public final class ViewSubcommand extends BaseCommand {
             if (!(scope instanceof Scope.Single target)) {
                 return;
             }
+
             if (target.self()) {
                 guis.open(player, selfId, new HashMap<>(), OpenOptions.DEFAULT);
                 return;
             }
 
             Map<String, String> placeholders = new HashMap<>();
-            placeholders.put("seller", target.name());
+            placeholders.put(
+                    "seller",
+                    target.name()
+            );
 
             Map<String, Object> attributes = new HashMap<>();
-            attributes.put(GuiSession.ATTR_TARGET, target.uuid());
+            attributes.put(
+                    GuiSession.ATTR_TARGET,
+                    target.uuid()
+            );
 
-            guis.open(player, targetId, placeholders, new OpenOptions(FlagGate.NO_FLAGS, attributes, OpenOptions.Kind.ENTRY, List.of()));
+            guis.open(
+                    player,
+                    targetId,
+                    placeholders,
+                    new OpenOptions(
+                            FlagGate.NO_FLAGS,
+                            attributes,
+                            OpenOptions.Kind.ENTRY,
+                            List.of()
+                    )
+            );
         });
     }
 }

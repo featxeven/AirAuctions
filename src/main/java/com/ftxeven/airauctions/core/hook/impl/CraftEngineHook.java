@@ -9,7 +9,9 @@ import org.jetbrains.annotations.Nullable;
 public final class CraftEngineHook implements ItemHook {
 
     @Override
-    public String prefix() { return "craftengine"; }
+    public String prefix() {
+        return "craftengine";
+    }
 
     @Override
     public @Nullable String rawId(ItemStack item) {
@@ -24,7 +26,9 @@ public final class CraftEngineHook implements ItemHook {
     public @Nullable ItemStack buildItem(String id) {
         return CraftEngine.instance().itemManager()
                 .getBuildableItem(Key.of(id))
-                .map(buildable -> (ItemStack) buildable.buildItem((net.momirealms.craftengine.core.entity.player.Player) null).platformItem())
+                .map(buildable -> (ItemStack) buildable.buildItem(
+                        (net.momirealms.craftengine.core.entity.player.Player) null
+                ).platformItem())
                 .orElse(null);
     }
 }

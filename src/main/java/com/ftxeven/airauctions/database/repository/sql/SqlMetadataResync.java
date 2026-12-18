@@ -17,18 +17,25 @@ final class SqlMetadataResync {
     private SqlMetadataResync() {
     }
 
-    static int run(DataSource dataSource, String table, String idColumn, ListingMetadataResolver resolver) {
+    static int run(DataSource dataSource,
+                   String table,
+                   String idColumn,
+                   ListingMetadataResolver resolver) {
         String selectSql = "SELECT " + idColumn + ", item, category, search_name FROM " + table;
-        String updateSql = "UPDATE " + table + " SET category = ?, search_name = ? WHERE " + idColumn + " = ?";
+        String updateSql = "UPDATE " + table
+                + " SET category = ?, search_name = ? WHERE " + idColumn + " = ?";
 
         int updated = 0;
+
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try (PreparedStatement select = connection.prepareStatement(selectSql);
                  ResultSet result = select.executeQuery();
                  PreparedStatement update = connection.prepareStatement(updateSql)) {
 
                 int batched = 0;
+
                 while (result.next()) {
                     ItemStack item = ItemSerializer.deserialize(result.getBytes("item"));
                     ListingMetadataResolver.Metadata metadata = resolver.resolve(item);
@@ -42,6 +49,7 @@ final class SqlMetadataResync {
                     update.setString(2, metadata.searchName());
                     update.setObject(3, result.getObject(idColumn));
                     update.addBatch();
+
                     batched++;
                     updated++;
 
@@ -50,9 +58,11 @@ final class SqlMetadataResync {
                         batched = 0;
                     }
                 }
+
                 if (batched > 0) {
                     update.executeBatch();
                 }
+
                 connection.commit();
             } catch (SQLException e) {
                 connection.rollback();
@@ -63,6 +73,7 @@ final class SqlMetadataResync {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not resync metadata for " + table, e);
         }
+
         return updated;
     }
 }

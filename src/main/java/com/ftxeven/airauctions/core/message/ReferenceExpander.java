@@ -20,14 +20,20 @@ public final class ReferenceExpander {
         this.flattened = flattened;
     }
 
-    public static ReferenceExpander resolve(Map<String, String> raw, BiConsumer<String, String> onWarning) {
+    public static ReferenceExpander resolve(
+            Map<String, String> raw,
+            BiConsumer<String, String> onWarning
+    ) {
         if (raw.isEmpty()) {
             return EMPTY;
         }
+
         Map<String, String> flattened = new LinkedHashMap<>();
+
         for (String key : raw.keySet()) {
             resolveOne(key, raw, flattened, new LinkedHashSet<>(), onWarning);
         }
+
         return new ReferenceExpander(Map.copyOf(flattened));
     }
 
@@ -35,28 +41,41 @@ public final class ReferenceExpander {
         if (flattened.isEmpty() || text.indexOf('<') < 0) {
             return text;
         }
+
         Matcher matcher = TAG.matcher(text);
+
         if (!matcher.find()) {
             return text;
         }
 
         StringBuilder result = new StringBuilder();
         int last = 0;
+
         do {
             result.append(text, last, matcher.start());
             result.append(flattened.getOrDefault(matcher.group(1), matcher.group()));
             last = matcher.end();
         } while (matcher.find());
+
         return result.append(text, last, text.length()).toString();
     }
 
-    private static String resolveOne(String key, Map<String, String> raw, Map<String, String> flattened, Set<String> stack, BiConsumer<String, String> onWarning) {
+    private static String resolveOne(String key,
+                                     Map<String, String> raw,
+                                     Map<String, String> flattened,
+                                     Set<String> stack,
+                                     BiConsumer<String, String> onWarning) {
         String cached = flattened.get(key);
+
         if (cached != null) {
             return cached;
         }
+
         if (!stack.add(key)) {
-            onWarning.accept(key, "reference cycle detected involving '" + key + "', stopping expansion there");
+            onWarning.accept(
+                    key,
+                    "reference cycle detected involving '" + key + "', stopping expansion there"
+            );
             return raw.getOrDefault(key, "");
         }
 
@@ -64,22 +83,31 @@ public final class ReferenceExpander {
         Matcher matcher = TAG.matcher(value);
         StringBuilder out = new StringBuilder();
         int last = 0;
+
         while (matcher.find()) {
             out.append(value, last, matcher.start());
+
             String refKey = matcher.group(1);
+
             if (raw.containsKey(refKey)) {
                 out.append(resolveOne(refKey, raw, flattened, stack, onWarning));
             } else {
-                onWarning.accept(key, "unknown reference '<ref:" + refKey + ">' used in reference '" + key + "'");
+                onWarning.accept(
+                        key,
+                        "unknown reference '<ref:" + refKey + ">' used in reference '" + key + "'"
+                );
                 out.append(matcher.group());
             }
+
             last = matcher.end();
         }
+
         out.append(value, last, value.length());
 
         String resolved = out.toString();
         stack.remove(key);
         flattened.put(key, resolved);
+
         return resolved;
     }
 }

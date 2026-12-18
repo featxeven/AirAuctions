@@ -21,7 +21,11 @@ public final class ExpiryTask {
 
     private ScheduledTask task;
 
-    public ExpiryTask(ConfigManager configs, ListingService listings, AuctionService auctions, BidService bids, Logger logger) {
+    public ExpiryTask(ConfigManager configs,
+                      ListingService listings,
+                      AuctionService auctions,
+                      BidService bids,
+                      Logger logger) {
         this.configs = configs;
         this.listings = listings;
         this.auctions = auctions;

@@ -14,9 +14,13 @@ final class PriceValidator {
         this.configs = configs;
     }
 
-    OptionalDouble parse(String raw, EconomyProvider provider) {
+    OptionalDouble parse(String raw,
+                         EconomyProvider provider) {
         ExpansionsConfig.Economy config = configs.expansions().economy();
-        OptionalDouble parsed = NumberConverter.parse(raw, config.allowShorthandInput(), config.numberFormatSuffixes());
+        OptionalDouble parsed = NumberConverter.parse(
+                raw,
+                config.allowShorthandInput(),
+                config.numberFormatSuffixes());
         if (parsed.isEmpty()) {
             return OptionalDouble.empty();
         }
@@ -26,6 +30,7 @@ final class PriceValidator {
             if (config.decimalHandling() == ExpansionsConfig.DecimalHandling.REJECT) {
                 return OptionalDouble.empty();
             }
+
             value = Math.floor(value);
         }
 

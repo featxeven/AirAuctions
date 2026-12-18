@@ -20,7 +20,8 @@ final class WebhookDispatcher {
         this.logger = logger;
     }
 
-    void send(String webhookUrl, JsonObject payload) {
+    void send(String webhookUrl,
+              JsonObject payload) {
         if (webhookUrl == null || webhookUrl.isBlank()) {
             return;
         }

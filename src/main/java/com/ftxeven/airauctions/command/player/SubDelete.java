@@ -22,7 +22,8 @@ public final class SubDelete extends BaseCommand {
 
     private final GuiManager guis;
 
-    public SubDelete(Context ctx, GuiManager guis) {
+    public SubDelete(Context ctx,
+                     GuiManager guis) {
         super(ctx, KEY);
         this.guis = guis;
     }
@@ -34,9 +35,16 @@ public final class SubDelete extends BaseCommand {
     public int maxArgs() { return 1; }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         if (sender instanceof Player player) {
-            Optional<PendingDelete> pending = services().confirmations().confirm(player.getUniqueId(), KEY);
+            Optional<PendingDelete> pending = services().confirmations().confirm(
+                    player.getUniqueId(),
+                    KEY
+            );
+
             if (pending.isPresent() && pending.get().args().equals(List.of(args))) {
                 finalizeDelete(player, pending.get());
                 return;
@@ -48,11 +56,17 @@ public final class SubDelete extends BaseCommand {
 
     // Fresh request
 
-    private void requestNew(CommandSender sender, String[] args) {
+    private void requestNew(CommandSender sender,
+                            String[] args) {
         String id = args[0];
         Optional<Listing> listing = services().listings().find(id);
+
         if (listing.isEmpty()) {
-            messenger().send(sender, configs().lang().get("listings.delete.errors.not-found"), Map.of("id", id));
+            messenger().send(
+                    sender,
+                    configs().lang().get("listings.delete.errors.not-found"),
+                    Map.of("id", id)
+            );
             return;
         }
 
@@ -62,24 +76,46 @@ public final class SubDelete extends BaseCommand {
             } else {
                 requestChatConfirmation(player, args, listing.get());
             }
+
             return;
         }
 
         applyDelete(sender, listing.get());
     }
 
-    private void openConfirmGui(Player player, Listing listing) {
-        Map<String, Object> attributes = Map.of(ConfirmGui.ATTR_LISTING_ID, listing.info().id());
-        guis.open(player, ConfirmGui.DELETE, new HashMap<>(), OpenOptions.entry(attributes, List.of()));
+    private void openConfirmGui(Player player,
+                                Listing listing) {
+        Map<String, Object> attributes = Map.of(
+                ConfirmGui.ATTR_LISTING_ID,
+                listing.info().id()
+        );
+
+        guis.open(
+                player,
+                ConfirmGui.DELETE,
+                new HashMap<>(),
+                OpenOptions.entry(attributes, List.of())
+        );
     }
 
-    private void requestChatConfirmation(Player player, String[] args, Listing listing) {
+    private void requestChatConfirmation(Player player,
+                                         String[] args,
+                                         Listing listing) {
         PendingDelete context = new PendingDelete(List.of(args), listing);
-        services().confirmations().request(player, KEY, confirmationTimeout(), context, () -> sendExpired(player, context));
+
+        services().confirmations().request(
+                player,
+                KEY,
+                confirmationTimeout(),
+                context,
+                () -> sendExpired(player, context)
+        );
+
         sendConfirmationRequest(player, context);
     }
 
-    private void applyDelete(CommandSender sender, Listing listing) {
+    private void applyDelete(CommandSender sender,
+                             Listing listing) {
         switch (listing) {
             case Listing.Auction auction -> services().auctions().delete(auction, sender);
             case Listing.Bid bid -> services().bids().delete(bid, sender);
@@ -88,12 +124,18 @@ public final class SubDelete extends BaseCommand {
 
     // Confirmed finalization (chat path only)
 
-    private void finalizeDelete(Player player, PendingDelete context) {
-        // re-checked against the cache rather than trusting the snapshot
+    private void finalizeDelete(Player player,
+                                PendingDelete context) {
+        // Re-checked against the cache rather than trusting the snapshot
         String id = context.snapshot().info().id();
         Optional<Listing> current = services().listings().find(id);
+
         if (current.isEmpty()) {
-            messenger().send(player, configs().lang().get("listings.delete.errors.not-found"), Map.of("id", id));
+            messenger().send(
+                    player,
+                    configs().lang().get("listings.delete.errors.not-found"),
+                    Map.of("id", id)
+            );
             return;
         }
 
@@ -102,18 +144,30 @@ public final class SubDelete extends BaseCommand {
 
     // Messaging
 
-    private void sendConfirmationRequest(Player player, PendingDelete context) {
+    private void sendConfirmationRequest(Player player,
+                                         PendingDelete context) {
         Map<String, String> placeholders = new HashMap<>(placeholders(context.snapshot()));
         placeholders.put("timeout", formatTimeout(confirmationTimeout()));
-        messenger().send(player, configs().lang().get("listings.delete.confirmation.request"), placeholders);
+
+        messenger().send(
+                player,
+                configs().lang().get("listings.delete.confirmation.request"),
+                placeholders
+        );
     }
 
-    private void sendExpired(Player player, PendingDelete context) {
-        messenger().send(player, configs().lang().get("listings.delete.confirmation.expired"), placeholders(context.snapshot()));
+    private void sendExpired(Player player,
+                             PendingDelete context) {
+        messenger().send(
+                player,
+                configs().lang().get("listings.delete.confirmation.expired"),
+                placeholders(context.snapshot())
+        );
     }
 
     private Map<String, String> placeholders(Listing listing) {
         Listing.Info info = listing.info();
+
         double price = switch (listing) {
             case Listing.Auction auction -> auction.price();
             case Listing.Bid bid -> bid.currentPrice();
@@ -123,15 +177,32 @@ public final class SubDelete extends BaseCommand {
         placeholders.put("id", info.id());
         placeholders.put("seller", services().players().name(info.seller()));
         placeholders.put("amount", String.valueOf(info.amount()));
-        ItemDisplay.formatInto(placeholders, "item", info.item(), configs().lang());
-        services().economy().formatInto(placeholders, "price", info.economy(), price);
+
+        ItemDisplay.formatInto(
+                placeholders,
+                "item",
+                info.item(),
+                configs().lang()
+        );
+
+        services().economy().formatInto(
+                placeholders,
+                "price",
+                info.economy(),
+                price
+        );
+
         return placeholders;
     }
 
     private String formatTimeout(int timeoutSeconds) {
         return timeoutSeconds < 0
                 ? configs().lang().get("placeholders.never").getFirst()
-                : TimeFormatter.duration(Duration.ofSeconds(timeoutSeconds), configs().main().formatting(), configs().lang());
+                : TimeFormatter.duration(
+                Duration.ofSeconds(timeoutSeconds),
+                configs().main().formatting(),
+                configs().lang()
+        );
     }
 
     // Config
@@ -145,7 +216,9 @@ public final class SubDelete extends BaseCommand {
     }
 
     private boolean guiConfirmationEnabled() {
-        return guis.definition(ConfirmGui.DELETE).map(gui -> gui.settings().enabled()).orElse(false);
+        return guis.definition(ConfirmGui.DELETE)
+                .map(gui -> gui.settings().enabled())
+                .orElse(false);
     }
 
     // Internal types

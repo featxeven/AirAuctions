@@ -14,18 +14,22 @@ public final class ReclaimAllAction implements ActionRegistry.Handler {
     private final ServiceManager services;
     private final ReclaimService.ReclaimKind kind;
 
-    public ReclaimAllAction(ServiceManager services, ReclaimService.ReclaimKind kind) {
+    public ReclaimAllAction(ServiceManager services,
+                            ReclaimService.ReclaimKind kind) {
         this.services = services;
         this.kind = kind;
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
+    public void execute(ActionContext context,
+                        String args) {
         GuiSession session = context.session();
         ListingQuery query = session.attribute(ATTR_QUERY, ListingQuery.class);
+
         if (query == null) {
             query = ListingQuery.owned(context.viewer().getUniqueId(), kind.scope());
         }
+
         services.reclaims().reclaimAll(kind, context.viewer(), query);
     }
 }

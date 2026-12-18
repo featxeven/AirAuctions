@@ -20,13 +20,16 @@ public final class FilterOptions {
         return new LinkedHashMap<>(configs.main().listings().filterTypes());
     }
 
-    public static LinkedHashMap<String, String> economy(ConfigManager configs, boolean includeAll) {
+    public static LinkedHashMap<String, String> economy(ConfigManager configs,
+                                                        boolean includeAll) {
         LinkedHashMap<String, String> options = new LinkedHashMap<>();
+
         configs.expansions().economy().providers().forEach((key, provider) -> {
             if (provider.enabled() && (includeAll || !key.equals("all"))) {
                 options.put(key, MiniText.plain(provider.displayName()));
             }
         });
+
         return options;
     }
 }

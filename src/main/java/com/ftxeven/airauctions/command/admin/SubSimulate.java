@@ -59,8 +59,14 @@ public final class SubSimulate implements CommandHandler {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
-        String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
+        String action = args.length == 0
+                ? "status"
+                : args[0].toLowerCase(Locale.ROOT);
+
         switch (action) {
             case "generate" -> generate(sender, args);
             case "confirm" -> confirm(sender);
@@ -72,7 +78,8 @@ public final class SubSimulate implements CommandHandler {
 
     // Actions
 
-    private void generate(CommandSender sender, String[] args) {
+    private void generate(CommandSender sender,
+                          String[] args) {
         Optional<SimulationService.GenerateOptions> parsed = parseGenerate(args);
         if (parsed.isEmpty()) {
             sendUsage(sender, GENERATE_USAGE);
@@ -86,11 +93,21 @@ public final class SubSimulate implements CommandHandler {
         }
 
         pending.remove(sender.getName()); // a newer request replaces a waiting one
+
         if (options.count() > CONFIRM_THRESHOLD) {
-            pending.put(sender.getName(), new Pending(options, System.currentTimeMillis() + CONFIRM_TIMEOUT_MS));
-            send(sender, "confirm-required", Map.of("count", String.valueOf(options.count())));
+            pending.put(
+                    sender.getName(),
+                    new Pending(options, System.currentTimeMillis() + CONFIRM_TIMEOUT_MS)
+            );
+
+            send(
+                    sender,
+                    "confirm-required",
+                    Map.of("count", String.valueOf(options.count()))
+            );
             return;
         }
+
         start(sender, options);
     }
 
@@ -100,60 +117,98 @@ public final class SubSimulate implements CommandHandler {
             send(sender, "nothing-to-confirm", Map.of());
             return;
         }
+
         start(sender, request.options());
     }
 
-    private void start(CommandSender sender, SimulationService.GenerateOptions options) {
+    private void start(CommandSender sender,
+                       SimulationService.GenerateOptions options) {
         runExclusive(sender, "generate", () -> {
-            send(sender, "started", Map.of("count", String.valueOf(options.count())));
+            send(
+                    sender,
+                    "started",
+                    Map.of("count", String.valueOf(options.count()))
+            );
 
             long[] lastReport = {System.currentTimeMillis()};
-            SimulationService.Result result = plugin.services().simulation().generate(options, (completed, total) -> {
-                long now = System.currentTimeMillis();
-                if (completed == total || now - lastReport[0] < PROGRESS_INTERVAL_MS) {
-                    return; // the result message covers 100%
-                }
-                lastReport[0] = now;
-                send(sender, "progress", Map.of(
-                        "percent", String.valueOf(completed * 100L / total),
-                        "count", String.valueOf(completed),
-                        "total", String.valueOf(total)));
-            });
 
-            send(sender, "result", Map.of(
-                    "auctions", String.valueOf(result.auctionsCreated()),
-                    "bids", String.valueOf(result.bidsCreated()),
-                    "purchases", String.valueOf(result.purchasesSimulated()),
-                    "players", String.valueOf(result.playersUsed()),
-                    "seed", String.valueOf(result.seed())));
+            SimulationService.Result result = plugin.services().simulation().generate(
+                    options,
+                    (completed, total) -> {
+                        long now = System.currentTimeMillis();
+
+                        if (completed == total || now - lastReport[0] < PROGRESS_INTERVAL_MS) {
+                            return; // the result message covers 100%
+                        }
+
+                        lastReport[0] = now;
+
+                        send(
+                                sender,
+                                "progress",
+                                Map.of(
+                                        "percent", String.valueOf(completed * 100L / total),
+                                        "count", String.valueOf(completed),
+                                        "total", String.valueOf(total)
+                                )
+                        );
+                    }
+            );
+
+            send(
+                    sender,
+                    "result",
+                    Map.of(
+                            "auctions", String.valueOf(result.auctionsCreated()),
+                            "bids", String.valueOf(result.bidsCreated()),
+                            "purchases", String.valueOf(result.purchasesSimulated()),
+                            "players", String.valueOf(result.playersUsed()),
+                            "seed", String.valueOf(result.seed())
+                    )
+            );
         });
     }
 
     private void clear(CommandSender sender) {
         runExclusive(sender, "clear", () -> {
             int removed = plugin.services().simulation().clear();
-            send(sender, "cleared", Map.of("count", String.valueOf(removed)));
+
+            send(
+                    sender,
+                    "cleared",
+                    Map.of("count", String.valueOf(removed))
+            );
         });
     }
 
     private void status(CommandSender sender) {
         runGuarded(sender, "status", () -> {
             SimulationService.Status status = plugin.services().simulation().status();
-            send(sender, "status", Map.of(
-                    "listings", String.valueOf(status.trackedListings()),
-                    "players", String.valueOf(status.syntheticPlayers()),
-                    "providers", String.valueOf(status.usableProviders())));
+
+            send(
+                    sender,
+                    "status",
+                    Map.of(
+                            "listings", String.valueOf(status.trackedListings()),
+                            "players", String.valueOf(status.syntheticPlayers()),
+                            "providers", String.valueOf(status.usableProviders())
+                    )
+            );
         });
     }
 
     // Execution
 
-    // one generate or clear at a time, so a clear can't run underneath a generate
-    private void runExclusive(CommandSender sender, String action, Runnable task) {
+    // One generate or clear at a time, so a clear can't run underneath a generate
+
+    private void runExclusive(CommandSender sender,
+                              String action,
+                              Runnable task) {
         if (!busy.compareAndSet(false, true)) {
             send(sender, "busy", Map.of());
             return;
         }
+
         runGuarded(sender, action, () -> {
             try {
                 task.run();
@@ -163,7 +218,9 @@ public final class SubSimulate implements CommandHandler {
         });
     }
 
-    private void runGuarded(CommandSender sender, String action, Runnable task) {
+    private void runGuarded(CommandSender sender,
+                            String action,
+                            Runnable task) {
         Scheduler.runAsync(() -> {
             try {
                 task.run();
@@ -176,22 +233,37 @@ public final class SubSimulate implements CommandHandler {
 
     // Messaging
 
-    private void send(CommandSender sender, String key, Map<String, String> placeholders) {
-        Scheduler.runTargetAware(sender, () ->
-                plugin.messenger().send(sender, plugin.configs().lang().get("general.simulate." + key), placeholders));
+    private void send(CommandSender sender,
+                      String key,
+                      Map<String, String> placeholders) {
+        Scheduler.runTargetAware(
+                sender,
+                () -> plugin.messenger().send(
+                        sender,
+                        plugin.configs().lang().get("general.simulate." + key),
+                        placeholders
+                )
+        );
     }
 
-    private void sendUsage(CommandSender sender, String usage) {
-        plugin.messenger().send(sender, plugin.configs().lang().get("errors.access.incorrect-usage"), Map.of("usage", usage));
+    private void sendUsage(CommandSender sender,
+                           String usage) {
+        plugin.messenger().send(
+                sender,
+                plugin.configs().lang().get("errors.access.incorrect-usage"),
+                Map.of("usage", usage)
+        );
     }
 
     // Parsing
 
     // generate <amount> [type] [players=N] [seed=N]
+
     private Optional<SimulationService.GenerateOptions> parseGenerate(String[] args) {
         if (args.length < 2) {
             return Optional.empty();
         }
+
         try {
             int count = Integer.parseInt(args[1]);
             SimulationService.Mix mix = SimulationService.Mix.MIXED;
@@ -200,8 +272,10 @@ public final class SubSimulate implements CommandHandler {
 
             for (int i = 2; i < args.length; i++) {
                 String arg = args[i].toLowerCase(Locale.ROOT);
+
                 if (arg.startsWith("players=")) {
                     players = Integer.parseInt(arg.substring("players=".length()));
+
                     if (players < 2) {
                         return Optional.empty(); // a sale needs a seller and a buyer
                     }
@@ -211,6 +285,7 @@ public final class SubSimulate implements CommandHandler {
                     mix = SimulationService.Mix.valueOf(arg.toUpperCase(Locale.ROOT));
                 }
             }
+
             return Optional.of(new SimulationService.GenerateOptions(count, mix, seed, players));
         } catch (IllegalArgumentException e) { // also covers bad numbers
             return Optional.empty();
@@ -220,19 +295,26 @@ public final class SubSimulate implements CommandHandler {
     // Tab completion
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
-        return CommandDispatcher.filterPrefix(candidates(sender, args), args[args.length - 1]);
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
+        return CommandDispatcher.filterPrefix(
+                candidates(sender, args),
+                args[args.length - 1]
+        );
     }
 
-    private List<String> candidates(CommandSender sender, String[] args) {
+    private List<String> candidates(CommandSender sender,
+                                    String[] args) {
         if (args.length == 1) {
             return pending.containsKey(sender.getName())
                     ? List.of("confirm", "generate", "clear", "status")
                     : List.of("generate", "clear", "status");
         }
+
         if (!args[0].equalsIgnoreCase("generate")) {
             return List.of();
         }
+
         if (args.length == 2) {
             return List.of("100", "500", "1000", "5000");
         }
@@ -240,20 +322,26 @@ public final class SubSimulate implements CommandHandler {
         List<String> used = Arrays.stream(args, 2, args.length - 1)
                 .map(arg -> arg.toLowerCase(Locale.ROOT))
                 .toList();
+
         List<String> options = new ArrayList<>();
+
         if (used.stream().noneMatch(TYPES::contains)) {
             options.addAll(TYPES);
         }
+
         if (used.stream().noneMatch(arg -> arg.startsWith("players="))) {
             options.add("players=");
         }
+
         if (used.stream().noneMatch(arg -> arg.startsWith("seed="))) {
             options.add("seed=");
         }
+
         return options;
     }
 
     private record Pending(SimulationService.GenerateOptions options, long expiresAt) {
+
         boolean expired() {
             return System.currentTimeMillis() > expiresAt;
         }

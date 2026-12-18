@@ -23,13 +23,12 @@ import java.util.function.Function;
 
 public abstract class BaseCommand implements CommandHandler {
 
-    public record Context(
-            ConfigManager configs,
-            Messenger messenger,
-            ServiceManager services,
-            TabCompleteEngine tabCompleteEngine,
-            Feedback feedback,
-            Scopes scopes
+    public record Context(ConfigManager configs,
+                          Messenger messenger,
+                          ServiceManager services,
+                          TabCompleteEngine tabCompleteEngine,
+                          Feedback feedback,
+                          Scopes scopes
     ) {}
 
     protected final Context ctx;
@@ -58,7 +57,8 @@ public abstract class BaseCommand implements CommandHandler {
     public String permission() { return Permissions.command(key); }
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
         return tabCompleteEngine().complete(sender, config(), args);
     }
 
@@ -72,47 +72,70 @@ public abstract class BaseCommand implements CommandHandler {
                 return Optional.of(entry.getKey());
             }
         }
+
         return Optional.empty();
     }
 
     // Shared dependencies
 
     protected final ConfigManager configs() { return ctx.configs(); }
+
     protected final Messenger messenger() { return ctx.messenger(); }
+
     protected final ServiceManager services() { return ctx.services(); }
+
     protected final TabCompleteEngine tabCompleteEngine() { return ctx.tabCompleteEngine(); }
+
     protected final Feedback feedback() { return ctx.feedback(); }
+
     protected final Scopes scopes() { return ctx.scopes(); }
 
     // Guards
 
-    protected final <T> Optional<T> requireFound(Optional<T> resolved, CommandSender sender, String typed) {
+    protected final <T> Optional<T> requireFound(Optional<T> resolved,
+                                                 CommandSender sender,
+                                                 String typed) {
         return feedback().requireFound(resolved, sender, typed);
     }
 
-    protected final boolean isSelf(CommandSender sender, UUID targetUuid) {
+    protected final boolean isSelf(CommandSender sender,
+                                   UUID targetUuid) {
         return sender instanceof Player player && player.getUniqueId().equals(targetUuid);
     }
 
     // Target feedback
 
-    protected final void notifyTarget(CommandSender sender, UUID targetUuid, List<String> template,
+    protected final void notifyTarget(CommandSender sender,
+                                      UUID targetUuid,
+                                      List<String> template,
                                       Function<Player, Map<String, String>> placeholders) {
         feedback().notifyTarget(sender, targetUuid, template, placeholders);
     }
 
-    protected final void sendUsageError(CommandSender sender, String label, String subLabel) {
+    protected final void sendUsageError(CommandSender sender,
+                                        String label,
+                                        String subLabel) {
         String usage = CommandDispatch.format(usage(sender), label, subLabel);
-        messenger().send(sender, configs().lang().get("errors.access.incorrect-usage"), Map.of("usage", usage));
+
+        messenger().send(
+                sender,
+                configs().lang().get("errors.access.incorrect-usage"),
+                Map.of("usage", usage)
+        );
     }
 
     // Targets and scopes
 
-    protected final void resolveTarget(CommandSender sender, String typed, Consumer<PlayerData> onFound) {
+    protected final void resolveTarget(CommandSender sender,
+                                       String typed,
+                                       Consumer<PlayerData> onFound) {
         scopes().resolveTarget(sender, typed, onFound);
     }
 
-    protected final void resolveScope(CommandSender sender, @Nullable String typed, ScopeAccess access, Consumer<Scope> onResolved) {
+    protected final void resolveScope(CommandSender sender,
+                                      @Nullable String typed,
+                                      ScopeAccess access,
+                                      Consumer<Scope> onResolved) {
         scopes().resolve(sender, typed, access, onResolved);
     }
 }

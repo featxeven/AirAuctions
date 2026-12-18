@@ -45,28 +45,99 @@ public final class ServiceManager {
     private final SimulationService simulation;
 
     public ServiceManager(AirAuctions plugin) {
-        economy = new EconomyService(plugin.economy(), plugin.configs());
+        economy = new EconomyService(
+                plugin.economy(),
+                plugin.configs());
 
-        matcher = new ItemMatcher(plugin.hooks());
-        players = new PlayerService(plugin.cache(), plugin.database(), economy);
+        matcher = new ItemMatcher(
+                plugin.hooks());
 
-        metadata = new ListingMetadataService(plugin.configs(), matcher);
-        listings = new ListingService(plugin.database(), plugin.cache(), plugin.configs(), economy, metadata, players,
+        players = new PlayerService(
+                plugin.cache(),
+                plugin.database(),
+                economy);
+
+        metadata = new ListingMetadataService(
+                plugin.configs(),
+                matcher);
+
+        listings = new ListingService(
+                plugin.database(),
+                plugin.cache(),
+                plugin.configs(),
+                economy,
+                metadata,
+                players,
                 plugin.messenger());
-        history = new HistoryService(plugin.database(), plugin.cache(), plugin.configs());
-        validator = new ListingValidator(plugin.configs(), players, matcher, listings);
-        search = new SearchService(plugin.configs());
 
-        discord = new DiscordService(plugin.configs(), economy, players, plugin.messenger(), plugin.getLogger());
+        history = new HistoryService(
+                plugin.database(),
+                plugin.cache(),
+                plugin.configs());
 
-        auctions = new AuctionService(plugin.configs(), history, economy, players, listings, plugin.messenger(), discord);
-        bids = new BidService(plugin.configs(), history, economy, players, listings, plugin.messenger(), discord);
-        reclaims = new ReclaimService(plugin.configs(), listings, plugin.messenger());
+        validator = new ListingValidator(
+                plugin.configs(),
+                players,
+                matcher,
+                listings);
 
-        notifications = new NotificationService(plugin.configs(), players, economy, listings, bids, plugin.messenger());
+        search = new SearchService(
+                plugin.configs());
+
+        discord = new DiscordService(
+                plugin.configs(),
+                economy,
+                players,
+                plugin.messenger(),
+                plugin.getLogger());
+
+        auctions = new AuctionService(
+                plugin.configs(),
+                history,
+                economy,
+                players,
+                listings,
+                plugin.messenger(),
+                discord);
+
+        bids = new BidService(
+                plugin.configs(),
+                history,
+                economy,
+                players,
+                listings,
+                plugin.messenger(),
+                discord);
+
+        reclaims = new ReclaimService(
+                plugin.configs(),
+                listings,
+                plugin.messenger());
+
+        notifications = new NotificationService(
+                plugin.configs(),
+                players,
+                economy,
+                listings,
+                bids,
+                plugin.messenger());
         confirmations = new ConfirmationService();
-        expiry = new ExpiryTask(plugin.configs(), listings, auctions, bids, plugin.getLogger());
-        simulation = new SimulationService(plugin.configs(), listings, history, economy, players, auctions, bids);
+
+        expiry = new ExpiryTask(
+                plugin.configs(),
+                listings,
+                auctions,
+                bids,
+                plugin.getLogger());
+
+        simulation = new SimulationService(
+                plugin.configs(),
+                listings,
+                history,
+                economy,
+                players,
+                auctions,
+                bids);
     }
 
     public void reload() {

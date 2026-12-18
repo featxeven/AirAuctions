@@ -4,16 +4,15 @@ import com.ftxeven.airauctions.model.ListingType;
 
 import java.util.UUID;
 
-public record HistoryQuery(
-        UUID player,
-        ListingType listingType,
-        String category,
-        String economy,
-        String search,
-        ListingSort sort,
-        int page,
-        int pageSize,
-        Role role
+public record HistoryQuery(UUID player,
+                           ListingType listingType,
+                           String category,
+                           String economy,
+                           String search,
+                           ListingSort sort,
+                           int page,
+                           int pageSize,
+                           Role role
 ) implements FilterableQuery<HistoryQuery> {
 
     public HistoryQuery {
@@ -27,22 +26,57 @@ public record HistoryQuery(
     }
 
     public HistoryQuery withoutCategory() {
-        return new HistoryQuery(player, listingType, null, economy, search, sort, page, pageSize, role);
+        return new HistoryQuery(
+                player,
+                listingType,
+                null,
+                economy,
+                search,
+                sort,
+                page,
+                pageSize,
+                role
+        );
     }
 
     public HistoryQuery withoutListingType() {
-        return new HistoryQuery(player, null, category, economy, search, sort, page, pageSize, role);
+        return new HistoryQuery(
+                player,
+                null,
+                category,
+                economy,
+                search,
+                sort,
+                page,
+                pageSize,
+                role
+        );
     }
 
     public HistoryQuery withoutEconomy() {
-        return new HistoryQuery(player, listingType, category, null, search, sort, page, pageSize, role);
+        return new HistoryQuery(
+                player,
+                listingType,
+                category,
+                null,
+                search,
+                sort,
+                page,
+                pageSize,
+                role
+        );
     }
 
-    public enum Role { EITHER, SELLER, BUYER }
+    public enum Role {
+        EITHER,
+        SELLER,
+        BUYER
+    }
 
     public static final class Builder {
 
         private final int pageSize;
+
         private UUID player;
         private ListingType listingType;
         private String category;
@@ -97,7 +131,17 @@ public record HistoryQuery(
         }
 
         public HistoryQuery build() {
-            return new HistoryQuery(player, listingType, category, economy, search, sort, page, pageSize, role);
+            return new HistoryQuery(
+                    player,
+                    listingType,
+                    category,
+                    economy,
+                    search,
+                    sort,
+                    page,
+                    pageSize,
+                    role
+            );
         }
     }
 }

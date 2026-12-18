@@ -15,7 +15,8 @@ public final class TabSourceRegistry {
 
     private final Map<String, TabSource> sources = new HashMap<>();
 
-    public TabSourceRegistry register(String token, TabSource source) {
+    public TabSourceRegistry register(String token,
+                                      TabSource source) {
         sources.put(token.toUpperCase(Locale.ROOT), source);
         return this;
     }
@@ -29,19 +30,23 @@ public final class TabSourceRegistry {
                 .register("ONLINE_PLAYERS", (context, param) -> {
                     int cap = cap(param, Integer.MAX_VALUE);
                     List<String> names = new ArrayList<>();
+
                     for (Player player : Bukkit.getOnlinePlayers()) {
                         names.add(player.getName());
                     }
+
                     return filterAndCap(names, partial(context), cap);
                 })
                 .register("ACTIONS", (context, param) -> List.copyOf(context.actions().values()))
                 .register("DURATION_UNITS", (context, param) -> durationUnits.keys(param));
     }
 
-    public static int cap(String param, int fallback) {
+    public static int cap(String param,
+                          int fallback) {
         if (param == null || param.isBlank()) {
             return fallback;
         }
+
         try {
             return Integer.parseInt(param.trim());
         } catch (NumberFormatException e) {
@@ -49,24 +54,29 @@ public final class TabSourceRegistry {
         }
     }
 
-    // the value currently being typed
+    // The value currently being typed.
     public static String partial(TabSource.Context context) {
         String[] args = context.args();
         return args.length > 0 ? args[args.length - 1] : "";
     }
 
-    // filters candidates against what's typed BEFORE capping
-    public static List<String> filterAndCap(List<String> candidates, String partial, int cap) {
+    // Filters candidates against what's typed BEFORE capping.
+    public static List<String> filterAndCap(List<String> candidates,
+                                            String partial,
+                                            int cap) {
         String lower = partial.toLowerCase(Locale.ROOT);
         List<String> matches = new ArrayList<>();
+
         for (String candidate : candidates) {
             if (matches.size() >= cap) {
                 break;
             }
+
             if (candidate.toLowerCase(Locale.ROOT).startsWith(lower)) {
                 matches.add(candidate);
             }
         }
+
         return matches;
     }
 }

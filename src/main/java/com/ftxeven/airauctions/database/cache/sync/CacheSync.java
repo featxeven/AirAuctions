@@ -4,10 +4,12 @@ import java.util.function.Consumer;
 
 public interface CacheSync {
 
-    default void publish(String channel, String key) {
+    default void publish(String channel,
+                         String key) {
     }
 
-    default void subscribe(String channel, Consumer<String> onInvalidated) {
+    default void subscribe(String channel,
+                           Consumer<String> onInvalidated) {
     }
 
     default void close() {

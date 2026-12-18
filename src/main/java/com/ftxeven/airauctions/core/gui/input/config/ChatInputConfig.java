@@ -5,10 +5,9 @@ import com.ftxeven.airauctions.core.gui.input.CancelBehavior;
 import java.util.Map;
 import java.util.Optional;
 
-public record ChatInputConfig(
-        String cancelKey,
-        CancelBehavior onCancel,
-        Map<String, Context> contexts
+public record ChatInputConfig(String cancelKey,
+                              CancelBehavior onCancel,
+                              Map<String, Context> contexts
 ) {
     public static final ChatInputConfig EMPTY = new ChatInputConfig("cancel", CancelBehavior.BACK, Map.of());
 
@@ -20,5 +19,7 @@ public record ChatInputConfig(
         return Optional.ofNullable(contexts.get(key));
     }
 
-    public record Context(String cancelKey, CancelBehavior onCancel, String prompt) {}
+    public record Context(String cancelKey,
+                          CancelBehavior onCancel,
+                          String prompt) {}
 }

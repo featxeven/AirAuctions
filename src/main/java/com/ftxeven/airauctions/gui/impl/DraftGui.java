@@ -31,7 +31,10 @@ public final class DraftGui extends BaseGui {
 
     private final Messenger messenger;
 
-    public DraftGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis, Messenger messenger) {
+    public DraftGui(ServiceManager services,
+                    ConfigManager configs,
+                    ListingGuiManager guis,
+                    Messenger messenger) {
         super(services, configs, guis);
         this.messenger = messenger;
     }
@@ -41,62 +44,99 @@ public final class DraftGui extends BaseGui {
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         ListingDraft draft = session.attribute(ATTR_DRAFT, ListingDraft.class);
+
         if (draft == null) {
-            return; // opened without a draft attached
+            return; // Opened without a draft attached.
         }
 
         LinkedHashMap<String, String> economyOptions = FilterOptions.economy(configs, false);
         String economyId = resolveSelectedEconomy(session, draft, economyOptions);
+
         EconomyProvider provider = services.economy().get(economyId).orElse(null);
         session.attribute(ATTR_PROVIDER, provider);
+
         if (provider == null) {
-            return; // every configured provider is disabled
+            return; // Every configured provider is disabled.
         }
 
         Map<String, String> placeholders = session.placeholders();
         placeholders.putAll(guis.placeholders().forDraft(viewer, draft, provider));
-        writeCycler(session, "filter_ECONOMY", "economy", layout(session).filters(), economyOptions, economyId, null, LayoutConfig.Cycler.Format.FILTER_DEFAULT);
+
+        writeCycler(
+                session,
+                "filter_ECONOMY",
+                "economy",
+                layout(session).filters(),
+                economyOptions,
+                economyId,
+                null,
+                LayoutConfig.Cycler.Format.FILTER_DEFAULT
+        );
 
         session.flagResolver(guis.flags().forDraft(viewer, draft.toFlagDraft(provider)));
-        session.attribute(AmountAction.ATTR_EDITOR, AmountEditor.price(
-                inputContextFor(draft.type()), draft::price, draft::price, () -> provider,
-                services.economy(), configs, messenger));
+
+        session.attribute(
+                AmountAction.ATTR_EDITOR,
+                AmountEditor.price(
+                        inputContextFor(draft.type()),
+                        draft::price,
+                        draft::price,
+                        () -> provider,
+                        services.economy(),
+                        configs,
+                        messenger
+                )
+        );
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         ListingDraft draft = session.attribute(ATTR_DRAFT, ListingDraft.class);
         EconomyProvider provider = session.attribute(ATTR_PROVIDER, EconomyProvider.class);
         LayoutConfig.ListingRender listingRender = layout(session).listing();
+
         if (draft == null || provider == null || listingRender == null) {
             return;
         }
 
         ItemConfig.Template template = listingRender.forType(null);
+
         if (template == null) {
             return;
         }
 
-        RenderEntry entry = new RenderEntry(template, draft.asStack(),
+        RenderEntry entry = new RenderEntry(
+                template,
+                draft.asStack(),
                 guis.placeholders().forDraft(viewer, draft, provider),
-                guis.flags().forDraft(viewer, draft.toFlagDraft(provider)));
+                guis.flags().forDraft(viewer, draft.toFlagDraft(provider))
+        );
+
         drawEntries(viewer, session, List.of(entry), layout(session).listingSlots());
     }
 
     // Economy selection
 
-    private String resolveSelectedEconomy(GuiSession session, ListingDraft draft, LinkedHashMap<String, String> options) {
+    private String resolveSelectedEconomy(GuiSession session,
+                                          ListingDraft draft,
+                                          LinkedHashMap<String, String> options) {
         String value = session.attribute(ATTR_FILTER_ECONOMY, String.class);
+
         if (value == null) {
             value = draft.economyId();
         }
+
         if (!options.containsKey(value)) {
             value = options.isEmpty() ? draft.economyId() : options.keySet().iterator().next();
         }
+
         session.attribute(ATTR_FILTER_ECONOMY, value);
         draft.economyId(value);
+
         return value;
     }
 

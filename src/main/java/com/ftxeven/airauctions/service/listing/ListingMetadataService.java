@@ -15,7 +15,8 @@ public final class ListingMetadataService implements ListingMetadataResolver {
     private final ConfigManager configs;
     private final ItemMatcher matcher;
 
-    public ListingMetadataService(ConfigManager configs, ItemMatcher matcher) {
+    public ListingMetadataService(ConfigManager configs,
+                                  ItemMatcher matcher) {
         this.configs = configs;
         this.matcher = matcher;
     }
@@ -31,6 +32,7 @@ public final class ListingMetadataService implements ListingMetadataResolver {
                 return entry.getKey();
             }
         }
+
         return "all";
     }
 

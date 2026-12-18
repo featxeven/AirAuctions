@@ -24,7 +24,11 @@ public final class DiscordService {
     private final WebhookDispatcher dispatcher;
     private final Logger logger;
 
-    public DiscordService(ConfigManager configs, EconomyService economy, PlayerService players, Messenger messenger, Logger logger) {
+    public DiscordService(ConfigManager configs,
+                          EconomyService economy,
+                          PlayerService players,
+                          Messenger messenger,
+                          Logger logger) {
         this.configs = configs;
         this.economy = economy;
         this.players = players;
@@ -35,20 +39,28 @@ public final class DiscordService {
 
     // Auctions
 
-    public void auctionCreated(Listing.Auction auction, Map<String, String> creationPlaceholders) {
+    public void auctionCreated(Listing.Auction auction,
+                               Map<String, String> creationPlaceholders) {
         Listing.Info info = auction.info();
         ExpansionsConfig.Discord discord = configs.expansions().discord();
         ExpansionsConfig.DiscordEvent event = discord.events().auctionNew();
-        ExpansionsConfig.TimeFormat timeFormat = event.timeFormat() != null ? event.timeFormat() : discord.timeFormat();
+        ExpansionsConfig.TimeFormat timeFormat = event.timeFormat() != null
+                ? event.timeFormat()
+                : discord.timeFormat();
 
         Map<String, String> placeholders = new HashMap<>(creationPlaceholders);
         placeholders.put("player", creationPlaceholders.get("seller"));
         placeholders.putAll(commonPlaceholders(info));
-        placeholders.put("expires", TimeFormatter.discordTimestamp(info.expiresAt(), timeFormat, creationPlaceholders.get("expires")));
+        placeholders.put(
+                "expires",
+                TimeFormatter.discordTimestamp(info.expiresAt(), timeFormat, creationPlaceholders.get("expires")));
         fire(event, placeholders);
     }
 
-    public void auctionSold(Listing.Info info, Map<String, String> buyerPlaceholders, Map<String, String> sellerPlaceholders, int remainingAfter) {
+    public void auctionSold(Listing.Info info,
+                            Map<String, String> buyerPlaceholders,
+                            Map<String, String> sellerPlaceholders,
+                            int remainingAfter) {
         Map<String, String> placeholders = new HashMap<>(sellerPlaceholders);
         placeholders.putAll(buyerPlaceholders);
         placeholders.put("economy", economy.displayName(info.economy()));
@@ -58,6 +70,7 @@ public final class DiscordService {
             fire(events().auctionSold(), placeholders);
             return;
         }
+
         placeholders.put("remaining_amount", String.valueOf(remainingAfter));
         fire(events().auctionPartialSold(), placeholders);
     }
@@ -70,26 +83,35 @@ public final class DiscordService {
         fire(events().auctionExpired(), placeholders);
     }
 
-    public void auctionDeleted(Listing.Auction auction, CommandSender admin) {
+    public void auctionDeleted(Listing.Auction auction,
+                               CommandSender admin) {
         deleted(auction.info(), auction.price(), admin);
     }
 
     // Bids
 
-    public void bidCreated(Listing.Bid bid, Map<String, String> creationPlaceholders) {
+    public void bidCreated(Listing.Bid bid,
+                           Map<String, String> creationPlaceholders) {
         Listing.Info info = bid.info();
         ExpansionsConfig.Discord discord = configs.expansions().discord();
         ExpansionsConfig.DiscordEvent event = discord.events().bidNew();
-        ExpansionsConfig.TimeFormat timeFormat = event.timeFormat() != null ? event.timeFormat() : discord.timeFormat();
+        ExpansionsConfig.TimeFormat timeFormat = event.timeFormat() != null
+                ? event.timeFormat()
+                : discord.timeFormat();
 
         Map<String, String> placeholders = new HashMap<>(creationPlaceholders);
         placeholders.put("player", creationPlaceholders.get("seller"));
         placeholders.putAll(commonPlaceholders(info));
-        placeholders.put("duration", TimeFormatter.discordTimestamp(info.expiresAt(), timeFormat, creationPlaceholders.get("duration")));
+        placeholders.put(
+                "duration",
+                TimeFormatter.discordTimestamp(info.expiresAt(), timeFormat, creationPlaceholders.get("duration")));
         fire(event, placeholders);
     }
 
-    public void bidPlaced(Listing.Info info, Map<String, String> bidderPlaceholders, Map<String, String> sellerPlaceholders, int totalBidders) {
+    public void bidPlaced(Listing.Info info,
+                          Map<String, String> bidderPlaceholders,
+                          Map<String, String> sellerPlaceholders,
+                          int totalBidders) {
         Map<String, String> placeholders = new HashMap<>(bidderPlaceholders);
         placeholders.putAll(sellerPlaceholders);
         placeholders.put("price", bidderPlaceholders.get("offer"));
@@ -100,7 +122,9 @@ public final class DiscordService {
         fire(events().bidPlaced(), placeholders);
     }
 
-    public void bidEnded(Listing.Info info, Map<String, String> sellerPlaceholders, Map<String, String> winnerPlaceholders) {
+    public void bidEnded(Listing.Info info,
+                         Map<String, String> sellerPlaceholders,
+                         Map<String, String> winnerPlaceholders) {
         Map<String, String> placeholders = new HashMap<>(winnerPlaceholders);
         placeholders.putAll(sellerPlaceholders);
         placeholders.put("winner", sellerPlaceholders.get("bidder"));
@@ -120,16 +144,21 @@ public final class DiscordService {
         fire(events().bidExpired(), placeholders);
     }
 
-    public void bidDeleted(Listing.Bid bid, CommandSender admin) {
+    public void bidDeleted(Listing.Bid bid,
+                           CommandSender admin) {
         deleted(bid.info(), bid.currentPrice(), admin);
     }
 
     // Shared
 
-    private void deleted(Listing.Info info, double price, CommandSender admin) {
+    private void deleted(Listing.Info info,
+                         double price,
+                         CommandSender admin) {
         Map<String, String> placeholders = commonPlaceholders(info);
         placeholders.put("target", players.name(info.seller()));
-        placeholders.put("player", CommandDispatch.senderName(admin, configs.lang().get("general.console-name").getFirst()));
+        placeholders.put(
+                "player",
+                CommandDispatch.senderName(admin, configs.lang().get("general.console-name").getFirst()));
         economy.formatInto(placeholders, "price", info.economy(), price);
         fire(events().listingDeleted(), placeholders);
     }
@@ -149,13 +178,17 @@ public final class DiscordService {
         return configs.expansions().discord().events();
     }
 
-    private void fire(ExpansionsConfig.DiscordEvent event, Map<String, String> placeholders) {
+    private void fire(ExpansionsConfig.DiscordEvent event,
+                      Map<String, String> placeholders) {
         ExpansionsConfig.Discord discord = configs.expansions().discord();
         if (!discord.enabled() || !event.enabled()) {
             return;
         }
+
         try {
-            String webhookUrl = event.webhookUrl().isBlank() ? discord.webhookUrl() : event.webhookUrl();
+            String webhookUrl = event.webhookUrl().isBlank()
+                    ? discord.webhookUrl()
+                    : event.webhookUrl();
             dispatcher.send(webhookUrl, renderer.payload(event, placeholders));
         } catch (Exception e) {
             logger.warning("Could not build Discord embed, skipping: " + e.getMessage());

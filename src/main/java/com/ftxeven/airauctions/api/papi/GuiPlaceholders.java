@@ -27,13 +27,16 @@ final class GuiPlaceholders {
     private final ConfigManager configs;
     private final PlayerService players;
 
-    GuiPlaceholders(ListingGuiManager guis, ConfigManager configs, PlayerService players) {
+    GuiPlaceholders(ListingGuiManager guis,
+                    ConfigManager configs,
+                    PlayerService players) {
         this.guis = guis;
         this.configs = configs;
         this.players = players;
     }
 
-    @Nullable String resolve(Player viewer, String key) {
+    @Nullable String resolve(Player viewer,
+                             String key) {
         GuiSession session = guis.guis().session(viewer);
         if (session == null) {
             return "";
@@ -71,31 +74,41 @@ final class GuiPlaceholders {
         return target != null ? players.name(target) : "";
     }
 
-    private String attribute(GuiSession session, String attributeKey) {
+    private String attribute(GuiSession session,
+                             String attributeKey) {
         String value = session.attribute(attributeKey, String.class);
+
         return value != null ? value : "";
     }
 
     // filter_<dimension>[_id], sort_<dimension>[_id] and slot_<index>
-    private @Nullable String prefixed(GuiSession session, String key) {
+    private @Nullable String prefixed(GuiSession session,
+                                      String key) {
         if (key.startsWith(FILTER_PREFIX)) {
             return cyclerValue(session, key.substring(FILTER_PREFIX.length()),
                     GuiPlaceholders::filterAttribute, this::filterOptions);
         }
+
         if (key.startsWith(SORT_PREFIX)) {
             return cyclerValue(session, key.substring(SORT_PREFIX.length()),
                     GuiPlaceholders::sortAttribute, this::sortOptions);
         }
+
         if (key.startsWith(SLOT_PREFIX)) {
             return slot(session, key.substring(SLOT_PREFIX.length()));
         }
+
         return null;
     }
 
-    private @Nullable String cyclerValue(GuiSession session, String rest, Function<String, String> attributeOf,
+    private @Nullable String cyclerValue(GuiSession session,
+                                         String rest,
+                                         Function<String, String> attributeOf,
                                          Function<String, Map<String, String>> optionsOf) {
         boolean idOnly = rest.endsWith(ID_SUFFIX);
-        String dimension = idOnly ? rest.substring(0, rest.length() - ID_SUFFIX.length()) : rest;
+        String dimension = idOnly
+                ? rest.substring(0, rest.length() - ID_SUFFIX.length())
+                : rest;
 
         String attributeKey = attributeOf.apply(dimension);
         if (attributeKey == null) {
@@ -145,7 +158,8 @@ final class GuiPlaceholders {
 
     // Slots
 
-    private @Nullable String slot(GuiSession session, String index) {
+    private @Nullable String slot(GuiSession session,
+                                  String index) {
         int slot;
         try {
             slot = Integer.parseInt(index);

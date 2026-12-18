@@ -7,12 +7,17 @@ import com.ftxeven.airauctions.service.ServiceManager;
 
 public final class StorageGui extends ListingGridGui {
 
-    public static final String SELF_ID   = "player/storage";
+    public static final String SELF_ID = "player/storage";
     public static final String TARGET_ID = "target/storage";
 
-    public StorageGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis) {
+    public StorageGui(ServiceManager services,
+                      ConfigManager configs,
+                      ListingGuiManager guis) {
         super(services, configs, guis);
     }
 
-    @Override protected ListingScope scope() { return ListingScope.STORAGE; }
+    @Override
+    protected ListingScope scope() {
+        return ListingScope.STORAGE;
+    }
 }

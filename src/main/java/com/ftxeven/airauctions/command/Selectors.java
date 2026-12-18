@@ -20,6 +20,7 @@ public final class Selectors {
         if (key == null || key.isBlank()) {
             return Optional.empty();
         }
+
         return Optional.ofNullable(selectors.get().get(key.toLowerCase(Locale.ROOT)));
     }
 

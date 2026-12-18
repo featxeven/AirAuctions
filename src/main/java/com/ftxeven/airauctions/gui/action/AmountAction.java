@@ -22,20 +22,24 @@ public final class AmountAction implements ActionRegistry.Handler {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
+    public void execute(ActionContext context,
+                        String args) {
         GuiSession session = context.session();
         AmountEditor editor = session.attribute(ATTR_EDITOR, AmountEditor.class);
+
         if (editor == null) {
             context.logger().warning("[amount] action used on item '" + context.itemKey() + "' in GUI '"
                     + context.guiId() + "' but that GUI has no amount editor installed");
             return;
         }
+
         if (!editor.valid()) {
             TargetedListingAction.notifyUnavailable(context, configs);
             return;
         }
 
         String trimmed = args == null ? "" : args.trim();
+
         if (trimmed.isEmpty()) {
             context.manager().input().request(context, editor.inputContext(), raw -> {
                 editor.applyTyped(context.viewer(), raw);
@@ -45,9 +49,11 @@ public final class AmountAction implements ActionRegistry.Handler {
         }
 
         Double step = parseStep(trimmed);
+
         if (step == null) {
             context.logger().warning("[amount] action has an invalid step '" + trimmed + "' on item '"
-                    + context.itemKey() + "' in GUI '" + context.guiId() + "', expected '+<number>' or '-<number>'");
+                    + context.itemKey() + "' in GUI '" + context.guiId()
+                    + "', expected '+<number>' or '-<number>'");
             return;
         }
 
@@ -59,6 +65,7 @@ public final class AmountAction implements ActionRegistry.Handler {
         if (raw.charAt(0) != '+' && raw.charAt(0) != '-') {
             return null;
         }
+
         try {
             double value = Double.parseDouble(raw);
             return Double.isFinite(value) ? value : null;

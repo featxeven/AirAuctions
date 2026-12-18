@@ -38,19 +38,34 @@ public final class SubSlots extends BaseCommand {
     public int maxArgs() { return 3; }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         Optional<String> resolved = resolveAction(args[0]);
         if (resolved.isEmpty()) {
             sendUsageError(sender, label, subLabel);
             return;
         }
+
         String action = resolved.get();
 
-        resolveScope(sender, args[1], ACCESS, scope ->
-                withAmount(sender, args[2], amount -> apply(sender, scope, action, amount)));
+        resolveScope(
+                sender,
+                args[1],
+                ACCESS,
+                scope -> withAmount(
+                        sender,
+                        args[2],
+                        amount -> apply(sender, scope, action, amount)
+                )
+        );
     }
 
-    private void apply(CommandSender sender, Scope scope, String action, int amount) {
+    private void apply(CommandSender sender,
+                       Scope scope,
+                       String action,
+                       int amount) {
         switch (scope) {
             case Scope.Single single -> applySingle(sender, action, amount, single);
             case Scope.Online online -> applyToOnline(sender, action, amount, online);
@@ -60,8 +75,15 @@ public final class SubSlots extends BaseCommand {
 
     // Single target
 
-    private void applySingle(CommandSender sender, String action, int amount, Scope.Single target) {
-        PlayerService.SlotAdjustment result = services().players().adjustExtraSlots(target.uuid(), delta(action, amount));
+    private void applySingle(CommandSender sender,
+                             String action,
+                             int amount,
+                             Scope.Single target) {
+        PlayerService.SlotAdjustment result = services().players().adjustExtraSlots(
+                target.uuid(),
+                delta(action, amount)
+        );
+
         int total = services().validator().maxActiveListings(target.uuid());
 
         Map<String, String> placeholders = placeholders(result, total);
@@ -70,38 +92,77 @@ public final class SubSlots extends BaseCommand {
             return;
         }
 
-        placeholders.put("target", target.name());
+        placeholders.put(
+                "target",
+                target.name()
+        );
+
         messenger().send(sender, template(action, "other"), placeholders);
-        notifyTarget(sender, target.uuid(), template(action, "by"), recipient -> targetPlaceholders(result, target.uuid()));
+
+        notifyTarget(
+                sender,
+                target.uuid(),
+                template(action, "by"),
+                recipient -> targetPlaceholders(result, target.uuid())
+        );
     }
 
     // Bulk
 
-    private void applyToOnline(CommandSender sender, String action, int amount, Scope.Online online) {
-        List<UUID> uuids = online.players().stream().map(Player::getUniqueId).toList();
+    private void applyToOnline(CommandSender sender,
+                               String action,
+                               int amount,
+                               Scope.Online online) {
+        List<UUID> uuids = online.players().stream()
+                .map(Player::getUniqueId)
+                .toList();
+
         runBulk(sender, action, amount, SCOPE_ONLINE, () -> uuids);
     }
 
-    private void applyToServer(CommandSender sender, String action, int amount) {
-        runBulk(sender, action, amount, SCOPE_ALL, () -> services().players().allUuids());
+    private void applyToServer(CommandSender sender,
+                               String action,
+                               int amount) {
+        runBulk(
+                sender,
+                action,
+                amount,
+                SCOPE_ALL,
+                () -> services().players().allUuids()
+        );
     }
 
-    private void runBulk(CommandSender sender, String action, int amount, String scope,
+    private void runBulk(CommandSender sender,
+                         String action,
+                         int amount,
+                         String scope,
                          Supplier<Collection<UUID>> targets) {
         int delta = delta(action, amount);
 
         Scheduler.runAsync(() -> {
             int affected = 0;
+
             try {
                 for (UUID uuid : targets.get()) {
-                    PlayerService.SlotAdjustment result = services().players().adjustExtraSlots(uuid, delta);
+                    PlayerService.SlotAdjustment result = services().players().adjustExtraSlots(
+                            uuid,
+                            delta
+                    );
+
                     if (result.applied() == 0) {
                         continue;
                     }
+
                     affected++;
-                    // the sender already gets the summary line
+
+                    // The sender already gets the summary line
                     if (!isSelf(sender, uuid)) {
-                        notifyTarget(sender, uuid, template(action, "by"), recipient -> targetPlaceholders(result, uuid));
+                        notifyTarget(
+                                sender,
+                                uuid,
+                                template(action, "by"),
+                                recipient -> targetPlaceholders(result, uuid)
+                        );
                     }
                 }
             } catch (RuntimeException e) {
@@ -114,40 +175,55 @@ public final class SubSlots extends BaseCommand {
         });
     }
 
-    private void announceBulk(CommandSender sender, String action, String scope, int amount, int affected) {
+    private void announceBulk(CommandSender sender,
+                              String action,
+                              String scope,
+                              int amount,
+                              int affected) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         placeholders.put("amount", String.valueOf(amount));
         placeholders.put("count", String.valueOf(affected));
+
         messenger().send(sender, template(action, scope), placeholders);
     }
 
     // Placeholders
 
-    // evaluated on the target's own thread by Feedback.notifyTarget
-    private Map<String, String> targetPlaceholders(PlayerService.SlotAdjustment result, UUID uuid) {
-        return placeholders(result, services().validator().maxActiveListings(uuid));
+    // Evaluated on the target's own thread by Feedback.notifyTarget
+    private Map<String, String> targetPlaceholders(PlayerService.SlotAdjustment result,
+                                                   UUID uuid) {
+        return placeholders(
+                result,
+                services().validator().maxActiveListings(uuid)
+        );
     }
 
-    private Map<String, String> placeholders(PlayerService.SlotAdjustment result, int total) {
+    private Map<String, String> placeholders(PlayerService.SlotAdjustment result,
+                                             int total) {
         Map<String, String> placeholders = new LinkedHashMap<>();
         placeholders.put("amount", String.valueOf(result.applied()));
         placeholders.put("extra", String.valueOf(result.total()));
         placeholders.put("total", PermissionTiers.display(total, configs().lang()));
+
         return placeholders;
     }
 
-    private List<String> template(String action, String key) {
+    private List<String> template(String action,
+                                  String key) {
         return configs().lang().get("listings.slots." + action + "." + key);
     }
 
     // Helpers
 
-    private void withAmount(CommandSender sender, String raw, IntConsumer onValid) {
+    private void withAmount(CommandSender sender,
+                            String raw,
+                            IntConsumer onValid) {
         Integer amount = parseAmount(raw);
         if (amount == null) {
             messenger().send(sender, configs().lang().get("listings.slots.errors.invalid-amount"));
             return;
         }
+
         onValid.accept(amount);
     }
 

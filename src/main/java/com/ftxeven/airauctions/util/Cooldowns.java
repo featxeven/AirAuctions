@@ -11,7 +11,8 @@ public final class Cooldowns<K> {
         hit(key, System.currentTimeMillis());
     }
 
-    public void hit(K key, long nowMillis) {
+    public void hit(K key,
+                    long nowMillis) {
         lastHitAt.put(key, nowMillis);
     }
 
@@ -19,27 +20,35 @@ public final class Cooldowns<K> {
         lastHitAt.remove(key);
     }
 
-    public double remainingSeconds(K key, double cooldownSeconds) {
+    public double remainingSeconds(K key,
+                                   double cooldownSeconds) {
         return remainingSeconds(key, cooldownSeconds, System.currentTimeMillis());
     }
 
-    public double remainingSeconds(K key, double cooldownSeconds, long nowMillis) {
+    public double remainingSeconds(K key,
+                                   double cooldownSeconds,
+                                   long nowMillis) {
         Long last = lastHitAt.get(key);
         if (last == null) {
             return 0;
         }
+
         double elapsedSeconds = (nowMillis - last) / 1000.0;
         return Math.max(0, cooldownSeconds - elapsedSeconds);
     }
 
-    public double checkAndStart(K key, double cooldownSeconds, long nowMillis) {
+    public double checkAndStart(K key,
+                                double cooldownSeconds,
+                                long nowMillis) {
         if (cooldownSeconds <= 0) {
             return -1;
         }
+
         double remaining = remainingSeconds(key, cooldownSeconds, nowMillis);
         if (remaining > 0) {
             return remaining;
         }
+
         hit(key, nowMillis);
         return -1;
     }

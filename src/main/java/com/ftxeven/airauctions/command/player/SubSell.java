@@ -28,17 +28,31 @@ public final class SubSell extends DraftSubcommand<DraftSubcommand.NoExtra> {
     }
 
     @Override
-    protected Map<String, String> previewPlaceholders(Player seller, NoExtra extra) {
-        return Map.of("expires", services().auctions().previewExpires(seller));
+    protected Map<String, String> previewPlaceholders(Player seller,
+                                                      NoExtra extra) {
+        return Map.of(
+                "expires",
+                services().auctions().previewExpires(seller)
+        );
     }
 
     @Override
-    protected Optional<ListingService.Prepared> prepareListing(Player seller, ItemStack item, int amount, double price, EconomyProvider provider, DraftSubcommand.NoExtra extra) {
+    protected Optional<ListingService.Prepared> prepareListing(Player seller,
+                                                               ItemStack item,
+                                                               int amount,
+                                                               double price,
+                                                               EconomyProvider provider,
+                                                               DraftSubcommand.NoExtra extra) {
         return services().auctions().prepare(seller, item, amount, price, provider);
     }
 
     @Override
-    protected ListingDraft buildDraft(ItemStack itemSnapshot, int slot, int amount, double price, EconomyProvider provider, NoExtra extra) {
+    protected ListingDraft buildDraft(ItemStack itemSnapshot,
+                                      int slot,
+                                      int amount,
+                                      double price,
+                                      EconomyProvider provider,
+                                      NoExtra extra) {
         return ListingDraft.auction(itemSnapshot, slot, amount, price, provider.id());
     }
 

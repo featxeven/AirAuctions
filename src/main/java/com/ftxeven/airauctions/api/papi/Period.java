@@ -11,8 +11,11 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Locale;
 
 enum Period {
-
-    DAILY, WEEKLY, MONTHLY, YEARLY, TOTAL;
+    DAILY,
+    WEEKLY,
+    MONTHLY,
+    YEARLY, 
+    TOTAL;
 
     static @Nullable Period parse(String token) {
         try {

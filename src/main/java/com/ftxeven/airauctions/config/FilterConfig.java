@@ -31,18 +31,22 @@ public final class FilterConfig extends BaseConfig {
         if (sec == null) {
             return Map.of();
         }
+
         Map<String, Category> categories = new LinkedHashMap<>();
         for (String key : sec.getKeys(false)) {
             categories.put(key, readCategory(sec.getConfigurationSection(key), key));
         }
+
         return Collections.unmodifiableMap(categories);
     }
 
-    private Category readCategory(ConfigurationSection sec, String key) {
+    private Category readCategory(ConfigurationSection sec,
+                                  String key) {
         sec = orEmpty(sec);
         if (key.equals("all")) {
             return new Category(sec.getString("display-name", key), MatchRules.EMPTY);
         }
+
         return new Category(
                 sec.getString("display-name", key),
                 readMatchRules(sec.getConfigurationSection("match-rules"))

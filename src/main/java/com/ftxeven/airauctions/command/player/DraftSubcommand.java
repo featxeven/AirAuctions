@@ -27,7 +27,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
-// shared shape behind /ah sell and /ah bid
+// Shared shape behind /ah sell and /ah bid
 
 public abstract class DraftSubcommand<E> extends BaseCommand {
 
@@ -36,7 +36,11 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
     private final int leadingArgs;
     private final String langPrefix;
 
-    protected DraftSubcommand(Context ctx, String key, int leadingArgs, String langPrefix, GuiManager guis) {
+    protected DraftSubcommand(Context ctx,
+                              String key,
+                              int leadingArgs,
+                              String langPrefix,
+                              GuiManager guis) {
         super(ctx, key);
         this.guis = guis;
         this.key = key;
@@ -47,25 +51,44 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
     // CommandHandler
 
     @Override
-    public final boolean playerOnly() { return true; }
+    public final boolean playerOnly() {
+        return true;
+    }
 
     @Override
     public final int minArgs() {
-        return CommandDispatch.minArgs(leadingArgs, extraAvailability(), amountAvailability(), economyAvailability());
+        return CommandDispatch.minArgs(
+                leadingArgs,
+                extraAvailability(),
+                amountAvailability(),
+                economyAvailability()
+        );
     }
 
     @Override
     public final int maxArgs() {
-        return CommandDispatch.maxArgs(leadingArgs, extraAvailability(), amountAvailability(), economyAvailability());
+        return CommandDispatch.maxArgs(
+                leadingArgs,
+                extraAvailability(),
+                amountAvailability(),
+                economyAvailability()
+        );
     }
 
     // CommandHandler - dispatch
 
     @Override
-    public final void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public final void execute(CommandSender sender,
+                              String label,
+                              String subLabel,
+                              String[] args) {
         Player player = (Player) sender;
 
-        Optional<PendingListing<E>> pending = services().confirmations().confirm(player.getUniqueId(), key);
+        Optional<PendingListing<E>> pending = services().confirmations().confirm(
+                player.getUniqueId(),
+                key
+        );
+
         if (pending.isPresent() && pending.get().args().equals(List.of(args))) {
             finalizeListing(player, pending.get());
             return;
@@ -75,10 +98,12 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
     }
 
     @Override
-    public final List<String> tabComplete(CommandSender sender, String[] args) {
+    public final List<String> tabComplete(CommandSender sender,
+                                          String[] args) {
         if (args.length == 0) {
             return List.of();
         }
+
         int typingIndex = args.length - 1;
         int extraSlots = extraAvailability() == CommandDispatch.Availability.DISABLED ? 0 : 1;
 
@@ -97,6 +122,7 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
 
         String[] synthetic = new String[yamlPosition];
         synthetic[yamlPosition - 1] = args[typingIndex];
+
         return tabCompleteEngine().complete(sender, config(), synthetic);
     }
 
@@ -108,17 +134,32 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
         return CommandDispatch.Availability.DISABLED;
     }
 
-    protected abstract Optional<E> parseLeadingExtra(Player seller, Optional<String> token);
+    protected abstract Optional<E> parseLeadingExtra(Player seller,
+                                                     Optional<String> token);
 
-    protected abstract Map<String, String> previewPlaceholders(Player seller, E extra);
+    protected abstract Map<String, String> previewPlaceholders(Player seller,
+                                                               E extra);
 
     protected abstract Optional<ListingService.Prepared> prepareListing(
-            Player seller, ItemStack item, int amount, double price, EconomyProvider provider, E extra);
+            Player seller,
+            ItemStack item,
+            int amount,
+            double price,
+            EconomyProvider provider,
+            E extra
+    );
 
     protected abstract ListingDraft buildDraft(
-            ItemStack itemSnapshot, int slot, int amount, double price, EconomyProvider provider, E extra);
+            ItemStack itemSnapshot,
+            int slot,
+            int amount,
+            double price,
+            EconomyProvider provider,
+            E extra
+    );
 
-    protected abstract void announceCreated(Player seller, ListingService.Prepared prepared);
+    protected abstract void announceCreated(Player seller,
+                                            ListingService.Prepared prepared);
 
     // Availability / arg-index
 
@@ -134,27 +175,48 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
         return CommandDispatch.Availability.ofConfig(services().economy().multiCurrency());
     }
 
-    // slot 0 = leading extra (ex: duration), slot 1 = amount, slot 2 = economy - always in
+    // Slot 0 = leading extra (ex: duration), slot 1 = amount, slot 2 = economy - always in
     // that declared order, regardless of which ones happen to be enabled right now
+
     private int extraArgIndex() {
-        return CommandDispatch.argIndex(leadingArgs, 0, extraAvailability(), amountAvailability(), economyAvailability());
+        return CommandDispatch.argIndex(
+                leadingArgs,
+                0,
+                extraAvailability(),
+                amountAvailability(),
+                economyAvailability()
+        );
     }
 
     private int amountArgIndex() {
-        return CommandDispatch.argIndex(leadingArgs, 1, extraAvailability(), amountAvailability(), economyAvailability());
+        return CommandDispatch.argIndex(
+                leadingArgs,
+                1,
+                extraAvailability(),
+                amountAvailability(),
+                economyAvailability()
+        );
     }
 
     private int economyArgIndex() {
-        return CommandDispatch.argIndex(leadingArgs, 2, extraAvailability(), amountAvailability(), economyAvailability());
+        return CommandDispatch.argIndex(
+                leadingArgs,
+                2,
+                extraAvailability(),
+                amountAvailability(),
+                economyAvailability()
+        );
     }
 
     // Fresh request
 
-    private void requestNew(Player player, String[] args) {
+    private void requestNew(Player player,
+                            String[] args) {
         Optional<EconomyProvider> providerOpt = resolveProvider(player, args);
         if (providerOpt.isEmpty()) {
             return;
         }
+
         EconomyProvider provider = providerOpt.get();
 
         OptionalDouble priceOpt = parsePrice(player, args[0], provider);
@@ -172,6 +234,7 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
             messenger().send(player, configs().lang().get("errors.item.holding-air"));
             return;
         }
+
         int heldSlot = player.getInventory().getHeldItemSlot(); // captured alongside 'held', not re-read after the hop below
 
         OptionalInt amountOpt = parseAmount(player, args, held);
@@ -179,20 +242,41 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
             return;
         }
 
-        ValidationResult validation = services().validator().validate(player, held, amountOpt.getAsInt());
+        ValidationResult validation = services().validator().validate(
+                player,
+                held,
+                amountOpt.getAsInt()
+        );
+
         if (!validation.ok()) {
             validation.send(player, configs(), messenger());
             return;
         }
 
-        PreChecked<E> preChecked = new PreChecked<>(args, held, heldSlot, amountOpt.getAsInt(), priceOpt.getAsDouble(), provider, extraOpt.get());
-        services().validator().checkListingLimits(player, messenger(), () -> afterLimitCheck(player, preChecked));
+        PreChecked<E> preChecked = new PreChecked<>(
+                args,
+                held,
+                heldSlot,
+                amountOpt.getAsInt(),
+                priceOpt.getAsDouble(),
+                provider,
+                extraOpt.get()
+        );
+
+        services().validator().checkListingLimits(
+                player,
+                messenger(),
+                () -> afterLimitCheck(player, preChecked)
+        );
     }
 
-    // continues once every check
-    private void afterLimitCheck(Player player, PreChecked<E> preChecked) {
+    // Continues once every check
+
+    private void afterLimitCheck(Player player,
+                                 PreChecked<E> preChecked) {
         EconomyService economy = services().economy();
         EconomyService.ChargeResult fee = economy.fee(player, preChecked.provider(), preChecked.price());
+
         if (notifyIfDenied(player, economy.eligibleForFee(player, preChecked.provider(), fee))) {
             return;
         }
@@ -200,63 +284,114 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
         boolean requireConfirmation = flow().requireConfirmation();
 
         if (requireConfirmation) {
-            ListingDraft draft = buildDraft(preChecked.held().clone(), preChecked.heldSlot(),
-                    preChecked.amount(), preChecked.price(), preChecked.provider(), preChecked.extra());
+            ListingDraft draft = buildDraft(
+                    preChecked.held().clone(),
+                    preChecked.heldSlot(),
+                    preChecked.amount(),
+                    preChecked.price(),
+                    preChecked.provider(),
+                    preChecked.extra()
+            );
+
             if (guiConfirmationEnabled(draft.type())) {
                 openConfirmGui(player, draft);
                 return;
             }
         }
 
-        PendingListing<E> context = new PendingListing<>(List.of(preChecked.args()), preChecked.held().clone(),
-                preChecked.heldSlot(), preChecked.amount(), preChecked.price(), preChecked.provider(), preChecked.extra());
+        PendingListing<E> context = new PendingListing<>(
+                List.of(preChecked.args()),
+                preChecked.held().clone(),
+                preChecked.heldSlot(),
+                preChecked.amount(),
+                preChecked.price(),
+                preChecked.provider(),
+                preChecked.extra()
+        );
 
         if (!requireConfirmation) {
             finalizeListing(player, context);
             return;
         }
 
-        services().confirmations().request(player, key, flow().confirmationTimeout(), context, () -> sendExpired(player, context));
+        services().confirmations().request(
+                player,
+                key,
+                flow().confirmationTimeout(),
+                context,
+                () -> sendExpired(player, context)
+        );
+
         sendConfirmationRequest(player, context);
     }
 
     // GUI confirmation
 
-    private void openConfirmGui(Player player, ListingDraft draft) {
-        guis.open(player, DraftGui.guiIdFor(draft.type()), new HashMap<>(),
-                OpenOptions.entry(Map.of(DraftGui.ATTR_DRAFT, draft), List.of()));
+    private void openConfirmGui(Player player,
+                                ListingDraft draft) {
+        guis.open(
+                player,
+                DraftGui.guiIdFor(draft.type()),
+                new HashMap<>(),
+                OpenOptions.entry(
+                        Map.of(DraftGui.ATTR_DRAFT, draft),
+                        List.of()
+                )
+        );
     }
 
     private boolean guiConfirmationEnabled(ListingType type) {
-        return guis.definition(DraftGui.guiIdFor(type)).map(gui -> gui.settings().enabled()).orElse(false);
+        return guis.definition(DraftGui.guiIdFor(type))
+                .map(gui -> gui.settings().enabled())
+                .orElse(false);
     }
 
     // Confirmed - shared by both paths above
 
-    private void finalizeListing(Player player, PendingListing<E> context) {
+    private void finalizeListing(Player player,
+                                 PendingListing<E> context) {
         EconomyService economy = services().economy();
         EconomyService.ChargeResult fee = economy.fee(player, context.provider(), context.price());
+
         if (notifyIfDenied(player, economy.eligibleForFee(player, context.provider(), fee))) {
             return;
         }
 
-        services().listings().finalizeCreation(player, context.snapshot(), context.amount(), context.slot(), context.provider(), fee,
+        services().listings().finalizeCreation(
+                player,
+                context.snapshot(),
+                context.amount(),
+                context.slot(),
+                context.provider(),
+                fee,
                 feePlaceholders(player, context.provider(), fee),
-                item -> prepareListing(player, item, context.amount(), context.price(), context.provider(), context.extra()),
+                item -> prepareListing(
+                        player,
+                        item,
+                        context.amount(),
+                        context.price(),
+                        context.provider(),
+                        context.extra()
+                ),
                 prepared -> {
                     services().validator().markListed(player.getUniqueId());
                     announceCreated(player, prepared);
-                });
+                }
+        );
     }
 
     // Parsing
 
     private Optional<String> extraToken(String[] args) {
         int index = extraArgIndex();
-        return index >= 0 && index < args.length ? Optional.of(args[index]) : Optional.empty();
+
+        return index >= 0 && index < args.length
+                ? Optional.of(args[index])
+                : Optional.empty();
     }
 
-    private Optional<EconomyProvider> resolveProvider(Player player, String[] args) {
+    private Optional<EconomyProvider> resolveProvider(Player player,
+                                                      String[] args) {
         EconomyService economy = services().economy();
         if (!economy.multiCurrency()) {
             return requireProvider(player, economy.defaultProvider());
@@ -271,19 +406,25 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
         if (provider.isEmpty()) {
             messenger().send(player, configs().lang().get("errors.economy.not-found"));
         }
+
         return provider;
     }
 
-    private Optional<EconomyProvider> requireProvider(Player player, Optional<EconomyProvider> provider) {
+    private Optional<EconomyProvider> requireProvider(Player player,
+                                                      Optional<EconomyProvider> provider) {
         if (provider.isEmpty()) {
             messenger().send(player, configs().lang().get("errors.economy.not-found"));
         }
+
         return provider;
     }
 
-    private OptionalDouble parsePrice(Player player, String raw, EconomyProvider provider) {
+    private OptionalDouble parsePrice(Player player,
+                                      String raw,
+                                      EconomyProvider provider) {
         EconomyService economy = services().economy();
         OptionalDouble price = economy.parsePrice(raw, provider);
+
         if (price.isEmpty()) {
             messenger().send(player, configs().lang().get("errors.economy.invalid-price"));
             return OptionalDouble.empty();
@@ -292,10 +433,13 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
         if (notifyIfDenied(player, economy.eligibleForPrice(price.getAsDouble(), provider))) {
             return OptionalDouble.empty();
         }
+
         return price;
     }
 
-    private OptionalInt parseAmount(Player player, String[] args, ItemStack held) {
+    private OptionalInt parseAmount(Player player,
+                                    String[] args,
+                                    ItemStack held) {
         int index = amountArgIndex();
         if (index < 0 || index >= args.length) {
             return OptionalInt.of(held.getAmount()); // not provided (disabled, or optional & omitted)
@@ -313,71 +457,143 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
             messenger().send(player, configs().lang().get("errors.economy.invalid-amount"));
             return OptionalInt.empty();
         }
+
         if (amount > held.getAmount()) {
-            messenger().send(player, configs().lang().get("errors.item.insufficient"), Map.of("holding", String.valueOf(held.getAmount())));
+            messenger().send(
+                    player,
+                    configs().lang().get("errors.item.insufficient"),
+                    Map.of("holding", String.valueOf(held.getAmount()))
+            );
             return OptionalInt.empty();
         }
+
         return OptionalInt.of(amount);
     }
 
-    private Map<String, String> feePlaceholders(Player player, EconomyProvider provider, EconomyService.ChargeResult fee) {
+    private Map<String, String> feePlaceholders(Player player,
+                                                EconomyProvider provider,
+                                                EconomyService.ChargeResult fee) {
         EconomyService economy = services().economy();
         Map<String, String> placeholders = new HashMap<>();
+
         economy.formatInto(placeholders, "fee", provider.id(), fee);
-        economy.formatInto(placeholders, "amount", provider.id(), economy.missing(player, provider, fee.amount()));
+        economy.formatInto(
+                placeholders,
+                "amount",
+                provider.id(),
+                economy.missing(player, provider, fee.amount())
+        );
+
         return placeholders;
     }
 
     // Messaging
 
-    private boolean notifyIfDenied(Player player, Eligibility eligibility) {
+    private boolean notifyIfDenied(Player player,
+                                   Eligibility eligibility) {
         if (eligibility instanceof Eligibility.Denied denied) {
-            messenger().send(player, configs().lang().get(denied.langKey()), denied.placeholders());
+            messenger().send(
+                    player,
+                    configs().lang().get(denied.langKey()),
+                    denied.placeholders()
+            );
             return true;
         }
+
         return false;
     }
 
-    private void sendConfirmationRequest(Player player, PendingListing<E> context) {
+    private void sendConfirmationRequest(Player player,
+                                         PendingListing<E> context) {
         Map<String, String> placeholders = baseMessagePlaceholders(player, context);
         placeholders.putAll(previewPlaceholders(player, context.extra()));
         placeholders.put("timeout", formatTimeout(flow().confirmationTimeout()));
-        messenger().send(player, configs().lang().get(langPrefix + ".confirmation.request"), placeholders);
+
+        messenger().send(
+                player,
+                configs().lang().get(langPrefix + ".confirmation.request"),
+                placeholders
+        );
     }
 
-    private void sendExpired(Player player, PendingListing<E> context) {
+    private void sendExpired(Player player,
+                             PendingListing<E> context) {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("amount", String.valueOf(context.amount()));
-        ItemDisplay.formatInto(placeholders, "item", context.snapshot(), configs().lang());
-        messenger().send(player, configs().lang().get(langPrefix + ".confirmation.expired"), placeholders);
+
+        ItemDisplay.formatInto(
+                placeholders,
+                "item",
+                context.snapshot(),
+                configs().lang()
+        );
+
+        messenger().send(
+                player,
+                configs().lang().get(langPrefix + ".confirmation.expired"),
+                placeholders
+        );
     }
 
-    private Map<String, String> baseMessagePlaceholders(Player player, PendingListing<E> context) {
+    private Map<String, String> baseMessagePlaceholders(Player player,
+                                                        PendingListing<E> context) {
         EconomyService economy = services().economy();
         Map<String, String> placeholders = new HashMap<>();
+
         placeholders.put("amount", String.valueOf(context.amount()));
-        ItemDisplay.formatInto(placeholders, "item", context.snapshot(), configs().lang());
+
+        ItemDisplay.formatInto(
+                placeholders,
+                "item",
+                context.snapshot(),
+                configs().lang()
+        );
+
         economy.formatInto(placeholders, "price", context.provider().id(), context.price());
-        economy.formatInto(placeholders, "fee", context.provider().id(), economy.fee(player, context.provider(), context.price()));
+        economy.formatInto(
+                placeholders,
+                "fee",
+                context.provider().id(),
+                economy.fee(player, context.provider(), context.price())
+        );
+
         return placeholders;
     }
 
     private String formatTimeout(int timeoutSeconds) {
         return timeoutSeconds < 0
                 ? configs().lang().get("placeholders.never").getFirst()
-                : TimeFormatter.duration(Duration.ofSeconds(timeoutSeconds), configs().main().formatting(), configs().lang());
+                : TimeFormatter.duration(
+                Duration.ofSeconds(timeoutSeconds),
+                configs().main().formatting(),
+                configs().lang()
+        );
     }
 
     // Internal types
 
-    private record PreChecked<E>(String[] args, ItemStack held, int heldSlot, int amount, double price, EconomyProvider provider, E extra) {}
+    private record PreChecked<E>(String[] args,
+                                 ItemStack held,
+                                 int heldSlot,
+                                 int amount,
+                                 double price,
+                                 EconomyProvider provider,
+                                 E extra
+    ) {}
 
-    private record PendingListing<E>(List<String> args, ItemStack snapshot, int slot, int amount, double price,
-                                     EconomyProvider provider, E extra) {
-    }
+    private record PendingListing<E>(List<String> args,
+                                     ItemStack snapshot,
+                                     int slot,
+                                     int amount,
+                                     double price,
+                                     EconomyProvider provider,
+                                     E extra
+    ) {}
 
-    /** Stands in for E when a listing type has no extra leading argument to parse or carry
-     * across confirmation (sell has none, unlike bid's duration) */
+    /**
+     * Stands in for E when a listing type has no extra leading argument to parse or carry
+     * across confirmation (sell has none, unlike bid's duration).
+     */
     protected record NoExtra() {
     }
 }

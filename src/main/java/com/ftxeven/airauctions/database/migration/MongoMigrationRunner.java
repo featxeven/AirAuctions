@@ -18,7 +18,9 @@ public final class MongoMigrationRunner implements MigrationRunner {
     private final String tablePrefix;
     private final String versionCollection;
 
-    public MongoMigrationRunner(JavaPlugin plugin, MongoDatabase database, String tablePrefix) {
+    public MongoMigrationRunner(JavaPlugin plugin,
+                                MongoDatabase database,
+                                String tablePrefix) {
         this.plugin = plugin;
         this.database = database;
         this.tablePrefix = tablePrefix;
@@ -32,6 +34,7 @@ public final class MongoMigrationRunner implements MigrationRunner {
                 .sort(new Document("_id", -1))
                 .limit(1)
                 .first();
+
         return latest != null ? latest.getInteger("_id") : 0;
     }
 
@@ -43,8 +46,12 @@ public final class MongoMigrationRunner implements MigrationRunner {
             if (migration.version() <= current) {
                 continue;
             }
+
             apply(migration);
-            plugin.getLogger().info("Applied migration V" + migration.version() + " (" + migration.description() + ")");
+
+            plugin.getLogger().info(
+                    "Applied migration V" + migration.version() + " (" + migration.description() + ")"
+            );
         }
     }
 
@@ -53,13 +60,16 @@ public final class MongoMigrationRunner implements MigrationRunner {
         Document spec = Document.parse(content);
 
         for (Document collectionSpec : spec.getList("collections", Document.class)) {
-            MongoCollection<Document> collection = database.getCollection(collectionSpec.getString("name"));
+            MongoCollection<Document> collection = database.getCollection(
+                    collectionSpec.getString("name")
+            );
 
             for (Document index : collectionSpec.getList("indexes", Document.class, List.of())) {
                 Document keys = index.get("keys", Document.class);
                 Document options = index.get("options", new Document());
 
-                IndexOptions indexOptions = new IndexOptions().unique(options.getBoolean("unique", false));
+                IndexOptions indexOptions = new IndexOptions()
+                        .unique(options.getBoolean("unique", false));
 
                 String name = options.getString("name");
                 if (name != null) {
@@ -68,19 +78,25 @@ public final class MongoMigrationRunner implements MigrationRunner {
 
                 Document collationSpec = options.get("collation", Document.class);
                 if (collationSpec != null) {
-                    indexOptions.collation(Collation.builder()
-                            .locale(collationSpec.getString("locale"))
-                            .collationStrength(CollationStrength.fromInt(collationSpec.getInteger("strength")))
-                            .build());
+                    indexOptions.collation(
+                            Collation.builder()
+                                    .locale(collationSpec.getString("locale"))
+                                    .collationStrength(
+                                            CollationStrength.fromInt(collationSpec.getInteger("strength"))
+                                    )
+                                    .build()
+                    );
                 }
 
                 collection.createIndex(keys, indexOptions);
             }
         }
 
-        database.getCollection(versionCollection).insertOne(new Document()
-                .append("_id", migration.version())
-                .append("description", migration.description())
-                .append("appliedAt", new Date()));
+        database.getCollection(versionCollection).insertOne(
+                new Document()
+                        .append("_id", migration.version())
+                        .append("description", migration.description())
+                        .append("appliedAt", new Date())
+        );
     }
 }

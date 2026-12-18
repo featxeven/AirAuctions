@@ -21,15 +21,20 @@ public interface PlayerRepository {
 
     Set<UUID> findAllUuids();
 
-    void upsert(UUID uuid, String name, PlayerData.Skin skin);
+    void upsert(UUID uuid, String name,
+                PlayerData.Skin skin);
 
     int adjustExtraSlots(UUID uuid, int delta);
 
-    void addPendingEarnings(UUID uuid, String economy, double amount);
+    void addPendingEarnings(UUID uuid,
+                            String economy,
+                            double amount);
 
     void clearPendingEarnings(UUID uuid);
 
-    void addPendingRefunds(UUID uuid, String economy, double amount);
+    void addPendingRefunds(UUID uuid,
+                           String economy,
+                           double amount);
 
     void clearPendingRefunds(UUID uuid);
 }

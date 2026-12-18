@@ -10,12 +10,16 @@ public final class FlagGate {
 
     public static final Function<String, String> NO_FLAGS = key -> "false";
 
-    private record Flag(String key, boolean negated) {}
-    private record ParsedLine(List<Flag> flags, String remainder) {}
+    private record Flag(String key,
+                        boolean negated) {}
+
+    private record ParsedLine(List<Flag> flags,
+                              String remainder) {}
 
     private final ConcurrentHashMap<String, ParsedLine> cache = new ConcurrentHashMap<>();
 
-    public Optional<String> apply(String rawLine, Function<String, String> resolver) {
+    public Optional<String> apply(String rawLine,
+                                  Function<String, String> resolver) {
         if (rawLine.isEmpty() || (rawLine.charAt(0) != '=' && rawLine.charAt(0) != '!')) {
             return Optional.of(rawLine);
         }
@@ -30,7 +34,8 @@ public final class FlagGate {
         return Optional.of(parsed.remainder());
     }
 
-    public boolean anyApplicable(List<String> lines, Function<String, String> resolver) {
+    public boolean anyApplicable(List<String> lines,
+                                 Function<String, String> resolver) {
         for (String line : lines) {
             if (apply(line, resolver).isPresent()) {
                 return true;

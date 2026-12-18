@@ -9,21 +9,29 @@ import java.util.concurrent.CompletableFuture;
 
 public final class CommandExecution {
 
-    private CommandExecution() {}
+    private CommandExecution() {
+    }
 
     public static CompletableFuture<Void> asConsole(String command) {
         CompletableFuture<Void> done = new CompletableFuture<>();
+
         Scheduler.runGlobal(() -> dispatch(Bukkit.getConsoleSender(), command, done));
+
         return done;
     }
 
-    public static CompletableFuture<Void> asPlayer(Player player, String command) {
+    public static CompletableFuture<Void> asPlayer(Player player,
+                                                   String command) {
         CompletableFuture<Void> done = new CompletableFuture<>();
+
         Scheduler.runTargetAware(player, () -> dispatch(player, command, done));
+
         return done;
     }
 
-    private static void dispatch(CommandSender sender, String command, CompletableFuture<Void> done) {
+    private static void dispatch(CommandSender sender,
+                                 String command,
+                                 CompletableFuture<Void> done) {
         try {
             Bukkit.dispatchCommand(sender, command);
             done.complete(null);

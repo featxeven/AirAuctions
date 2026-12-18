@@ -16,7 +16,9 @@ public record PlayerData(
         pendingRefunds = Map.copyOf(pendingRefunds);
     }
 
-    public record Skin(String value, String signature) {
+    public record Skin(String value,
+                       String signature) {
+
         public static final Skin EMPTY = new Skin("", "");
 
         public boolean isPresent() {

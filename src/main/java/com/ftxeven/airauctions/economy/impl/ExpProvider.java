@@ -12,7 +12,11 @@ public final class ExpProvider implements EconomyProvider {
     private final String template;
     private final boolean allowDecimals;
 
-    public ExpProvider(String id, String key, String displayName, String template, boolean allowDecimals) {
+    public ExpProvider(String id,
+                       String key,
+                       String displayName,
+                       String template,
+                       boolean allowDecimals) {
         this.id = id;
         this.key = key;
         this.displayName = displayName;
@@ -52,31 +56,37 @@ public final class ExpProvider implements EconomyProvider {
     }
 
     @Override
-    public boolean has(OfflinePlayer player, double amount) {
+    public boolean has(OfflinePlayer player,
+                       double amount) {
         return balance(player) >= amount;
     }
 
     @Override
-    public boolean withdraw(OfflinePlayer player, double amount) {
+    public boolean withdraw(OfflinePlayer player,
+                            double amount) {
         Player online = player.getPlayer();
         if (online == null) {
             return false;
         }
+
         int current = totalExperience(online);
         int cost = (int) Math.round(amount);
         if (current < cost) {
             return false;
         }
+
         setTotalExperience(online, current - cost);
         return true;
     }
 
     @Override
-    public boolean deposit(OfflinePlayer player, double amount) {
+    public boolean deposit(OfflinePlayer player,
+                           double amount) {
         Player online = player.getPlayer();
         if (online == null) {
             return false;
         }
+
         online.giveExp((int) Math.round(amount));
         return true;
     }
@@ -89,10 +99,12 @@ public final class ExpProvider implements EconomyProvider {
     // Experience helpers
 
     private int totalExperience(Player player) {
-        return experienceForLevel(player.getLevel()) + Math.round(player.getExp() * experienceToNextLevel(player.getLevel()));
+        return experienceForLevel(player.getLevel())
+                + Math.round(player.getExp() * experienceToNextLevel(player.getLevel()));
     }
 
-    private void setTotalExperience(Player player, int total) {
+    private void setTotalExperience(Player player,
+                                    int total) {
         player.setExp(0);
         player.setLevel(0);
         player.setTotalExperience(0);
@@ -105,9 +117,11 @@ public final class ExpProvider implements EconomyProvider {
         if (level <= 15) {
             return level * level + 6 * level;
         }
+
         if (level <= 31) {
             return (int) Math.round(2.5 * level * level - 40.5 * level + 360);
         }
+
         return (int) Math.round(4.5 * level * level - 162.5 * level + 2220);
     }
 
@@ -115,9 +129,11 @@ public final class ExpProvider implements EconomyProvider {
         if (level <= 15) {
             return 2 * level + 7;
         }
+
         if (level <= 30) {
             return 5 * level - 38;
         }
+
         return 9 * level - 158;
     }
 }

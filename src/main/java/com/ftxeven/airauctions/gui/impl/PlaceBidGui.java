@@ -27,25 +27,39 @@ public final class PlaceBidGui extends BaseGui {
 
     private final Messenger messenger;
 
-    public PlaceBidGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis, Messenger messenger) {
+    public PlaceBidGui(ServiceManager services,
+                       ConfigManager configs,
+                       ListingGuiManager guis,
+                       Messenger messenger) {
         super(services, configs, guis);
         this.messenger = messenger;
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         Listing resolved = resolveTargetListing(viewer, session);
         Listing.Bid bid = resolved instanceof Listing.Bid b ? b : null;
-        EconomyProvider provider = bid != null ? services.economy().get(bid.info().economy()).orElse(null) : null;
+
+        EconomyProvider provider = bid != null
+                ? services.economy().get(bid.info().economy()).orElse(null)
+                : null;
 
         session.attribute(ATTR_PROVIDER, provider);
         session.flagResolver(guis.flags().forPlaceBid(viewer, bid, () -> offer(session, bid)));
-        session.attribute(AmountAction.ATTR_EDITOR, AmountEditor.offer(
-                () -> offer(session, bid),
-                amount -> session.attribute(BidAction.ATTR_OFFER, amount),
-                () -> provider,
-                () -> bid != null,
-                services.economy(), configs, messenger));
+
+        session.attribute(
+                AmountAction.ATTR_EDITOR,
+                AmountEditor.offer(
+                        () -> offer(session, bid),
+                        amount -> session.attribute(BidAction.ATTR_OFFER, amount),
+                        () -> provider,
+                        () -> bid != null,
+                        services.economy(),
+                        configs,
+                        messenger
+                )
+        );
 
         if (bid == null || provider == null) {
             return;
@@ -53,35 +67,47 @@ public final class PlaceBidGui extends BaseGui {
 
         double offer = offer(session, bid);
         session.attribute(BidAction.ATTR_OFFER, offer);
+
         session.placeholders().putAll(guis.placeholders().forPlaceBid(viewer, bid, provider, offer));
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         Listing.Bid bid = targetListing(session) instanceof Listing.Bid b ? b : null;
         EconomyProvider provider = session.attribute(ATTR_PROVIDER, EconomyProvider.class);
         LayoutConfig.ListingRender listingRender = layout(session).listing();
+
         if (bid == null || provider == null || listingRender == null) {
             return;
         }
 
         ItemConfig.Template template = listingRender.forType(null);
+
         if (template == null) {
             return;
         }
 
         double offer = offer(session, bid);
-        RenderEntry entry = new RenderEntry(template, bid.displayItem(),
+
+        RenderEntry entry = new RenderEntry(
+                template,
+                bid.displayItem(),
                 guis.placeholders().forPlaceBid(viewer, bid, provider, offer),
-                guis.flags().forPlaceBid(viewer, bid, () -> offer(session, bid)));
+                guis.flags().forPlaceBid(viewer, bid, () -> offer(session, bid))
+        );
+
         drawEntries(viewer, session, List.of(entry), layout(session).listingSlots());
     }
 
-    private double offer(GuiSession session, @Nullable Listing.Bid bid) {
+    private double offer(GuiSession session,
+                         @Nullable Listing.Bid bid) {
         Double amount = session.attribute(BidAction.ATTR_OFFER, Double.class);
+
         if (amount != null) {
             return amount;
         }
+
         return bid != null ? services.bids().nextOfferBounds(bid).min() : 0;
     }
 }

@@ -16,7 +16,12 @@ public final class PlaceholderProvider implements EconomyProvider {
     private final boolean allowDecimals;
     private final PlaceholderSettings settings;
 
-    public PlaceholderProvider(String id, String key, String displayName, String template, boolean allowDecimals, PlaceholderSettings settings) {
+    public PlaceholderProvider(String id,
+                               String key,
+                               String displayName,
+                               String template,
+                               boolean allowDecimals,
+                               PlaceholderSettings settings) {
         this.id = id;
         this.key = key;
         this.displayName = displayName;
@@ -56,6 +61,7 @@ public final class PlaceholderProvider implements EconomyProvider {
         if (resolved == null) {
             return 0;
         }
+
         try {
             return Double.parseDouble(resolved.trim());
         } catch (NumberFormatException e) {
@@ -64,17 +70,20 @@ public final class PlaceholderProvider implements EconomyProvider {
     }
 
     @Override
-    public boolean has(OfflinePlayer player, double amount) {
+    public boolean has(OfflinePlayer player,
+                       double amount) {
         return balance(player) >= amount;
     }
 
     @Override
-    public boolean withdraw(OfflinePlayer player, double amount) {
+    public boolean withdraw(OfflinePlayer player,
+                            double amount) {
         return has(player, amount) && dispatch(settings.takeCommand(), player, amount);
     }
 
     @Override
-    public boolean deposit(OfflinePlayer player, double amount) {
+    public boolean deposit(OfflinePlayer player,
+                           double amount) {
         return dispatch(settings.giveCommand(), player, amount);
     }
 
@@ -83,11 +92,14 @@ public final class PlaceholderProvider implements EconomyProvider {
         return template.replace("%amount%", amount);
     }
 
-    private boolean dispatch(String command, OfflinePlayer player, double amount) {
+    private boolean dispatch(String command,
+                             OfflinePlayer player,
+                             double amount) {
         String name = player.getName();
         if (name == null) {
             return false;
         }
+
         String parsed = command.replace("%player%", name).replace("%amount%", formatAmount(amount));
         Scheduler.runGlobal(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), parsed));
         return true;

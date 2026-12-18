@@ -24,7 +24,9 @@ public final class CacheManager {
     private final HistoryCache history;
     private final CacheSync sync;
 
-    public CacheManager(JavaPlugin plugin, ConfigManager configs, DatabaseManager database) {
+    public CacheManager(JavaPlugin plugin,
+                        ConfigManager configs,
+                        DatabaseManager database) {
         writes = new WriteBehind("airauctions-writeback", plugin.getLogger());
 
         StorageConfig.Redis redis = configs.storage().redis();
@@ -38,7 +40,12 @@ public final class CacheManager {
         listings = new ListingCache(database.listings(), sync);
         listings.loadAll();
 
-        players = new PlayerCache(database.players(), sync, Duration.ofMinutes(5));
+        players = new PlayerCache(
+                database.players(),
+                sync,
+                Duration.ofMinutes(5)
+        );
+
         history = new HistoryCache();
 
         if (redisActive && redis.resyncInterval() > 0) {
@@ -76,13 +83,19 @@ public final class CacheManager {
         });
     }
 
-    // every server must identify itself so it can ignore the invalidations it published itself
-    private static boolean hasServerId(JavaPlugin plugin, String serverId) {
+    // Every server must identify itself so it can ignore the invalidations it published itself
+
+    private static boolean hasServerId(JavaPlugin plugin,
+                                       String serverId) {
         if (!serverId.isBlank()) {
             return true;
         }
-        plugin.getLogger().severe("Redis is enabled but 'server-id' is empty in storage.yml. Set a unique server-id "
-                + "on every server, cross-server sync stays disabled until then.");
+
+        plugin.getLogger().severe(
+                "Redis is enabled but 'server-id' is empty in storage.yml. Set a unique server-id "
+                        + "on every server, cross-server sync stays disabled until then."
+        );
+
         return false;
     }
 
@@ -96,6 +109,10 @@ public final class CacheManager {
                 .timeoutMillis(redis.timeout())
                 .build();
 
-        return new JedisPool(poolConfig, new HostAndPort(redis.host(), redis.port()), clientConfig);
+        return new JedisPool(
+                poolConfig,
+                new HostAndPort(redis.host(), redis.port()),
+                clientConfig
+        );
     }
 }

@@ -13,7 +13,12 @@ public final class VaultProvider implements EconomyProvider {
     private final boolean allowDecimals;
     private final Economy vault;
 
-    public VaultProvider(String id, String key, String displayName, String template, boolean allowDecimals, Economy vault) {
+    public VaultProvider(String id,
+                         String key,
+                         String displayName,
+                         String template,
+                         boolean allowDecimals,
+                         Economy vault) {
         this.id = id;
         this.key = key;
         this.displayName = displayName;
@@ -53,17 +58,20 @@ public final class VaultProvider implements EconomyProvider {
     }
 
     @Override
-    public boolean has(OfflinePlayer player, double amount) {
+    public boolean has(OfflinePlayer player,
+                       double amount) {
         return vault.has(player, amount);
     }
 
     @Override
-    public boolean withdraw(OfflinePlayer player, double amount) {
+    public boolean withdraw(OfflinePlayer player,
+                            double amount) {
         return vault.withdrawPlayer(player, amount).transactionSuccess();
     }
 
     @Override
-    public boolean deposit(OfflinePlayer player, double amount) {
+    public boolean deposit(OfflinePlayer player,
+                           double amount) {
         return vault.depositPlayer(player, amount).transactionSuccess();
     }
 

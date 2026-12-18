@@ -17,11 +17,16 @@ public final class ScreenOpener {
     private ScreenOpener() {
     }
 
-    public static void open(ActionContext context, String guiId, Map<String, Object> attributes) {
+    public static void open(ActionContext context,
+                            String guiId,
+                            Map<String, Object> attributes) {
         open(context, guiId, "", attributes);
     }
 
-    public static void open(ActionContext context, String guiId, String args, Map<String, Object> attributes) {
+    public static void open(ActionContext context,
+                            String guiId,
+                            String args,
+                            Map<String, Object> attributes) {
         GuiSession current = context.session();
         ScreenKey currentScreen = current.screenKey();
         ScreenKey forwardScreen = new ScreenKey(guiId, currentScreen.target());
@@ -29,10 +34,30 @@ public final class ScreenOpener {
 
         ForwardNavigation.Parsed parsed = ForwardNavigation.parse(args, context);
         ScreenState currentLive = ScreenState.liveStateOf(current);
-        ForwardNavigation.applyRestore(context, current, currentLive, parsed);
-        ScreenState forward = ForwardNavigation.resolveForwardState(context, forwardScreen, currentLive, parsed);
 
-        OpenOptions options = OpenOptions.forScreen(FlagGate.NO_FLAGS, forwardScreen, forward, backLink, current.forwardChain(), attributes);
-        context.manager().open(context.viewer(), guiId, new LinkedHashMap<>(current.placeholders()), options);
+        ForwardNavigation.applyRestore(context, current, currentLive, parsed);
+
+        ScreenState forward = ForwardNavigation.resolveForwardState(
+                context,
+                forwardScreen,
+                currentLive,
+                parsed
+        );
+
+        OpenOptions options = OpenOptions.forScreen(
+                FlagGate.NO_FLAGS,
+                forwardScreen,
+                forward,
+                backLink,
+                current.forwardChain(),
+                attributes
+        );
+
+        context.manager().open(
+                context.viewer(),
+                guiId,
+                new LinkedHashMap<>(current.placeholders()),
+                options
+        );
     }
 }

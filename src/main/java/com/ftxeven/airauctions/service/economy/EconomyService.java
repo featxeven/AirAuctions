@@ -23,7 +23,8 @@ public final class EconomyService {
     private final PriceValidator prices;
     private final ChargeCalculator charges;
 
-    public EconomyService(EconomyRegistry economy, ConfigManager configs) {
+    public EconomyService(EconomyRegistry economy,
+                          ConfigManager configs) {
         this.economy = economy;
         this.configs = configs;
         this.prices = new PriceValidator(configs);
@@ -63,57 +64,86 @@ public final class EconomyService {
 
     // Formatting
 
-    public String format(String economyId, double amount) {
+    public String format(String economyId,
+                         double amount) {
         String number = formattedNumber(economyId, amount, configs.expansions().economy().numberFormat());
         return economy.get(economyId).map(p -> p.format(number)).orElse(number);
     }
 
     // Writes %key%, %key_plain%, %key_number%  and %key_raw% for an amount that's always present
-    public void formatInto(Map<String, String> placeholders, String key, String economyId, double amount) {
+    public void formatInto(Map<String, String> placeholders,
+                           String key,
+                           String economyId,
+                           double amount) {
         putAmount(placeholders, key, economyId, OptionalDouble.of(amount), null);
     }
 
     // Writes the same 4 placeholders for a fee/tax charge
-    public void formatInto(Map<String, String> placeholders, String key, String economyId, ChargeResult charge) {
-        OptionalDouble present = charge.applies() ? OptionalDouble.of(charge.amount()) : OptionalDouble.empty();
+    public void formatInto(Map<String, String> placeholders,
+                           String key,
+                           String economyId,
+                           ChargeResult charge) {
+        OptionalDouble present = charge.applies()
+                ? OptionalDouble.of(charge.amount())
+                : OptionalDouble.empty();
         formatInto(placeholders, key, economyId, present, charge.kind().emptyPlaceholderKey());
     }
 
     // Writes the same 4 placeholders for a fee/tax amount recomputed outside a ChargeResult
-    public void formatInto(Map<String, String> placeholders, String key, String economyId, double amount, ChargeKind kind) {
-        OptionalDouble present = amount <= 0 ? OptionalDouble.empty() : OptionalDouble.of(amount);
+    public void formatInto(Map<String, String> placeholders,
+                           String key,
+                           String economyId,
+                           double amount,
+                           ChargeKind kind) {
+        OptionalDouble present = amount <= 0
+                ? OptionalDouble.empty()
+                : OptionalDouble.of(amount);
         formatInto(placeholders, key, economyId, present, kind.emptyPlaceholderKey());
     }
 
     // Writes the same 4 placeholders for an amount that might not exist yet
-    public void formatInto(Map<String, String> placeholders, String key, String economyId, OptionalDouble amount, String emptyLangKey) {
+    public void formatInto(Map<String, String> placeholders,
+                           String key,
+                           String economyId,
+                           OptionalDouble amount,
+                           String emptyLangKey) {
         putAmount(placeholders, key, economyId, amount, emptyLangKey);
     }
 
     // writes %economy% (+ %economy_plain%) and %economy_id% for a resolved provider
-    public void formatEconomy(Map<String, String> placeholders, EconomyProvider provider) {
+    public void formatEconomy(Map<String, String> placeholders,
+                              EconomyProvider provider) {
         formatEconomy(placeholders, provider.id(), provider.displayName());
     }
 
     // Same, resolved by economy id
     // falls back to the raw id as its own display text if that provider is no longer active
-    public void formatEconomy(Map<String, String> placeholders, String economyId) {
+    public void formatEconomy(Map<String, String> placeholders,
+                              String economyId) {
         formatEconomy(placeholders, economyId, displayName(economyId));
     }
 
-    private void formatEconomy(Map<String, String> placeholders, String economyId, String displayName) {
+    private void formatEconomy(Map<String, String> placeholders,
+                               String economyId,
+                               String displayName) {
         placeholders.put("economy_id", economyId);
         putText(placeholders, "economy", displayName);
     }
 
     // for an already-formatted text value - %key%/%key_plain%.
-    private void putText(Map<String, String> placeholders, String key, String formatted) {
+    private void putText(Map<String, String> placeholders,
+                         String key,
+                         String formatted) {
         placeholders.put(key, formatted);
         placeholders.put(key + "_plain", MiniText.plain(formatted));
     }
 
     // for a numeric amount - %key%/%key_plain%/%key_number%/%key_raw%
-    private void putAmount(Map<String, String> placeholders, String key, String economyId, OptionalDouble amount, String emptyLangKey) {
+    private void putAmount(Map<String, String> placeholders,
+                           String key,
+                           String economyId,
+                           OptionalDouble amount,
+                           String emptyLangKey) {
         if (amount.isEmpty()) {
             String emptyPlain = MiniText.plain(emptyText(emptyLangKey));
             placeholders.put(key, emptyText(emptyLangKey));
@@ -135,9 +165,15 @@ public final class EconomyService {
         placeholders.put(key + "_raw", raw);
     }
 
-    private String formattedNumber(String economyId, double amount, ExpansionsConfig.NumberFormat mode) {
+    private String formattedNumber(String economyId,
+                                   double amount,
+                                   ExpansionsConfig.NumberFormat mode) {
         boolean allowDecimals = economy.get(economyId).map(EconomyProvider::allowDecimals).orElse(true);
-        return NumberConverter.format(amount, mode, configs.expansions().economy().numberFormatSuffixes(), allowDecimals);
+        return NumberConverter.format(
+                amount,
+                mode,
+                configs.expansions().economy().numberFormatSuffixes(),
+                allowDecimals);
     }
 
     private String emptyText(String langKey) {
@@ -146,7 +182,8 @@ public final class EconomyService {
 
     // Price validation
 
-    public OptionalDouble parsePrice(String raw, EconomyProvider provider) {
+    public OptionalDouble parsePrice(String raw,
+                                     EconomyProvider provider) {
         return prices.parse(raw, provider);
     }
 
@@ -174,36 +211,53 @@ public final class EconomyService {
         return prices.isInRange(price);
     }
 
-    public Eligibility eligibleForPrice(double price, EconomyProvider provider) {
+    public Eligibility eligibleForPrice(double price,
+                                        EconomyProvider provider) {
         if (isPriceInRange(price)) {
             return Eligibility.eligible();
         }
 
         boolean belowMin = !meetsMinPrice(price);
         Map<String, String> placeholders = new HashMap<>();
-        formatInto(placeholders, belowMin ? "min" : "max", provider.id(), belowMin ? minPrice() : maxPrice());
-        return Eligibility.denied(belowMin ? "errors.economy.price-too-low" : "errors.economy.price-too-high", placeholders);
+        formatInto(
+                placeholders,
+                belowMin ? "min" : "max",
+                provider.id(),
+                belowMin ? minPrice() : maxPrice());
+        return Eligibility.denied(
+                belowMin ? "errors.economy.price-too-low" : "errors.economy.price-too-high",
+                placeholders);
     }
 
     // Charges
 
-    public ChargeResult fee(Permissible seller, EconomyProvider provider, double price) {
+    public ChargeResult fee(Permissible seller,
+                            EconomyProvider provider,
+                            double price) {
         return charges.fee(seller, provider, price);
     }
 
-    public ChargeResult tax(Permissible seller, EconomyProvider provider, double price) {
+    public ChargeResult tax(Permissible seller,
+                            EconomyProvider provider,
+                            double price) {
         return charges.tax(seller, provider, price);
     }
 
-    public boolean charge(Player seller, EconomyProvider provider, ChargeResult charge) {
+    public boolean charge(Player seller,
+                          EconomyProvider provider,
+                          ChargeResult charge) {
         return charge.waived() || provider.withdraw(seller, charge.amount());
     }
 
-    public double missing(Player player, EconomyProvider provider, double required) {
+    public double missing(Player player,
+                          EconomyProvider provider,
+                          double required) {
         return Math.max(0, required - provider.balance(player));
     }
 
-    public Eligibility eligibleForFee(Player seller, EconomyProvider provider, ChargeResult fee) {
+    public Eligibility eligibleForFee(Player seller,
+                                      EconomyProvider provider,
+                                      ChargeResult fee) {
         if (fee.waived() || provider.has(seller, fee.amount())) {
             return Eligibility.eligible();
         }
@@ -214,7 +268,10 @@ public final class EconomyService {
         return Eligibility.denied("errors.economy.insufficient-funds-fee", placeholders);
     }
 
-    public double finalizeTax(EconomyProvider provider, double taxRate, double storedTax, double finalPrice) {
+    public double finalizeTax(EconomyProvider provider,
+                              double taxRate,
+                              double storedTax,
+                              double finalPrice) {
         return charges.finalizeTax(provider, taxRate, storedTax, finalPrice);
     }
 
@@ -227,7 +284,8 @@ public final class EconomyService {
         private final String bypassPermission;
         private final String emptyPlaceholderKey;
 
-        ChargeKind(String bypassPermission, String emptyPlaceholderKey) {
+        ChargeKind(String bypassPermission,
+                   String emptyPlaceholderKey) {
             this.bypassPermission = bypassPermission;
             this.emptyPlaceholderKey = emptyPlaceholderKey;
         }
@@ -237,7 +295,11 @@ public final class EconomyService {
         public String emptyPlaceholderKey() { return emptyPlaceholderKey; }
     }
 
-    public record ChargeResult(ChargeKind kind, double amount, double rate, boolean waived) {
+    public record ChargeResult(ChargeKind kind,
+                               double amount,
+                               double rate,
+                               boolean waived) {
+
         public static ChargeResult waived(ChargeKind kind) {
             return new ChargeResult(kind, 0, -1, true);
         }

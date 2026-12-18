@@ -42,8 +42,13 @@ public final class AuctionService {
     private final Messenger messenger;
     private final DiscordService discord;
 
-    public AuctionService(ConfigManager configs, HistoryService history, EconomyService economy, PlayerService players,
-                          ListingService listings, Messenger messenger, DiscordService discord) {
+    public AuctionService(ConfigManager configs,
+                          HistoryService history,
+                          EconomyService economy,
+                          PlayerService players,
+                          ListingService listings,
+                          Messenger messenger,
+                          DiscordService discord) {
         this.configs = configs;
         this.history = history;
         this.economy = economy;
@@ -59,7 +64,11 @@ public final class AuctionService {
         return formatExpiry(resolveExpiry(seller, Instant.now()));
     }
 
-    public Optional<ListingService.Prepared> prepare(Player seller, ItemStack item, int amount, double price, EconomyProvider provider) {
+    public Optional<ListingService.Prepared> prepare(Player seller,
+                                                     ItemStack item,
+                                                     int amount,
+                                                     double price,
+                                                     EconomyProvider provider) {
         EconomyService.ChargeResult fee = economy.fee(seller, provider, price);
         if (!economy.charge(seller, provider, fee)) {
             return Optional.empty();
@@ -71,28 +80,55 @@ public final class AuctionService {
         ListingMetadataResolver.Metadata itemMetadata = listings.resolveMetadata(item);
 
         Listing.Info info = new Listing.Info(
-                "", seller.getUniqueId(), item, amount, provider.id(), fee.amount(), tax.amount(), -1,
-                itemMetadata.category(), itemMetadata.searchName(), now,
-                expiresAt.orElse(Listing.NEVER_EXPIRES), null, ListingStatus.ACTIVE);
+                "",
+                seller.getUniqueId(),
+                item,
+                amount,
+                provider.id(),
+                fee.amount(),
+                tax.amount(),
+                -1,
+                itemMetadata.category(),
+                itemMetadata.searchName(),
+                now,
+                expiresAt.orElse(Listing.NEVER_EXPIRES),
+                null,
+                ListingStatus.ACTIVE);
 
         Listing.Auction auction = new Listing.Auction(info, price, amount);
 
-        Map<String, String> placeholders = listings.creationPlaceholders(seller, item, amount, provider.id(), price, fee);
+        Map<String, String> placeholders = listings.creationPlaceholders(
+                seller,
+                item,
+                amount,
+                provider.id(),
+                price,
+                fee);
         placeholders.put("expires", formatExpiry(expiresAt));
 
         return Optional.of(new ListingService.Prepared(auction, Map.copyOf(placeholders)));
     }
 
-    public void announceCreated(Player seller, ListingService.Prepared prepared) {
+    public void announceCreated(Player seller,
+                                ListingService.Prepared prepared) {
         messenger.send(seller, configs.lang().get("auctions.sell.success"), prepared.placeholders());
-        UUID excluded = configs.main().auctions().flow().announceToSeller() ? null : seller.getUniqueId();
+        UUID excluded = configs.main().auctions().flow().announceToSeller()
+                ? null
+                : seller.getUniqueId();
         messenger.broadcast(configs.lang().get("auctions.sell.broadcast"), prepared.placeholders(), excluded);
         discord.auctionCreated((Listing.Auction) prepared.listing(), prepared.placeholders());
     }
 
-    private Optional<Instant> resolveExpiry(Permissible seller, Instant now) {
-        double seconds = PermissionTiers.resolveUnlimitedTier(seller, Permissions.Bypass.EXPIRE_TIME, configs.main().auctions().lifetime());
-        return seconds < 0 ? Optional.empty() : Optional.of(now.plusSeconds((long) seconds));
+    private Optional<Instant> resolveExpiry(Permissible seller,
+                                            Instant now) {
+        double seconds = PermissionTiers.resolveUnlimitedTier(
+                seller,
+                Permissions.Bypass.EXPIRE_TIME,
+                configs.main().auctions().lifetime());
+
+        return seconds < 0
+                ? Optional.empty()
+                : Optional.of(now.plusSeconds((long) seconds));
     }
 
     private String formatExpiry(Optional<Instant> expiresAt) {
@@ -101,11 +137,14 @@ public final class AuctionService {
 
     // Eligibility
 
-    public Eligibility eligibleToPurchase(Player buyer, Listing.Auction auction, int amount) {
+    public Eligibility eligibleToPurchase(Player buyer,
+                                          Listing.Auction auction,
+                                          int amount) {
         Eligibility gate = preflight(buyer, auction);
         if (gate instanceof Eligibility.Denied) {
             return gate;
         }
+
         if (amount <= 0 || amount > auction.remainingAmount()) {
             return Eligibility.denied("errors.economy.invalid-amount");
         }
@@ -121,24 +160,35 @@ public final class AuctionService {
             economy.formatInto(placeholders, "min", info.economy(), minPartial);
             return Eligibility.denied("auctions.purchase.errors.below-min-price", placeholders);
         }
+
         if (!provider.has(buyer, quote.price())) {
             Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(placeholders, "amount", info.economy(), economy.missing(buyer, provider, quote.price()));
+            economy.formatInto(
+                    placeholders,
+                    "amount",
+                    info.economy(),
+                    economy.missing(buyer, provider, quote.price()));
             return Eligibility.denied("auctions.purchase.errors.insufficient-funds", placeholders);
         }
 
-        if (ItemDelivery.rejects(buyer, info.item(), amount, configs.main().listings().dropOnFullInventory())) {
+        if (ItemDelivery.rejects(
+                buyer,
+                info.item(),
+                amount,
+                configs.main().listings().dropOnFullInventory())) {
             return Eligibility.denied("auctions.purchase.errors.inventory-full");
         }
 
         return Eligibility.eligible();
     }
 
-    public Eligibility eligibleToPurchase(Player buyer, Listing.Auction auction) {
+    public Eligibility eligibleToPurchase(Player buyer,
+                                          Listing.Auction auction) {
         return eligibleToPurchase(buyer, auction, auction.remainingAmount());
     }
 
-    public Eligibility eligibleToOpenBuyAmount(Player buyer, Listing.Auction auction) {
+    public Eligibility eligibleToOpenBuyAmount(Player buyer,
+                                               Listing.Auction auction) {
         if (configs.expansions().economy().buyCheck() == ExpansionsConfig.BuyCheck.FULL) {
             return eligibleToPurchase(buyer, auction);
         }
@@ -154,32 +204,45 @@ public final class AuctionService {
         double required = minimumPurchasePrice(auction, provider);
         if (!provider.has(buyer, required)) {
             Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(placeholders, "amount", info.economy(), economy.missing(buyer, provider, required));
+            economy.formatInto(
+                    placeholders,
+                    "amount",
+                    info.economy(),
+                    economy.missing(buyer, provider, required));
             return Eligibility.denied("auctions.purchase.errors.insufficient-funds", placeholders);
         }
 
-        if (ItemDelivery.rejects(buyer, info.item(), 1, configs.main().listings().dropOnFullInventory())) {
+        if (ItemDelivery.rejects(
+                buyer,
+                info.item(),
+                1,
+                configs.main().listings().dropOnFullInventory())) {
             return Eligibility.denied("auctions.purchase.errors.inventory-full");
         }
 
         return Eligibility.eligible();
     }
 
-    private Eligibility preflight(Player buyer, Listing.Auction auction) {
+    private Eligibility preflight(Player buyer,
+                                  Listing.Auction auction) {
         Listing.Info info = auction.info();
         if (info.status() != ListingStatus.ACTIVE) {
             return Eligibility.denied("errors.item.unavailable");
         }
+
         if (!configs.main().auctions().allowSelfPurchase() && info.seller().equals(buyer.getUniqueId())) {
             return Eligibility.denied("auctions.purchase.errors.self-purchase");
         }
+
         if (economy.get(info.economy()).isEmpty()) {
             return Eligibility.denied("errors.item.unavailable");
         }
+
         return Eligibility.eligible();
     }
 
-    private double minimumPurchasePrice(Listing.Auction auction, EconomyProvider provider) {
+    private double minimumPurchasePrice(Listing.Auction auction,
+                                        EconomyProvider provider) {
         double remaining = remainingValue(auction);
         double onePrice = quote(auction, 1, provider).price();
         return Math.min(remaining, Math.max(onePrice, economy.minPartialPrice()));
@@ -191,7 +254,9 @@ public final class AuctionService {
 
     // Purchase
 
-    public ActionResult<PurchaseSuccess> purchase(Player buyer, Listing.Auction auction, int amount) {
+    public ActionResult<PurchaseSuccess> purchase(Player buyer,
+                                                  Listing.Auction auction,
+                                                  int amount) {
         Listing.Info info = auction.info();
 
         Eligibility eligibility = eligibleToPurchase(buyer, auction, amount);
@@ -230,18 +295,36 @@ public final class AuctionService {
         }
 
         history.record(new HistoryEntry.Auction(
-                new HistoryEntry.Info(info.id(), info.seller(), buyer.getUniqueId(), info.item(), amount, info.economy(),
-                        0, quote.tax(), info.category(), info.searchName(), info.createdAt(), Instant.now()),
+                new HistoryEntry.Info(
+                        info.id(),
+                        info.seller(),
+                        buyer.getUniqueId(),
+                        info.item(),
+                        amount,
+                        info.economy(),
+                        0,
+                        quote.tax(),
+                        info.category(),
+                        info.searchName(),
+                        info.createdAt(),
+                        Instant.now()),
                 quote.price()));
 
         players.payout(info.seller(), info.economy(), quote.payout());
 
         announcePurchased(info, buyer, amount, remaining, quote, delivery);
 
-        return ActionResult.success(new PurchaseSuccess(amount, remaining, quote.price(), quote.tax(), quote.payout()));
+        return ActionResult.success(new PurchaseSuccess(
+                amount,
+                remaining,
+                quote.price(),
+                quote.tax(),
+                quote.payout()));
     }
 
-    public Quote quote(Listing.Auction auction, int amount, EconomyProvider provider) {
+    public Quote quote(Listing.Auction auction,
+                       int amount,
+                       EconomyProvider provider) {
         Listing.Info info = auction.info();
         int originalAmount = info.amount();
         int soldBefore = originalAmount - auction.remainingAmount();
@@ -258,25 +341,42 @@ public final class AuctionService {
         if (provider.isPresent()) {
             return quote(auction, auction.remainingAmount(), provider.get()).price();
         }
+
         int originalAmount = auction.info().amount();
-        return originalAmount <= 0 ? auction.price() : auction.price() * auction.remainingAmount() / originalAmount;
+        return originalAmount <= 0
+                ? auction.price()
+                : auction.price() * auction.remainingAmount() / originalAmount;
     }
 
-    private double slice(double total, int soldBefore, int soldAfter, int originalAmount, EconomyProvider provider) {
-        return cumulative(total, soldAfter, originalAmount, provider) - cumulative(total, soldBefore, originalAmount, provider);
+    private double slice(double total,
+                         int soldBefore,
+                         int soldAfter,
+                         int originalAmount,
+                         EconomyProvider provider) {
+        return cumulative(total, soldAfter, originalAmount, provider)
+                - cumulative(total, soldBefore, originalAmount, provider);
     }
 
-    private double cumulative(double total, int sold, int originalAmount, EconomyProvider provider) {
+    private double cumulative(double total,
+                              int sold,
+                              int originalAmount,
+                              EconomyProvider provider) {
         if (sold >= originalAmount) {
             return total;
         }
+
         double share = total * sold / originalAmount;
         return provider.allowDecimals() ? share : Math.round(share);
     }
 
     // Messaging
 
-    private void announcePurchased(Listing.Info info, Player buyer, int amount, int remainingAfter, Quote quote, ItemDelivery.Result delivery) {
+    private void announcePurchased(Listing.Info info,
+                                   Player buyer,
+                                   int amount,
+                                   int remainingAfter,
+                                   Quote quote,
+                                   ItemDelivery.Result delivery) {
         Map<String, String> buyerPlaceholders = new HashMap<>();
         buyerPlaceholders.put("amount", String.valueOf(amount));
         ItemDisplay.formatInto(buyerPlaceholders, "item", info.item(), configs.lang());
@@ -292,7 +392,12 @@ public final class AuctionService {
         ItemDisplay.formatInto(sellerPlaceholders, "item", info.item(), configs.lang());
         sellerPlaceholders.put("buyer", buyer.getName());
         economy.formatInto(sellerPlaceholders, "payout", info.economy(), quote.payout());
-        economy.formatInto(sellerPlaceholders, "tax", info.economy(), quote.tax(), EconomyService.ChargeKind.TAX);
+        economy.formatInto(
+                sellerPlaceholders,
+                "tax",
+                info.economy(),
+                quote.tax(),
+                EconomyService.ChargeKind.TAX);
 
         if (remainingAfter <= 0) {
             messenger.send(info.seller(), configs.lang().get("auctions.sell.sold"), sellerPlaceholders);
@@ -313,7 +418,8 @@ public final class AuctionService {
 
     // Deletion (admin)
 
-    public void delete(Listing.Auction auction, CommandSender admin) {
+    public void delete(Listing.Auction auction,
+                       CommandSender admin) {
         listings.delete(auction);
         listings.notifySellerOfDeletion(auction.info(), admin);
         listings.notifyAdminOfDeletion(auction.info(), admin);
@@ -322,7 +428,13 @@ public final class AuctionService {
 
     // Result
 
-    public record Quote(double price, double tax, double payout) {}
+    public record Quote(double price,
+                        double tax,
+                        double payout) {}
 
-    public record PurchaseSuccess(int amount, int remainingAfter, double price, double tax, double payout) {}
+    public record PurchaseSuccess(int amount,
+                                  int remainingAfter,
+                                  double price,
+                                  double tax,
+                                  double payout) {}
 }

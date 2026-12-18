@@ -227,7 +227,8 @@ public final class MainConfig extends BaseConfig {
         return new Blacklist(getBoolean(sec, "as-whitelist", false), readMatchRules(sec));
     }
 
-    private DateTimeFormatter pattern(String raw, String fallback) {
+    private DateTimeFormatter pattern(String raw,
+                                      String fallback) {
         try {
             return DateTimeFormatter.ofPattern(raw);
         } catch (IllegalArgumentException e) {
@@ -240,6 +241,7 @@ public final class MainConfig extends BaseConfig {
         if (raw == null || raw.equalsIgnoreCase("system")) {
             return ZoneId.systemDefault();
         }
+
         try {
             return ZoneId.of(raw);
         } catch (DateTimeException e) {
@@ -250,17 +252,35 @@ public final class MainConfig extends BaseConfig {
 
     // Section types
 
-    public enum DurationMode { DETAILED, SEQUENTIAL, CUSTOM }
+    public enum DurationMode {
+        DETAILED,
+        SEQUENTIAL,
+        CUSTOM
+    }
 
-    public enum AmountMode { REQUIRED, OPTIONAL, DISABLED }
+    public enum AmountMode {
+        REQUIRED,
+        OPTIONAL,
+        DISABLED
+    }
 
-    public record General(String lang, String itemsLang, boolean notifyUpdates, boolean consoleFeedback, boolean strictArgs) {}
+    public record General(String lang,
+                          String itemsLang,
+                          boolean notifyUpdates,
+                          boolean consoleFeedback,
+                          boolean strictArgs) {}
 
-    public record DurationStyle(DurationMode mode, int granularity) {}
+    public record DurationStyle(DurationMode mode,
+                                int granularity) {}
 
-    public record Formatting(DurationStyle duration, DateTimeFormatter time, DateTimeFormatter date, ZoneId timezone) {}
+    public record Formatting(DurationStyle duration,
+                             DateTimeFormatter time,
+                             DateTimeFormatter date,
+                             ZoneId timezone) {}
 
-    public record Sort(Map<String, String> active, Map<String, String> unclaimed, Map<String, String> history) {
+    public record Sort(Map<String, String> active,
+                       Map<String, String> unclaimed,
+                       Map<String, String> history) {
 
         public Map<String, String> options(String dimension) {
             return switch (dimension) {
@@ -272,22 +292,21 @@ public final class MainConfig extends BaseConfig {
         }
     }
 
-    public record Listings(
-            int maxActive,
-            int maxHistory,
-            int maxExpired,
-            int cooldown,
-            AmountMode amountMode,
-            int minAmount,
-            boolean dropOnFullInventory,
-            boolean instantCancel,
-            Set<ListingScope> showInActive,
-            int expiredPurgeDelay,
-            int sweepInterval,
-            boolean requireDeleteConfirmation,
-            int deleteConfirmationTimeout,
-            Sort sort,
-            Map<String, String> filterTypes
+    public record Listings(int maxActive,
+                           int maxHistory,
+                           int maxExpired,
+                           int cooldown,
+                           AmountMode amountMode,
+                           int minAmount,
+                           boolean dropOnFullInventory,
+                           boolean instantCancel,
+                           Set<ListingScope> showInActive,
+                           int expiredPurgeDelay,
+                           int sweepInterval,
+                           boolean requireDeleteConfirmation,
+                           int deleteConfirmationTimeout,
+                           Sort sort,
+                           Map<String, String> filterTypes
     ) {
         public Listings {
             showInActive = Set.copyOf(showInActive);
@@ -298,35 +317,40 @@ public final class MainConfig extends BaseConfig {
         }
     }
 
-    public record ListingFlow(boolean requireConfirmation, int confirmationTimeout, boolean announceToSeller) {}
+    public record ListingFlow(boolean requireConfirmation,
+                              int confirmationTimeout,
+                              boolean announceToSeller) {}
 
-    public record Auctions(boolean allowSelfPurchase, int lifetime, ListingFlow flow) {}
+    public record Auctions(boolean allowSelfPurchase,
+                           int lifetime,
+                           ListingFlow flow) {}
 
-    public record Bids(
-            boolean allowSelfBidding,
-            int minIncrement,
-            int maxIncrement,
-            int minDuration,
-            int maxDuration,
-            int defaultDuration,
-            ListingFlow flow,
-            int snipeExtend,
-            int snipeWindow,
-            boolean instantCollect,
-            int collectPurgeDelay,
-            int maxUncollected
+    public record Bids(boolean allowSelfBidding,
+                       int minIncrement,
+                       int maxIncrement,
+                       int minDuration,
+                       int maxDuration,
+                       int defaultDuration,
+                       ListingFlow flow,
+                       int snipeExtend,
+                       int snipeWindow,
+                       boolean instantCollect,
+                       int collectPurgeDelay,
+                       int maxUncollected
     ) {}
 
-    public record Notifications(boolean enabled, int joinDelay, int repeatTimes) {}
+    public record Notifications(boolean enabled,
+                                int joinDelay,
+                                int repeatTimes) {}
 
-    public record Blacklist(boolean asWhitelist, MatchRules matchRules) {}
+    public record Blacklist(boolean asWhitelist,
+                            MatchRules matchRules) {}
 
-    public record Restrictions(
-            Set<GameMode> blockedGamemodes,
-            List<String> blockedWorlds,
-            boolean allowDamagedItems,
-            int maxSearchLength,
-            Blacklist blacklist
+    public record Restrictions(Set<GameMode> blockedGamemodes,
+                               List<String> blockedWorlds,
+                               boolean allowDamagedItems,
+                               int maxSearchLength,
+                               Blacklist blacklist
     ) {
         public Restrictions {
             blockedGamemodes = Set.copyOf(blockedGamemodes);

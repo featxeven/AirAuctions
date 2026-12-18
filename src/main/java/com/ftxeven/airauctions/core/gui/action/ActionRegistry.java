@@ -19,7 +19,8 @@ public final class ActionRegistry {
     public interface Handler {
         void execute(ActionContext context, String args);
 
-        default CompletableFuture<Void> start(ActionContext context, String args) {
+        default CompletableFuture<Void> start(ActionContext context,
+                                              String args) {
             execute(context, args);
             return CompletableFuture.completedFuture(null);
         }
@@ -28,10 +29,12 @@ public final class ActionRegistry {
     @FunctionalInterface
     public interface AwaitedHandler extends Handler {
         @Override
-        CompletableFuture<Void> start(ActionContext context, String args);
+        CompletableFuture<Void> start(ActionContext context,
+                                      String args);
 
         @Override
-        default void execute(ActionContext context, String args) {
+        default void execute(ActionContext context,
+                             String args) {
             start(context, args);
         }
     }
@@ -78,17 +81,21 @@ public final class ActionRegistry {
                 ctx.messenger().send(ctx.viewer(), List.of(timedTag("bossbar", args, 5)), ctx.placeholders()));
     }
 
-    public ActionRegistry register(String key, Handler handler) {
+    public ActionRegistry register(String key,
+                                   Handler handler) {
         handlers.put(key, handler);
         return this;
     }
 
-    public ActionRegistry registerAwaited(String key, AwaitedHandler handler) {
+    public ActionRegistry registerAwaited(String key,
+                                          AwaitedHandler handler) {
         handlers.put(key, handler);
         return this;
     }
 
-    public ActionRegistry registerConfirmable(String key, Handler handler, Handler confirmGate) {
+    public ActionRegistry registerConfirmable(String key,
+                                              Handler handler,
+                                              Handler confirmGate) {
         handlers.put(key, handler);
         confirmGates.put(key, confirmGate);
         return this;
@@ -106,7 +113,9 @@ public final class ActionRegistry {
         return "<" + tagName + ":'" + ActionTokens.escape(message) + "'>";
     }
 
-    private static String timedTag(String tagName, String args, int expectedParams) {
+    private static String timedTag(String tagName,
+                                   String args,
+                                   int expectedParams) {
         String trimmed = args.trim();
         String message = trimmed;
         String paramBlock = "";

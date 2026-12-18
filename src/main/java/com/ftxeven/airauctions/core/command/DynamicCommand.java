@@ -20,6 +20,15 @@ public record DynamicCommand(
     }
 
     public static DynamicCommand disabled(String key) {
-        return new DynamicCommand(false, key, List.of(), "", "", Map.of(), Map.of(), Map.of());
+        return new DynamicCommand(
+                false,
+                key,
+                List.of(),
+                "",
+                "",
+                Map.of(),
+                Map.of(),
+                Map.of()
+        );
     }
 }

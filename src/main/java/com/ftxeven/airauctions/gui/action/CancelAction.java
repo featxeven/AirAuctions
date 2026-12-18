@@ -14,8 +14,12 @@ public final class CancelAction extends TargetedListingAction {
     }
 
     @Override
-    protected void perform(ActionContext context, Listing listing, String args) {
-        ActionResult<ListingService.CancelSuccess> result = services.listings().cancel(context.viewer(), listing);
+    protected void perform(ActionContext context,
+                           Listing listing,
+                           String args) {
+        ActionResult<ListingService.CancelSuccess> result =
+                services.listings().cancel(context.viewer(), listing);
+
         if (result instanceof ActionResult.Denied<ListingService.CancelSuccess> denied) {
             notifyDenied(context, configs, denied);
         }

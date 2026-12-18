@@ -43,8 +43,13 @@ public final class BidService {
     private final Messenger messenger;
     private final DiscordService discord;
 
-    public BidService(ConfigManager configs, HistoryService history, EconomyService economy, PlayerService players,
-                      ListingService listings, Messenger messenger, DiscordService discord) {
+    public BidService(ConfigManager configs,
+                      HistoryService history,
+                      EconomyService economy,
+                      PlayerService players,
+                      ListingService listings,
+                      Messenger messenger,
+                      DiscordService discord) {
         this.configs = configs;
         this.history = history;
         this.economy = economy;
@@ -56,7 +61,12 @@ public final class BidService {
 
     // Creation
 
-    public Optional<ListingService.Prepared> prepare(Player seller, ItemStack item, int amount, double startingPrice, int durationSeconds, EconomyProvider provider) {
+    public Optional<ListingService.Prepared> prepare(Player seller,
+                                                     ItemStack item,
+                                                     int amount,
+                                                     double startingPrice,
+                                                     int durationSeconds,
+                                                     EconomyProvider provider) {
         EconomyService.ChargeResult fee = economy.fee(seller, provider, startingPrice);
         if (!economy.charge(seller, provider, fee)) {
             return Optional.empty();
@@ -68,20 +78,46 @@ public final class BidService {
         ListingMetadataResolver.Metadata itemMetadata = listings.resolveMetadata(item);
 
         Listing.Info info = new Listing.Info(
-                "", seller.getUniqueId(), item, amount, provider.id(), fee.amount(), tax.amount(), tax.rate(),
-                itemMetadata.category(), itemMetadata.searchName(), now, expiresAt, null, ListingStatus.ACTIVE);
+                "",
+                seller.getUniqueId(),
+                item,
+                amount,
+                provider.id(),
+                fee.amount(),
+                tax.amount(),
+                tax.rate(),
+                itemMetadata.category(),
+                itemMetadata.searchName(),
+                now,
+                expiresAt,
+                null,
+                ListingStatus.ACTIVE);
 
         Listing.Bid bid = new Listing.Bid(info, startingPrice, startingPrice, null, 0, 0);
 
-        Map<String, String> placeholders = listings.creationPlaceholders(seller, item, amount, provider.id(), startingPrice, fee);
-        placeholders.put("duration", TimeFormatter.duration(Duration.ofSeconds(durationSeconds), configs.main().formatting(), configs.lang()));
+        Map<String, String> placeholders = listings.creationPlaceholders(
+                seller,
+                item,
+                amount,
+                provider.id(),
+                startingPrice,
+                fee);
+        placeholders.put(
+                "duration",
+                TimeFormatter.duration(
+                        Duration.ofSeconds(durationSeconds),
+                        configs.main().formatting(),
+                        configs.lang()));
 
         return Optional.of(new ListingService.Prepared(bid, Map.copyOf(placeholders)));
     }
 
-    public void announceCreated(Player seller, ListingService.Prepared prepared) {
+    public void announceCreated(Player seller,
+                                ListingService.Prepared prepared) {
         notify(seller.getUniqueId(), "bids.create.success", prepared.placeholders());
-        UUID excluded = configs.main().bids().flow().announceToSeller() ? null : seller.getUniqueId();
+        UUID excluded = configs.main().bids().flow().announceToSeller()
+                ? null
+                : seller.getUniqueId();
         messenger.broadcast(configs.lang().get("bids.create.broadcast"), prepared.placeholders(), excluded);
         discord.bidCreated((Listing.Bid) prepared.listing(), prepared.placeholders());
     }
@@ -90,15 +126,22 @@ public final class BidService {
 
     public DurationBounds resolveDurationBounds(Player seller) {
         MainConfig.Bids bidsConfig = configs.main().bids();
-        int max = (int) PermissionTiers.resolveUnlimitedTier(seller, Permissions.Bypass.DURATION_TIME, bidsConfig.maxDuration());
+        int max = (int) PermissionTiers.resolveUnlimitedTier(
+                seller,
+                Permissions.Bypass.DURATION_TIME,
+                bidsConfig.maxDuration());
         return new DurationBounds(bidsConfig.minDuration(), max);
     }
 
-    public com.ftxeven.airauctions.service.listing.ValidationResult validateDuration(Player seller, int durationSeconds) {
+    public com.ftxeven.airauctions.service.listing.ValidationResult validateDuration(Player seller,
+                                                                                     int durationSeconds) {
         DurationBounds bounds = resolveDurationBounds(seller);
         if (durationSeconds < bounds.min() || (bounds.max() >= 0 && durationSeconds > bounds.max())) {
-            return new com.ftxeven.airauctions.service.listing.ValidationResult.InvalidDuration(bounds.min(), bounds.max());
+            return new com.ftxeven.airauctions.service.listing.ValidationResult.InvalidDuration(
+                    bounds.min(),
+                    bounds.max());
         }
+
         return new com.ftxeven.airauctions.service.listing.ValidationResult.Ok();
     }
 
@@ -107,28 +150,36 @@ public final class BidService {
     public NextOffer nextOfferBounds(Listing.Bid bid) {
         MainConfig.Bids bidsConfig = configs.main().bids();
         double min = bid.hasLeader() ? bid.currentPrice() + bidsConfig.minIncrement() : bid.currentPrice();
-        double max = bidsConfig.maxIncrement() < 0 ? -1 : bid.currentPrice() + bidsConfig.maxIncrement();
+        double max = bidsConfig.maxIncrement() < 0
+                ? -1
+                : bid.currentPrice() + bidsConfig.maxIncrement();
         return new NextOffer(min, max);
     }
 
     // status/ownership/highest-bidder
-    private Eligibility eligiblePrelim(Player bidder, Listing.Bid bid) {
+    private Eligibility eligiblePrelim(Player bidder,
+                                       Listing.Bid bid) {
         Listing.Info info = bid.info();
         if (info.status() != ListingStatus.ACTIVE) {
             return Eligibility.denied("errors.item.unavailable");
         }
+
         if (!configs.main().bids().allowSelfBidding() && info.seller().equals(bidder.getUniqueId())) {
             return Eligibility.denied("bids.place.errors.self-bid");
         }
+
         if (bidder.getUniqueId().equals(bid.currentBidder())) {
             return Eligibility.denied("bids.place.errors.already-highest");
         }
+
         return Eligibility.eligible();
     }
 
     // the offer itself against this listing state (status, ownership, increment bounds) - no
     // wallet and no storage room, so it can be re-run after the payment has already been taken
-    private Eligibility eligibleOffer(Player bidder, Listing.Bid bid, double offer) {
+    private Eligibility eligibleOffer(Player bidder,
+                                      Listing.Bid bid,
+                                      double offer) {
         Eligibility prelim = eligiblePrelim(bidder, bid);
         if (!prelim.ok()) {
             return prelim;
@@ -141,15 +192,19 @@ public final class BidService {
             economy.formatInto(placeholders, "min_offer", info.economy(), bounds.min());
             return Eligibility.denied("bids.place.errors.below-minimum", placeholders);
         }
+
         if (bounds.max() >= 0 && offer > bounds.max()) {
             Map<String, String> placeholders = new HashMap<>();
             economy.formatInto(placeholders, "max_offer", info.economy(), bounds.max());
             return Eligibility.denied("bids.place.errors.above-maximum", placeholders);
         }
+
         return Eligibility.eligible();
     }
 
-    public Eligibility eligibleToBid(Player bidder, Listing.Bid bid, double offer) {
+    public Eligibility eligibleToBid(Player bidder,
+                                     Listing.Bid bid,
+                                     double offer) {
         Eligibility offerCheck = eligibleOffer(bidder, bid, offer);
         if (!offerCheck.ok()) {
             return offerCheck;
@@ -160,17 +215,23 @@ public final class BidService {
         if (providerLookup.isEmpty()) {
             return Eligibility.denied("errors.item.unavailable");
         }
+
         if (!providerLookup.get().has(bidder, offer)) {
             Map<String, String> placeholders = new HashMap<>();
             economy.formatInto(placeholders, "offer", info.economy(), offer);
-            economy.formatInto(placeholders, "amount", info.economy(), economy.missing(bidder, providerLookup.get(), offer));
+            economy.formatInto(
+                    placeholders,
+                    "amount",
+                    info.economy(),
+                    economy.missing(bidder, providerLookup.get(), offer));
             return Eligibility.denied("bids.place.errors.insufficient-funds", placeholders);
         }
 
         return eligibleStorageRoom(bidder);
     }
 
-    public Eligibility eligibleToBid(Player bidder, Listing.Bid bid) {
+    public Eligibility eligibleToBid(Player bidder,
+                                     Listing.Bid bid) {
         Eligibility prelim = eligiblePrelim(bidder, bid);
         if (!prelim.ok()) {
             return prelim;
@@ -183,10 +244,15 @@ public final class BidService {
         if (providerLookup.isEmpty()) {
             return Eligibility.denied("errors.item.unavailable");
         }
+
         if (!providerLookup.get().has(bidder, minOffer)) {
             Map<String, String> placeholders = new HashMap<>();
             economy.formatInto(placeholders, "offer", info.economy(), minOffer);
-            economy.formatInto(placeholders, "amount", info.economy(), economy.missing(bidder, providerLookup.get(), minOffer));
+            economy.formatInto(
+                    placeholders,
+                    "amount",
+                    info.economy(),
+                    economy.missing(bidder, providerLookup.get(), minOffer));
             return Eligibility.denied("bids.place.errors.insufficient-funds", placeholders);
         }
 
@@ -198,17 +264,21 @@ public final class BidService {
         if (maxUncollected < 0) {
             return Eligibility.eligible();
         }
+
         int uncollected = listings.count(bidder.getUniqueId(), ListingScope.STORAGE);
         if (uncollected < maxUncollected) {
             return Eligibility.eligible();
         }
+
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("count", String.valueOf(uncollected));
         placeholders.put("limit", String.valueOf(maxUncollected));
         return Eligibility.denied("bids.place.errors.storage-limit", placeholders);
     }
 
-    public ActionResult<PlaceBidSuccess> placeBid(Player bidder, Listing.Bid snapshot, double offer) {
+    public ActionResult<PlaceBidSuccess> placeBid(Player bidder,
+                                                  Listing.Bid snapshot,
+                                                  double offer) {
         String id = snapshot.info().id();
 
         Listing.Bid bid = live(id).orElse(null);
@@ -229,12 +299,17 @@ public final class BidService {
         }
 
         for (int attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt++) {
-            OptionalInt totalBidders = listings.placeBid(bid, bidder.getUniqueId(), offer, resolveSnipeExpiry(bid.info()));
+            OptionalInt totalBidders = listings.placeBid(
+                    bid,
+                    bidder.getUniqueId(),
+                    offer,
+                    resolveSnipeExpiry(bid.info()));
             if (totalBidders.isPresent()) {
                 UUID previousBidder = bid.currentBidder();
                 if (previousBidder != null) {
                     players.payout(previousBidder, economyId, bid.currentPrice());
                 }
+
                 announcePlaced(bid.info(), bidder, offer, previousBidder, totalBidders.getAsInt());
                 return ActionResult.success(new PlaceBidSuccess(offer, totalBidders.getAsInt()));
             }
@@ -247,6 +322,7 @@ public final class BidService {
                 players.payout(bidder.getUniqueId(), economyId, offer);
                 return ActionResult.denied(denied);
             }
+
             bid = fresh;
         }
 
@@ -265,22 +341,29 @@ public final class BidService {
         if (bidsConfig.snipeExtend() < 0) {
             return info.expiresAt();
         }
+
         Instant now = Instant.now();
         Instant snipeThreshold = info.expiresAt().minusSeconds(bidsConfig.snipeWindow());
-        return now.isBefore(snipeThreshold) ? info.expiresAt() : now.plusSeconds(bidsConfig.snipeExtend());
+        return now.isBefore(snipeThreshold)
+                ? info.expiresAt()
+                : now.plusSeconds(bidsConfig.snipeExtend());
     }
 
     // Bid entries
 
-    public PageResult<BidEntry> bidEntries(String listingId, int page, int pageSize) {
+    public PageResult<BidEntry> bidEntries(String listingId,
+                                           int page,
+                                           int pageSize) {
         return listings.bidEntries(listingId, page, pageSize);
     }
 
-    public OptionalDouble findOffer(Listing.Bid bid, UUID bidder) {
+    public OptionalDouble findOffer(Listing.Bid bid,
+                                    UUID bidder) {
         int total = bid.totalBidders();
         if (total <= 0) {
             return OptionalDouble.empty();
         }
+
         return bidEntries(bid.info().id(), 1, total).items().stream()
                 .filter(entry -> entry.bidder().equals(bidder))
                 .mapToDouble(BidEntry::offer)
@@ -316,35 +399,61 @@ public final class BidService {
         List<BidEntry> bidders = bidEntries(info.id(), 1, Integer.MAX_VALUE).items();
 
         history.record(new HistoryEntry.Bid(
-                new HistoryEntry.Info(info.id(), info.seller(), winner, info.item(), info.amount(), info.economy(),
-                        info.fee(), tax, info.category(), info.searchName(), info.createdAt(), endedAt.get()),
-                bid.startingPrice(), bid.currentPrice(), bid.totalBidders()), bidders);
+                new HistoryEntry.Info(
+                        info.id(),
+                        info.seller(),
+                        winner,
+                        info.item(),
+                        info.amount(),
+                        info.economy(),
+                        info.fee(),
+                        tax,
+                        info.category(),
+                        info.searchName(),
+                        info.createdAt(),
+                        endedAt.get()),
+                bid.startingPrice(),
+                bid.currentPrice(),
+                bid.totalBidders()), bidders);
 
         settleDelivery(info, bid, bidders, winner, payout, tax, endedAt.get());
     }
 
-    private void settleDelivery(Listing.Info info, Listing.Bid bid, List<BidEntry> bidders, UUID winner,
-                                double payout, double tax, Instant endedAt) {
+    private void settleDelivery(Listing.Info info,
+                                Listing.Bid bid,
+                                List<BidEntry> bidders,
+                                UUID winner,
+                                double payout,
+                                double tax,
+                                Instant endedAt) {
         Player player = Bukkit.getPlayer(winner);
         if (player == null) {
             announceWon(info, bid, bidders, winner, payout, tax, endedAt, Optional.empty());
             return;
         }
-        Scheduler.runEntity(player,
+
+        Scheduler.runEntity(
+                player,
                 () -> announceWon(info, bid, bidders, winner, payout, tax, endedAt, tryInstantDeliver(player, bid)),
                 () -> announceWon(info, bid, bidders, winner, payout, tax, endedAt, Optional.empty()));
     }
 
-    private Optional<ItemDelivery.Result> tryInstantDeliver(Player player, Listing.Bid bid) {
+    private Optional<ItemDelivery.Result> tryInstantDeliver(Player player,
+                                                            Listing.Bid bid) {
         if (!configs.main().bids().instantCollect()) {
             return Optional.empty();
         }
+
         return Optional.of(listings.deliver(player, bid));
     }
 
     // Messaging
 
-    private void announcePlaced(Listing.Info info, Player bidder, double offer, UUID previousBidder, int totalBidders) {
+    private void announcePlaced(Listing.Info info,
+                                Player bidder,
+                                double offer,
+                                UUID previousBidder,
+                                int totalBidders) {
         String amount = String.valueOf(info.amount());
         String sellerName = players.name(info.seller());
 
@@ -374,8 +483,14 @@ public final class BidService {
         discord.bidPlaced(info, bidderPlaceholders, sellerPlaceholders, totalBidders);
     }
 
-    private void announceWon(Listing.Info info, Listing.Bid bid, List<BidEntry> bidders, UUID winner,
-                             double payout, double tax, Instant endedAt, Optional<ItemDelivery.Result> delivery) {
+    private void announceWon(Listing.Info info,
+                             Listing.Bid bid,
+                             List<BidEntry> bidders,
+                             UUID winner,
+                             double payout,
+                             double tax,
+                             Instant endedAt,
+                             Optional<ItemDelivery.Result> delivery) {
         String amount = String.valueOf(info.amount());
         String sellerName = players.name(info.seller());
         String winnerName = players.name(winner);
@@ -406,6 +521,7 @@ public final class BidService {
             if (entry.bidder().equals(winner)) {
                 continue;
             }
+
             Map<String, String> loserPlaceholders = new HashMap<>();
             loserPlaceholders.put("amount", amount);
             ItemDisplay.formatInto(loserPlaceholders, "item", info.item(), configs.lang());
@@ -419,10 +535,16 @@ public final class BidService {
     }
 
     public String purgesPlaceholder(Instant endedAt) {
-        return TimeFormatter.purgesIn(endedAt, configs.main().bids().collectPurgeDelay(), configs.main().formatting(), configs.lang());
+        return TimeFormatter.purgesIn(
+                endedAt,
+                configs.main().bids().collectPurgeDelay(),
+                configs.main().formatting(),
+                configs.lang());
     }
 
-    private void notify(UUID uuid, String langKey, Map<String, String> placeholders) {
+    private void notify(UUID uuid,
+                        String langKey,
+                        Map<String, String> placeholders) {
         messenger.send(uuid, configs.lang().get(langKey), placeholders);
     }
 
@@ -434,26 +556,31 @@ public final class BidService {
         if (refunded) {
             players.refund(bid.currentBidder(), info.economy(), bid.currentPrice());
         }
+
         listings.delete(bid);
         return refunded;
     }
 
-    public void delete(Listing.Bid bid, CommandSender admin) {
+    public void delete(Listing.Bid bid,
+                       CommandSender admin) {
         boolean refunded = delete(bid);
         listings.notifySellerOfDeletion(bid.info(), admin);
         listings.notifyAdminOfDeletion(bid.info(), admin);
         if (refunded) {
             notifyBidderOfDeletion(bid, admin);
         }
+
         discord.bidDeleted(bid, admin);
     }
 
-    private void notifyBidderOfDeletion(Listing.Bid bid, CommandSender admin) {
+    private void notifyBidderOfDeletion(Listing.Bid bid,
+                                        CommandSender admin) {
         Listing.Info info = bid.info();
         UUID bidder = bid.currentBidder();
         if (!listings.deletionFeedbackAllowed(admin, bidder)) {
             return;
         }
+
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("amount", String.valueOf(info.amount()));
         ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());

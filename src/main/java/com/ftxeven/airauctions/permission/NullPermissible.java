@@ -15,28 +15,58 @@ public final class NullPermissible implements Permissible {
     private NullPermissible() {
     }
 
-    @Override public boolean isPermissionSet(String name) { return false; }
-    @Override public boolean isPermissionSet(Permission perm) { return false; }
-    @Override public boolean hasPermission(String name) { return false; }
-    @Override public boolean hasPermission(Permission perm) { return false; }
+    @Override
+    public boolean isPermissionSet(String name) { return false; }
 
-    @Override public PermissionAttachment addAttachment(Plugin plugin, String name, boolean value) {
+    @Override
+    public boolean isPermissionSet(Permission perm) { return false; }
+
+    @Override
+    public boolean hasPermission(String name) { return false; }
+
+    @Override
+    public boolean hasPermission(Permission perm) { return false; }
+
+    @Override
+    public PermissionAttachment addAttachment(Plugin plugin,
+                                              String name,
+                                              boolean value) {
         throw new UnsupportedOperationException("NullPermissible cannot hold attachments");
     }
-    @Override public PermissionAttachment addAttachment(Plugin plugin) {
+
+    @Override
+    public PermissionAttachment addAttachment(Plugin plugin) {
         throw new UnsupportedOperationException("NullPermissible cannot hold attachments");
     }
-    @Override public PermissionAttachment addAttachment(Plugin plugin, String name, boolean value, int ticks) {
+
+    @Override
+    public PermissionAttachment addAttachment(Plugin plugin,
+                                              String name,
+                                              boolean value,
+                                              int ticks) {
         throw new UnsupportedOperationException("NullPermissible cannot hold attachments");
     }
-    @Override public PermissionAttachment addAttachment(Plugin plugin, int ticks) {
+
+    @Override
+    public PermissionAttachment addAttachment(Plugin plugin,
+                                              int ticks) {
         throw new UnsupportedOperationException("NullPermissible cannot hold attachments");
     }
-    @Override public void removeAttachment(PermissionAttachment attachment) { }
-    @Override public void recalculatePermissions() { }
-    @Override public Set<PermissionAttachmentInfo> getEffectivePermissions() { return Set.of(); }
-    @Override public boolean isOp() { return false; }
-    @Override public void setOp(boolean value) {
+
+    @Override
+    public void removeAttachment(PermissionAttachment attachment) { }
+
+    @Override
+    public void recalculatePermissions() { }
+
+    @Override
+    public Set<PermissionAttachmentInfo> getEffectivePermissions() { return Set.of(); }
+
+    @Override
+    public boolean isOp() { return false; }
+
+    @Override
+    public void setOp(boolean value) {
         throw new UnsupportedOperationException("NullPermissible cannot be opped");
     }
 }

@@ -20,18 +20,26 @@ public final class Feedback {
     private final ConfigManager configs;
     private final Messenger messenger;
 
-    public Feedback(ConfigManager configs, Messenger messenger) {
+    public Feedback(ConfigManager configs,
+                    Messenger messenger) {
         this.configs = configs;
         this.messenger = messenger;
     }
 
     // Guards
 
-    public boolean requirePermission(CommandSender sender, String permission) {
+    public boolean requirePermission(CommandSender sender,
+                                     String permission) {
         if (sender.hasPermission(permission)) {
             return true;
         }
-        messenger.send(sender, configs.lang().get("errors.access.no-permission"), Map.of("permission", permission));
+
+        messenger.send(
+                sender,
+                configs.lang().get("errors.access.no-permission"),
+                Map.of("permission", permission)
+        );
+
         return false;
     }
 
@@ -39,33 +47,53 @@ public final class Feedback {
         if (sender instanceof Player player) {
             return Optional.of(player);
         }
+
         messenger.send(sender, configs.lang().get("errors.access.player-only"));
         return Optional.empty();
     }
 
-    public <T> Optional<T> requireFound(Optional<T> resolved, CommandSender sender, String typed) {
+    public <T> Optional<T> requireFound(Optional<T> resolved,
+                                        CommandSender sender,
+                                        String typed) {
         if (resolved.isEmpty()) {
-            messenger.send(sender, configs.lang().get("errors.access.player-not-found"), Map.of("player", typed));
+            messenger.send(
+                    sender,
+                    configs.lang().get("errors.access.player-not-found"),
+                    Map.of("player", typed)
+            );
         }
+
         return resolved;
     }
 
     // Target feedback
 
-    public void notifyTarget(CommandSender sender, UUID targetUuid, List<String> template,
+    public void notifyTarget(CommandSender sender,
+                             UUID targetUuid,
+                             List<String> template,
                              Function<Player, Map<String, String>> placeholders) {
-        if (!CommandDispatch.targetFeedbackAllowed(sender, targetUuid, configs.main().general().consoleFeedback())) {
+        if (!CommandDispatch.targetFeedbackAllowed(
+                sender,
+                targetUuid,
+                configs.main().general().consoleFeedback()
+        )) {
             return;
         }
+
         Player recipient = Bukkit.getPlayer(targetUuid);
         if (recipient == null) {
             return;
         }
 
-        String senderName = CommandDispatch.senderName(sender, configs.lang().get("general.console-name").getFirst());
+        String senderName = CommandDispatch.senderName(
+                sender,
+                configs.lang().get("general.console-name").getFirst()
+        );
+
         Scheduler.runEntity(recipient, () -> {
             Map<String, String> withPlayer = new LinkedHashMap<>(placeholders.apply(recipient));
             withPlayer.put("player", senderName);
+
             messenger.send(recipient, template, withPlayer);
         });
     }

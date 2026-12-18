@@ -16,7 +16,9 @@ public final class MongoSequenceListingIdGenerator implements ListingIdGenerator
     private final MongoCollection<Document> counters;
     private final String sequenceName;
 
-    public MongoSequenceListingIdGenerator(MongoDatabase database, String collectionName, String sequenceName) {
+    public MongoSequenceListingIdGenerator(MongoDatabase database,
+                                           String collectionName,
+                                           String sequenceName) {
         this.counters = database.getCollection(collectionName);
         this.sequenceName = sequenceName;
     }
@@ -26,7 +28,11 @@ public final class MongoSequenceListingIdGenerator implements ListingIdGenerator
         Document result = counters.findOneAndUpdate(
                 eq("_id", sequenceName),
                 inc("value", 1),
-                new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER));
+                new FindOneAndUpdateOptions()
+                        .upsert(true)
+                        .returnDocument(ReturnDocument.AFTER)
+        );
+
         return String.valueOf(result.getInteger("value"));
     }
 }

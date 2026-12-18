@@ -12,7 +12,8 @@ public enum ListingScope {
     private final Set<ListingStatus> statuses;
     private final OwnerRole ownerRole;
 
-    ListingScope(Set<ListingStatus> statuses, OwnerRole ownerRole) {
+    ListingScope(Set<ListingStatus> statuses,
+                 OwnerRole ownerRole) {
         this.statuses = statuses;
         this.ownerRole = ownerRole;
     }

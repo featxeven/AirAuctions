@@ -10,7 +10,8 @@ import org.bukkit.inventory.ItemStack;
 
 public final class ViewShulkerAction extends PreviewAction {
 
-    public ViewShulkerAction(ServiceManager services, ConfigManager configs) {
+    public ViewShulkerAction(ServiceManager services,
+                             ConfigManager configs) {
         super(services, configs);
     }
 

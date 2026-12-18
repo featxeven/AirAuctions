@@ -20,22 +20,37 @@ public final class PlayerHeadResolver implements MaterialResolver.HeadResolver {
 
     @Override
     public Optional<MaterialResolver.CachedHead> byUuid(UUID uuid) {
-        Optional<MaterialResolver.CachedHead> synthetic = PlayerPool.skinFor(uuid).map(PlayerHeadResolver::toCachedHead);
+        Optional<MaterialResolver.CachedHead> synthetic =
+                PlayerPool.skinFor(uuid).map(PlayerHeadResolver::toCachedHead);
+
         return synthetic.isPresent() ? synthetic : players.find(uuid).map(PlayerHeadResolver::toHead);
     }
 
     @Override
     public Optional<MaterialResolver.CachedHead> byName(String name) {
-        Optional<MaterialResolver.CachedHead> synthetic = PlayerPool.skinFor(name).map(PlayerHeadResolver::toCachedHead);
+        Optional<MaterialResolver.CachedHead> synthetic =
+                PlayerPool.skinFor(name).map(PlayerHeadResolver::toCachedHead);
+
         return synthetic.isPresent() ? synthetic : players.findByName(name).map(PlayerHeadResolver::toHead);
     }
 
     private static MaterialResolver.CachedHead toCachedHead(PlayerPool.SyntheticSkin skin) {
-        return new MaterialResolver.CachedHead(skin.uuid(), skin.name(), skin.textureValue(), SYNTHETIC_SIGNATURE_MARKER);
+        return new MaterialResolver.CachedHead(
+                skin.uuid(),
+                skin.name(),
+                skin.textureValue(),
+                SYNTHETIC_SIGNATURE_MARKER
+        );
     }
 
     private static MaterialResolver.CachedHead toHead(PlayerData data) {
         PlayerData.Skin skin = data.skin();
-        return new MaterialResolver.CachedHead(data.uuid(), data.name(), skin.value(), skin.signature());
+
+        return new MaterialResolver.CachedHead(
+                data.uuid(),
+                data.name(),
+                skin.value(),
+                skin.signature()
+        );
     }
 }

@@ -16,23 +16,27 @@ final class EconomyPlaceholders {
     private final ServiceManager services;
     private final ConfigManager configs;
 
-    EconomyPlaceholders(ServiceManager services, ConfigManager configs) {
+    EconomyPlaceholders(ServiceManager services,
+                        ConfigManager configs) {
         this.services = services;
         this.configs = configs;
     }
 
     // %spent_<period>[_economy][_plain]%
-    @Nullable String spent(@Nullable OfflinePlayer viewer, String key) {
+    @Nullable String spent(@Nullable OfflinePlayer viewer,
+                           String key) {
         return viewer != null ? perPlayer(viewer.getUniqueId(), key, false) : null;
     }
 
     // %earned_<period>[_economy][_plain]%
-    @Nullable String earned(@Nullable OfflinePlayer viewer, String key) {
+    @Nullable String earned(@Nullable OfflinePlayer viewer,
+                            String key) {
         return viewer != null ? perPlayer(viewer.getUniqueId(), key, true) : null;
     }
 
     // %volume_<period>[_economy][_plain]% - server-wide, so no viewer needed
-    @Nullable String volume(@Nullable OfflinePlayer viewer, String key) {
+    @Nullable String volume(@Nullable OfflinePlayer viewer,
+                            String key) {
         Parsed parsed = parse(key);
         if (parsed == null) {
             return null;
@@ -41,7 +45,9 @@ final class EconomyPlaceholders {
         return format(parsed.economyId(), totals.getOrDefault(parsed.economyId(), 0.0), parsed.plain());
     }
 
-    private @Nullable String perPlayer(UUID player, String key, boolean earned) {
+    private @Nullable String perPlayer(UUID player,
+                                       String key,
+                                       boolean earned) {
         Parsed parsed = parse(key);
         if (parsed == null) {
             return null;
@@ -77,5 +83,7 @@ final class EconomyPlaceholders {
         return plain ? MiniText.plain(formatted) : formatted;
     }
 
-    private record Parsed(@Nullable Instant since, String economyId, boolean plain) {}
+    private record Parsed(@Nullable Instant since,
+                          String economyId,
+                          boolean plain) {}
 }

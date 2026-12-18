@@ -15,28 +15,39 @@ public final class SortOptions {
     );
 
     public static final Map<String, ListingSort> ACTIVE = withExtra(
-            "newest_date", ListingSort.NEWEST,
-            "oldest_date", ListingSort.OLDEST
+            "newest_date",
+            ListingSort.NEWEST,
+            "oldest_date",
+            ListingSort.OLDEST
     );
 
-    // shared by expired and storage
+    // Shared by expired and storage.
     public static final Map<String, ListingSort> UNCLAIMED = withExtra(
-            "purges_soonest", ListingSort.OLDEST,
-            "purges_latest", ListingSort.NEWEST
+            "purges_soonest",
+            ListingSort.OLDEST,
+            "purges_latest",
+            ListingSort.NEWEST
     );
 
     public static final Map<String, ListingSort> HISTORY = withExtra(
-            "newest_transaction", ListingSort.NEWEST,
-            "oldest_transaction", ListingSort.OLDEST
+            "newest_transaction",
+            ListingSort.NEWEST,
+            "oldest_transaction",
+            ListingSort.OLDEST
     );
 
     private SortOptions() {
     }
 
-    private static Map<String, ListingSort> withExtra(String keyA, ListingSort sortA, String keyB, ListingSort sortB) {
+    private static Map<String, ListingSort> withExtra(String keyA,
+                                                      ListingSort sortA,
+                                                      String keyB,
+                                                      ListingSort sortB) {
         Map<String, ListingSort> combined = new HashMap<>(COMMON);
+
         combined.put(keyA, sortA);
         combined.put(keyB, sortB);
+
         return Map.copyOf(combined);
     }
 }

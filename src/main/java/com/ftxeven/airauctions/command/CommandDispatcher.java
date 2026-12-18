@@ -27,11 +27,20 @@ public final class CommandDispatcher {
         this.configs = configs;
     }
 
-    public void dispatch(CommandRegistry registry, CommandSender sender, String label, String[] args, Runnable onNoMatch) {
+    public void dispatch(CommandRegistry registry,
+                         CommandSender sender,
+                         String label,
+                         String[] args,
+                         Runnable onNoMatch) {
         dispatch(registry, sender, label, args, false, onNoMatch);
     }
 
-    public void dispatch(CommandRegistry registry, CommandSender sender, String label, String[] args, boolean viaShortcut, Runnable onNoMatch) {
+    public void dispatch(CommandRegistry registry,
+                         CommandSender sender,
+                         String label,
+                         String[] args,
+                         boolean viaShortcut,
+                         Runnable onNoMatch) {
         if (args.length == 0) {
             onNoMatch.run();
             return;
@@ -46,7 +55,10 @@ public final class CommandDispatcher {
         run(matched.get(), sender, label, viaShortcut ? null : args[0], tail(args));
     }
 
-    public void dispatchDirect(CommandHandler commandHandler, CommandSender sender, String label, String[] args) {
+    public void dispatchDirect(CommandHandler commandHandler,
+                               CommandSender sender,
+                               String label,
+                               String[] args) {
         run(commandHandler, sender, label, null, args);
     }
 
@@ -54,13 +66,21 @@ public final class CommandDispatcher {
         return new Executor(this, commandHandler);
     }
 
-    private void run(CommandHandler commandHandler, CommandSender sender, String label, String subLabel, String[] args) {
+    private void run(CommandHandler commandHandler,
+                     CommandSender sender,
+                     String label,
+                     String subLabel,
+                     String[] args) {
         if (!commandHandler.enabled()) {
             return;
         }
 
         if (!commandHandler.hasPermission(sender)) {
-            messenger.send(sender, configs.lang().get("errors.access.no-permission"), Map.of("permission", commandHandler.permission()));
+            messenger.send(
+                    sender,
+                    configs.lang().get("errors.access.no-permission"),
+                    Map.of("permission", commandHandler.permission())
+            );
             return;
         }
 
@@ -83,9 +103,18 @@ public final class CommandDispatcher {
         commandHandler.execute(sender, label, subLabel, args);
     }
 
-    private void sendUsageError(CommandSender sender, String langKey, CommandHandler commandHandler, String label, String subLabel) {
+    private void sendUsageError(CommandSender sender,
+                                String langKey,
+                                CommandHandler commandHandler,
+                                String label,
+                                String subLabel) {
         String usage = CommandDispatch.format(commandHandler.usage(sender), label, subLabel);
-        messenger.send(sender, configs.lang().get(langKey), Map.of("usage", usage));
+
+        messenger.send(
+                sender,
+                configs.lang().get(langKey),
+                Map.of("usage", usage)
+        );
     }
 
     // Tab-complete
@@ -102,30 +131,42 @@ public final class CommandDispatcher {
                 .orElse(List.of());
     }
 
-    public List<String> tabCompleteDirect(CommandHandler commandHandler, CommandSender sender, String[] args) {
-        return commandHandler.isVisibleTo(sender) ? commandHandler.tabComplete(sender, args) : List.of();
+    public List<String> tabCompleteDirect(CommandHandler commandHandler,
+                                          CommandSender sender,
+                                          String[] args) {
+        return commandHandler.isVisibleTo(sender)
+                ? commandHandler.tabComplete(sender, args)
+                : List.of();
     }
 
-    private List<String> matchingNames(CommandRegistry registry, CommandSender sender, String prefix) {
+    private List<String> matchingNames(CommandRegistry registry,
+                                       CommandSender sender,
+                                       String prefix) {
         List<String> candidates = new ArrayList<>();
+
         for (CommandHandler commandHandler : registry.all()) {
             if (!commandHandler.isVisibleTo(sender)) {
                 continue;
             }
+
             candidates.add(commandHandler.name());
             candidates.addAll(commandHandler.aliases());
         }
+
         return filterPrefix(candidates, prefix);
     }
 
-    public static List<String> filterPrefix(List<String> candidates, String typed) {
+    public static List<String> filterPrefix(List<String> candidates,
+                                            String typed) {
         String lowerTyped = typed.toLowerCase(Locale.ROOT);
         List<String> matches = new ArrayList<>();
+
         for (String candidate : candidates) {
             if (candidate.toLowerCase(Locale.ROOT).startsWith(lowerTyped)) {
                 matches.add(candidate);
             }
         }
+
         return matches;
     }
 
@@ -138,19 +179,26 @@ public final class CommandDispatcher {
         private final CommandDispatcher dispatcher;
         private final CommandHandler commandHandler;
 
-        private Executor(CommandDispatcher dispatcher, CommandHandler commandHandler) {
+        private Executor(CommandDispatcher dispatcher,
+                         CommandHandler commandHandler) {
             this.dispatcher = dispatcher;
             this.commandHandler = commandHandler;
         }
 
         @Override
-        public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        public boolean onCommand(CommandSender sender,
+                                 Command command,
+                                 String label,
+                                 String[] args) {
             dispatcher.dispatchDirect(commandHandler, sender, label, args);
             return true;
         }
 
         @Override
-        public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        public List<String> onTabComplete(CommandSender sender,
+                                          Command command,
+                                          String label,
+                                          String[] args) {
             return dispatcher.tabCompleteDirect(commandHandler, sender, args);
         }
     }

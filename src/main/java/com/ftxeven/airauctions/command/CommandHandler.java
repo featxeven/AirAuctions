@@ -49,11 +49,13 @@ public interface CommandHandler {
         return maxArgs();
     }
 
-    default int minArgs(CommandSender sender, String[] args) {
+    default int minArgs(CommandSender sender,
+                        String[] args) {
         return minArgs(sender);
     }
 
-    default int maxArgs(CommandSender sender, String[] args) {
+    default int maxArgs(CommandSender sender,
+                        String[] args) {
         return maxArgs(sender);
     }
 
@@ -63,9 +65,13 @@ public interface CommandHandler {
         return usage();
     }
 
-    void execute(CommandSender sender, String label, String subLabel, String[] args);
+    void execute(CommandSender sender,
+                 String label,
+                 String subLabel,
+                 String[] args);
 
-    default List<String> tabComplete(CommandSender sender, String[] args) {
+    default List<String> tabComplete(CommandSender sender,
+                                     String[] args) {
         return List.of();
     }
 }

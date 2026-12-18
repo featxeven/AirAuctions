@@ -34,13 +34,16 @@ public final class DialogInputHandler implements InputRegistry.Handler {
     private final Messenger messenger;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
 
-    public DialogInputHandler(InputRegistry registry, Messenger messenger) {
+    public DialogInputHandler(InputRegistry registry,
+                              Messenger messenger) {
         this.registry = registry;
         this.messenger = messenger;
     }
 
     @Override
-    public void request(ActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(ActionContext context,
+                        String inputKey,
+                        Consumer<String> onSubmit) {
         DialogInputConfig.Context resolved = registry.dialog().context(inputKey).orElse(null);
         if (resolved == null) {
             context.logger().warning("[dialog input] Unknown context '" + inputKey + "' requested by item '"
@@ -73,13 +76,18 @@ public final class DialogInputHandler implements InputRegistry.Handler {
 
     // Dialog construction
 
-    private Dialog buildDialog(Player viewer, DialogInputConfig.Context resolved, Map<String, String> placeholders, UUID uuid) {
+    private Dialog buildDialog(Player viewer,
+                               DialogInputConfig.Context resolved,
+                               Map<String, String> placeholders,
+                               UUID uuid) {
         return Dialog.create(builder -> builder.empty()
                 .base(buildBase(viewer, resolved, placeholders))
                 .type(buildType(viewer, resolved, placeholders, uuid)));
     }
 
-    private DialogBase buildBase(Player viewer, DialogInputConfig.Context resolved, Map<String, String> placeholders) {
+    private DialogBase buildBase(Player viewer,
+                                 DialogInputConfig.Context resolved,
+                                 Map<String, String> placeholders) {
         List<DialogBody> body = new ArrayList<>();
         for (DialogInputConfig.Entry entry : resolved.body()) {
             body.add(buildBodyEntry(viewer, entry, resolved.width(), placeholders));
@@ -101,7 +109,10 @@ public final class DialogInputHandler implements InputRegistry.Handler {
         return base.build();
     }
 
-    private DialogBody buildBodyEntry(Player viewer, DialogInputConfig.Entry entry, int dialogWidth, Map<String, String> placeholders) {
+    private DialogBody buildBodyEntry(Player viewer,
+                                      DialogInputConfig.Entry entry,
+                                      int dialogWidth,
+                                      Map<String, String> placeholders) {
         return switch (entry) {
             case DialogInputConfig.Entry.Text text ->
                     DialogBody.plainMessage(messenger.renderLine(viewer, text.text(), placeholders), dialogWidth);
@@ -109,7 +120,9 @@ public final class DialogInputHandler implements InputRegistry.Handler {
         };
     }
 
-    private DialogBody buildItemBody(Player viewer, DialogInputConfig.Entry.Item item, Map<String, String> placeholders) {
+    private DialogBody buildItemBody(Player viewer,
+                                     DialogInputConfig.Entry.Item item,
+                                     Map<String, String> placeholders) {
         var builder = DialogBody.item(new ItemStack(item.material()))
                 .showDecorations(item.showDecorations())
                 .showTooltip(item.showTooltip())
@@ -126,7 +139,9 @@ public final class DialogInputHandler implements InputRegistry.Handler {
         return builder.build();
     }
 
-    private DialogInput buildInput(Player viewer, DialogInputConfig.Field field, Map<String, String> placeholders) {
+    private DialogInput buildInput(Player viewer,
+                                   DialogInputConfig.Field field,
+                                   Map<String, String> placeholders) {
         var input = DialogInput.text(INPUT_KEY, messenger.renderLine(viewer, field.label(), placeholders))
                 .labelVisible(field.labelVisible())
                 .initial(field.initialValue())
@@ -137,7 +152,10 @@ public final class DialogInputHandler implements InputRegistry.Handler {
         return input.build();
     }
 
-    private DialogType buildType(Player viewer, DialogInputConfig.Context resolved, Map<String, String> placeholders, UUID uuid) {
+    private DialogType buildType(Player viewer,
+                                 DialogInputConfig.Context resolved,
+                                 Map<String, String> placeholders,
+                                 UUID uuid) {
         DialogInputConfig.Buttons buttons = resolved.buttons();
 
         ActionButton submit = ActionButton.builder(messenger.renderLine(viewer, buttons.submit().text(), placeholders))
@@ -161,7 +179,8 @@ public final class DialogInputHandler implements InputRegistry.Handler {
 
     // Responses
 
-    private void handleSubmit(UUID uuid, DialogResponseView view) {
+    private void handleSubmit(UUID uuid,
+                              DialogResponseView view) {
         Pending request = pending.remove(uuid);
         if (request == null) {
             return;
@@ -186,7 +205,8 @@ public final class DialogInputHandler implements InputRegistry.Handler {
         cancel(request.context(), request.resolved().onCancel());
     }
 
-    private void cancel(ActionContext context, CancelBehavior behavior) {
+    private void cancel(ActionContext context,
+                        CancelBehavior behavior) {
         if (behavior == CancelBehavior.BACK) {
             context.manager().resume(context.viewer());
         } else {
@@ -194,5 +214,7 @@ public final class DialogInputHandler implements InputRegistry.Handler {
         }
     }
 
-    private record Pending(ActionContext context, DialogInputConfig.Context resolved, Consumer<String> onSubmit) {}
+    private record Pending(ActionContext context,
+                           DialogInputConfig.Context resolved,
+                           Consumer<String> onSubmit) {}
 }

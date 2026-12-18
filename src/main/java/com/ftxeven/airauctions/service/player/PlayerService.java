@@ -18,7 +18,9 @@ public final class PlayerService {
     private final DatabaseManager database;
     private final EconomyService economy;
 
-    public PlayerService(CacheManager cache, DatabaseManager database, EconomyService economy) {
+    public PlayerService(CacheManager cache,
+                         DatabaseManager database,
+                         EconomyService economy) {
         this.cache = cache;
         this.database = database;
         this.economy = economy;
@@ -53,7 +55,8 @@ public final class PlayerService {
 
     // Join handling
 
-    public void handleJoin(Player player, Runnable afterJoin) {
+    public void handleJoin(Player player,
+                           Runnable afterJoin) {
         UUID uuid = player.getUniqueId();
         String name = player.getName();
         PlayerData.Skin skin = captureSkin(player);
@@ -65,7 +68,8 @@ public final class PlayerService {
         });
     }
 
-    public void registerSynthetic(UUID uuid, String name) {
+    public void registerSynthetic(UUID uuid,
+                                  String name) {
         database.players().upsert(uuid, name, PlayerData.Skin.EMPTY);
         database.players().find(uuid).ifPresent(cache.players()::warm);
     }
@@ -77,16 +81,19 @@ public final class PlayerService {
                 return new PlayerData.Skin(property.getValue(), property.getSignature());
             }
         }
+
         return PlayerData.Skin.EMPTY;
     }
 
     // Extra slots
 
-    public SlotAdjustment adjustExtraSlots(UUID uuid, int delta) {
+    public SlotAdjustment adjustExtraSlots(UUID uuid,
+                                           int delta) {
         if (delta < 0) {
             int current = find(uuid).map(PlayerData::extraSlots).orElse(0);
             delta = -Math.min(-delta, current);
         }
+
         int total = database.players().adjustExtraSlots(uuid, delta);
         cache.players().invalidate(uuid);
         return new SlotAdjustment(Math.abs(delta), total);
@@ -94,15 +101,22 @@ public final class PlayerService {
 
     // Payouts + Refunds
 
-    public void payout(UUID recipient, String economyId, double amount) {
+    public void payout(UUID recipient,
+                       String economyId,
+                       double amount) {
         give(recipient, economyId, amount, false);
     }
 
-    public void refund(UUID recipient, String economyId, double amount) {
+    public void refund(UUID recipient,
+                       String economyId,
+                       double amount) {
         give(recipient, economyId, amount, true);
     }
 
-    private void give(UUID recipient, String economyId, double amount, boolean isRefund) {
+    private void give(UUID recipient,
+                      String economyId,
+                      double amount,
+                      boolean isRefund) {
         Optional<EconomyProvider> provider = economy.get(economyId);
         boolean deposited = provider.isPresent()
                 && Bukkit.getPlayer(recipient) != null
@@ -110,6 +124,7 @@ public final class PlayerService {
         if (deposited) {
             return;
         }
+
         cache.writes().append(() -> {
             try {
                 if (isRefund) {
@@ -121,6 +136,7 @@ public final class PlayerService {
                 throw new Exception("Could not record pending " + (isRefund ? "refund" : "earnings")
                         + " of " + amount + " " + economyId + " for " + recipient, e);
             }
+
             cache.players().invalidate(recipient);
         });
     }
@@ -132,6 +148,7 @@ public final class PlayerService {
             } catch (Exception e) {
                 throw new Exception("Could not clear pending earnings for " + uuid, e);
             }
+
             cache.players().invalidate(uuid);
         });
     }
@@ -143,6 +160,7 @@ public final class PlayerService {
             } catch (Exception e) {
                 throw new Exception("Could not clear pending refunds for " + uuid, e);
             }
+
             cache.players().invalidate(uuid);
         });
     }

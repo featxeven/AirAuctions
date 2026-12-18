@@ -26,12 +26,14 @@ public final class LangConfig {
     private volatile Map<String, List<String>> messages;
     private volatile Map<String, String> items;
 
-    public LangConfig(JavaPlugin plugin, AnimationsConfig animations) {
+    public LangConfig(JavaPlugin plugin,
+                      AnimationsConfig animations) {
         this.plugin = plugin;
         this.animations = animations;
     }
 
-    public void load(String lang, String itemsLang) {
+    public void load(String lang,
+                     String itemsLang) {
         LoadedMessages loadedMessages = loadMessages(normalize(lang));
         LoadedItems loadedItems = loadItems(normalize(itemsLang));
 
@@ -50,6 +52,7 @@ public final class LangConfig {
         if (lines != null) {
             return lines;
         }
+
         plugin.getLogger().warning("Message key '" + key + "' does not exist in any loaded lang file (checked "
                 + messagesFile + "), returning the key itself");
         return List.of(key);
@@ -60,6 +63,7 @@ public final class LangConfig {
         if (name != null) {
             return name;
         }
+
         plugin.getLogger().warning("Item key '" + key + "' does not exist in any loaded lang file (checked "
                 + itemsFile + "), returning the key itself");
         return key;
@@ -74,16 +78,24 @@ public final class LangConfig {
     private LoadedMessages loadMessages(String key) {
         ensureDefaultExtracted("messages");
         File dir = new File(plugin.getDataFolder(), "lang/messages");
-        ParsedMessages defaults = parseMessagesFile(new File(dir, DEFAULT_LANG + ".yml"), DEFAULT_LANG + ".yml");
+        ParsedMessages defaults = parseMessagesFile(
+                new File(dir, DEFAULT_LANG + ".yml"),
+                DEFAULT_LANG + ".yml");
 
         if (key.equals(DEFAULT_LANG)) {
-            return new LoadedMessages(DEFAULT_LANG + ".yml", defaults.messages(), buildReferences(defaults.references(), DEFAULT_LANG + ".yml"));
+            return new LoadedMessages(
+                    DEFAULT_LANG + ".yml",
+                    defaults.messages(),
+                    buildReferences(defaults.references(), DEFAULT_LANG + ".yml"));
         }
 
         File requested = new File(dir, key + ".yml");
         if (!requested.exists()) {
             plugin.getLogger().warning("Lang file 'lang/messages/" + key + ".yml' not found, using " + DEFAULT_LANG);
-            return new LoadedMessages(DEFAULT_LANG + ".yml", defaults.messages(), buildReferences(defaults.references(), DEFAULT_LANG + ".yml"));
+            return new LoadedMessages(
+                    DEFAULT_LANG + ".yml",
+                    defaults.messages(),
+                    buildReferences(defaults.references(), DEFAULT_LANG + ".yml"));
         }
 
         ParsedMessages custom = parseMessagesFile(requested, key + ".yml");
@@ -102,7 +114,10 @@ public final class LangConfig {
         Map<String, String> mergedReferences = new LinkedHashMap<>(defaults.references());
         mergedReferences.putAll(custom.references());
 
-        return new LoadedMessages(key + ".yml", Map.copyOf(mergedMessages), buildReferences(mergedReferences, key + ".yml"));
+        return new LoadedMessages(
+                key + ".yml",
+                Map.copyOf(mergedMessages),
+                buildReferences(mergedReferences, key + ".yml"));
     }
 
     private LoadedItems loadItems(String key) {
@@ -130,6 +145,7 @@ public final class LangConfig {
                 missing++;
             }
         }
+
         if (missing > 0) {
             plugin.getLogger().warning("Lang file 'lang/items/" + key + ".yml' is missing " + missing
                     + " item key(s) present in " + DEFAULT_LANG + ".yml, they will fall back to it");
@@ -158,10 +174,13 @@ public final class LangConfig {
                 map.put(key, key);
             }
         }
+
         return Map.copyOf(map);
     }
 
-    private String closed(String itemKey, String name, String label) {
+    private String closed(String itemKey,
+                          String name,
+                          String label) {
         try {
             return MiniText.balanced(name);
         } catch (RuntimeException e) {
@@ -170,7 +189,8 @@ public final class LangConfig {
         }
     }
 
-    private ParsedMessages parseMessagesFile(File file, String label) {
+    private ParsedMessages parseMessagesFile(File file,
+                                             String label) {
         ConfigurationSection yaml = YamlConfiguration.loadConfiguration(file);
         Map<String, String> references = readRawReferences(yaml.getConfigurationSection("references"));
 
@@ -185,7 +205,10 @@ public final class LangConfig {
     }
 
     // turns every nested section into a dotted key ("errors.access.no-permission") -> lines
-    private void flatten(ConfigurationSection sec, String prefix, Map<String, List<String>> out, String label) {
+    private void flatten(ConfigurationSection sec,
+                         String prefix,
+                         Map<String, List<String>> out,
+                         String label) {
         for (String key : sec.getKeys(false)) {
             if (prefix.isEmpty() && key.equals("references")) {
                 continue;
@@ -209,18 +232,25 @@ public final class LangConfig {
         if (sec == null) {
             return Map.of();
         }
+
         Map<String, String> raw = new LinkedHashMap<>();
         for (String key : sec.getKeys(false)) {
             raw.put(key, sec.getString(key, ""));
         }
+
         return raw;
     }
 
-    private ReferenceExpander buildReferences(Map<String, String> raw, String label) {
-        return ReferenceExpander.resolve(raw, (key, message) -> plugin.getLogger().warning(message + " in " + label));
+    private ReferenceExpander buildReferences(Map<String, String> raw,
+                                              String label) {
+        return ReferenceExpander.resolve(
+                raw,
+                (key, message) -> plugin.getLogger().warning(message + " in " + label));
     }
 
-    private void validateAnimationTags(List<String> lines, String messageKey, String label) {
+    private void validateAnimationTags(List<String> lines,
+                                       String messageKey,
+                                       String label) {
         for (String line : lines) {
             Matcher matcher = ANIMATION.matcher(line);
             while (matcher.find()) {
@@ -234,9 +264,13 @@ public final class LangConfig {
 
     // Internal types
 
-    private record ParsedMessages(Map<String, List<String>> messages, Map<String, String> references) {}
+    private record ParsedMessages(Map<String, List<String>> messages,
+                                  Map<String, String> references) {}
 
-    private record LoadedMessages(String fileName, Map<String, List<String>> messages, ReferenceExpander references) {}
+    private record LoadedMessages(String fileName,
+                                  Map<String, List<String>> messages,
+                                  ReferenceExpander references) {}
 
-    private record LoadedItems(String fileName, Map<String, String> items) {}
+    private record LoadedItems(String fileName,
+                               Map<String, String> items) {}
 }

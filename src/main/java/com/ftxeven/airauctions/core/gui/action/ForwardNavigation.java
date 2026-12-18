@@ -24,11 +24,14 @@ public final class ForwardNavigation {
 
     // Parsing
 
-    public static Parsed parse(String raw, ActionContext context) {
+    public static Parsed parse(String raw,
+                               ActionContext context) {
         return parse(raw, context, null);
     }
 
-    public static Parsed parse(String raw, ActionContext context, @Nullable String valueKey) {
+    public static Parsed parse(String raw,
+                               ActionContext context,
+                               @Nullable String valueKey) {
         String args = raw == null ? "" : raw;
         Parsed.Builder builder = new Parsed.Builder();
 
@@ -54,7 +57,10 @@ public final class ForwardNavigation {
         return builder.build();
     }
 
-    private static void applyToken(Parsed.Builder builder, String token, @Nullable String valueKey, ActionContext context) {
+    private static void applyToken(Parsed.Builder builder,
+                                   String token,
+                                   @Nullable String valueKey,
+                                   ActionContext context) {
         int sep = token.indexOf(':');
         if (sep <= 0) {
             context.logger().warning("Malformed navigation param '" + token + "'");
@@ -78,7 +84,9 @@ public final class ForwardNavigation {
         }
     }
 
-    private static void applyRestoreToken(Parsed.Builder builder, String entry, ActionContext context) {
+    private static void applyRestoreToken(Parsed.Builder builder,
+                                          String entry,
+                                          ActionContext context) {
         int sep = entry.indexOf(':');
         if (sep <= 0) {
             context.logger().warning("Malformed restore entry '" + entry + "'");
@@ -94,7 +102,10 @@ public final class ForwardNavigation {
         }
     }
 
-    private static void putDimensioned(Map<String, String> target, String kind, String rest, ActionContext context) {
+    private static void putDimensioned(Map<String, String> target,
+                                       String kind,
+                                       String rest,
+                                       ActionContext context) {
         int sep = rest.indexOf(':');
         if (sep <= 0) {
             context.logger().warning("Navigation param is missing ':<value>' in '" + kind + ":" + rest + "'");
@@ -108,7 +119,10 @@ public final class ForwardNavigation {
     // Resolution
 
     // expands placeholders in the destination gui id and resolves its target
-    public static ScreenKey resolveForwardScreen(ActionContext context, String guiId, ScreenKey currentScreen, Parsed parsed) {
+    public static ScreenKey resolveForwardScreen(ActionContext context,
+                                                 String guiId,
+                                                 ScreenKey currentScreen,
+                                                 Parsed parsed) {
         String resolvedGuiId = Placeholders.apply(context.viewer(), guiId, context.placeholders());
         UUID target = parsed.target() != null
                 ? resolveTarget(parsed.target(), currentScreen.target(), context)
@@ -117,7 +131,10 @@ public final class ForwardNavigation {
     }
 
     // resolves the destination's context field-by-field
-    public static ScreenState resolveForwardState(ActionContext context, ScreenKey destination, ScreenState sourceLive, Parsed parsed) {
+    public static ScreenState resolveForwardState(ActionContext context,
+                                                  ScreenKey destination,
+                                                  ScreenState sourceLive,
+                                                  Parsed parsed) {
         UUID viewer = context.viewer().getUniqueId();
         LockedContext locked = context.manager().lockedContext(viewer, destination);
         ScreenState last = context.manager().liveState(viewer, destination);
@@ -138,12 +155,16 @@ public final class ForwardNavigation {
     }
 
     // 'restore:<...>' pins ONLY the named fields into 'current's own locked context
-    public static void applyRestore(ActionContext context, GuiSession current, ScreenState live, Parsed parsed) {
+    public static void applyRestore(ActionContext context,
+                                    GuiSession current,
+                                    ScreenState live,
+                                    Parsed parsed) {
         if (!parsed.restoreSpecified()) {
             return;
         }
 
-        Integer page = parsed.restorePage() == null ? null
+        Integer page = parsed.restorePage() == null
+                ? null
                 : Cycle.resolvePage(live.page(), current.totalPages(), parsed.restorePage().trim(), context.logger(), "restore:<page:> block");
 
         Map<String, String> attributes = new LinkedHashMap<>();
@@ -161,7 +182,11 @@ public final class ForwardNavigation {
 
     // an explicit step wins, then a page pinned by restore:<page:...>, then the page being left. 'page:resume' swaps
     // that last fallback for the page the destination itself was last on (1 if it was never open)
-    private static int resolvePage(@Nullable String override, @Nullable Integer lockedPage, int cachedPage, int sourceLivePage, ActionContext context) {
+    private static int resolvePage(@Nullable String override,
+                                   @Nullable Integer lockedPage,
+                                   int cachedPage,
+                                   int sourceLivePage,
+                                   ActionContext context) {
         if (override != null && !override.equalsIgnoreCase("current")) {
             String step = override.trim();
             if (step.equalsIgnoreCase("resume")) {
@@ -178,7 +203,9 @@ public final class ForwardNavigation {
         return sourceLivePage;
     }
 
-    private static @Nullable Integer resolveForwardPageStep(int basePage, String step, ActionContext context) {
+    private static @Nullable Integer resolveForwardPageStep(int basePage,
+                                                            String step,
+                                                            ActionContext context) {
         return switch (step.toLowerCase(Locale.ROOT)) {
             case "first" -> 1;
             case "next" -> basePage + 1;
@@ -192,7 +219,8 @@ public final class ForwardNavigation {
         };
     }
 
-    private static @Nullable Integer parseAbsolutePage(String step, ActionContext context) {
+    private static @Nullable Integer parseAbsolutePage(String step,
+                                                       ActionContext context) {
         try {
             return Math.max(1, Integer.parseInt(step.trim()));
         } catch (NumberFormatException e) {
@@ -201,7 +229,9 @@ public final class ForwardNavigation {
         }
     }
 
-    private static @Nullable UUID resolveTarget(String override, @Nullable UUID fallback, ActionContext context) {
+    private static @Nullable UUID resolveTarget(String override,
+                                                @Nullable UUID fallback,
+                                                ActionContext context) {
         if (override.equalsIgnoreCase("current")) {
             return fallback;
         }
@@ -223,20 +253,23 @@ public final class ForwardNavigation {
 
     // Types
 
-    public record Parsed(
-            @Nullable String guiId,
-            @Nullable String page,
-            @Nullable String target,
-            boolean context,
-            boolean replace,
-            @Nullable String value,
-            Map<String, String> dimensions,
-            boolean restoreSpecified,
-            @Nullable String restorePage,
-            Map<String, String> restoreDimensions
+    public record Parsed(@Nullable String guiId,
+                         @Nullable String page,
+                         @Nullable String target,
+                         boolean context,
+                         boolean replace,
+                         @Nullable String value,
+                         Map<String, String> dimensions,
+                         boolean restoreSpecified,
+                         @Nullable String restorePage,
+                         Map<String, String> restoreDimensions
     ) {
         public boolean hasForwardParams() {
-            return guiId != null || page != null || target != null || replace || !dimensions.isEmpty();
+            return guiId != null
+                    || page != null
+                    || target != null
+                    || replace
+                    || !dimensions.isEmpty();
         }
 
         private static final class Builder {
@@ -252,7 +285,18 @@ public final class ForwardNavigation {
             final Map<String, String> restoreDimensions = new LinkedHashMap<>();
 
             Parsed build() {
-                return new Parsed(guiId, page, target, context, replace, value, dimensions, restoreSpecified, restorePage, restoreDimensions);
+                return new Parsed(
+                        guiId,
+                        page,
+                        target,
+                        context,
+                        replace,
+                        value,
+                        dimensions,
+                        restoreSpecified,
+                        restorePage,
+                        restoreDimensions
+                );
             }
         }
     }

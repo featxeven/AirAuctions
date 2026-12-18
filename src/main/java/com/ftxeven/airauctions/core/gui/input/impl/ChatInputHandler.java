@@ -23,13 +23,16 @@ public final class ChatInputHandler implements InputRegistry.Handler {
     private final Messenger messenger;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
 
-    public ChatInputHandler(InputRegistry registry, Messenger messenger) {
+    public ChatInputHandler(InputRegistry registry,
+                            Messenger messenger) {
         this.registry = registry;
         this.messenger = messenger;
     }
 
     @Override
-    public void request(ActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(ActionContext context,
+                        String inputKey,
+                        Consumer<String> onSubmit) {
         ChatInputConfig.Context resolved = registry.chat().context(inputKey).orElse(null);
         if (resolved == null) {
             context.logger().warning("[chat input] Unknown context '" + inputKey + "' requested by item '"
@@ -63,7 +66,8 @@ public final class ChatInputHandler implements InputRegistry.Handler {
         pending.remove(uuid);
     }
 
-    private void resolve(Pending request, String message) {
+    private void resolve(Pending request,
+                         String message) {
         if (message.equalsIgnoreCase(request.resolved().cancelKey())) {
             cancel(request.context(), request.resolved().onCancel());
         } else {
@@ -71,7 +75,8 @@ public final class ChatInputHandler implements InputRegistry.Handler {
         }
     }
 
-    private void cancel(ActionContext context, CancelBehavior behavior) {
+    private void cancel(ActionContext context,
+                        CancelBehavior behavior) {
         if (behavior == CancelBehavior.BACK) {
             context.manager().resume(context.viewer());
         } else {
@@ -79,5 +84,7 @@ public final class ChatInputHandler implements InputRegistry.Handler {
         }
     }
 
-    private record Pending(ActionContext context, ChatInputConfig.Context resolved, Consumer<String> onSubmit) {}
+    private record Pending(ActionContext context,
+                           ChatInputConfig.Context resolved,
+                           Consumer<String> onSubmit) {}
 }

@@ -36,7 +36,9 @@ public final class SignInputHandler implements InputRegistry.Handler {
     }
 
     @Override
-    public void request(ActionContext context, String inputKey, Consumer<String> onSubmit) {
+    public void request(ActionContext context,
+                        String inputKey,
+                        Consumer<String> onSubmit) {
         SignInputConfig.Context resolved = registry.sign().context(inputKey).orElse(null);
         if (resolved == null) {
             context.logger().warning("[sign input] Unknown context '" + inputKey + "' requested by item '"
@@ -63,7 +65,9 @@ public final class SignInputHandler implements InputRegistry.Handler {
 
     // Sign construction
 
-    private void openEditor(Player viewer, SignInputConfig.Context resolved, Map<String, String> placeholders) {
+    private void openEditor(Player viewer,
+                            SignInputConfig.Context resolved,
+                            Map<String, String> placeholders) {
         Location location = viewer.getLocation();
 
         BlockData blockData = SIGN_MATERIAL.createBlockData();
@@ -75,7 +79,10 @@ public final class SignInputHandler implements InputRegistry.Handler {
         viewer.openVirtualSign(location, Side.FRONT);
     }
 
-    private void applyLines(Player viewer, Sign sign, SignInputConfig.Context resolved, Map<String, String> placeholders) {
+    private void applyLines(Player viewer,
+                            Sign sign,
+                            SignInputConfig.Context resolved,
+                            Map<String, String> placeholders) {
         SignSide front = sign.getSide(Side.FRONT);
         for (Map.Entry<Integer, String> entry : resolved.lines().entrySet()) {
             int line = entry.getKey();
@@ -111,5 +118,7 @@ public final class SignInputHandler implements InputRegistry.Handler {
         return component == null ? "" : PlainTextComponentSerializer.plainText().serialize(component).trim();
     }
 
-    private record Pending(ActionContext context, SignInputConfig.Context resolved, Consumer<String> onSubmit) {}
+    private record Pending(ActionContext context,
+                           SignInputConfig.Context resolved,
+                           Consumer<String> onSubmit) {}
 }

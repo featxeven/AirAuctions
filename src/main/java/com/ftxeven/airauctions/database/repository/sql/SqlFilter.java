@@ -7,7 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 
-// accumulates "column = ?" style conditions for a dynamic WHERE clause
+// Accumulates "column = ?" style conditions for a dynamic WHERE clause
 // Any null/blank value is silently skipped
 final class SqlFilter {
 
@@ -19,46 +19,62 @@ final class SqlFilter {
             conditions.add(column + " = ?");
             params.add(value);
         }
+
         return this;
     }
 
-    SqlFilter eqEither(String columnA, String columnB, Object value) {
+    SqlFilter eqEither(String columnA,
+                       String columnB,
+                       Object value) {
         if (value != null) {
             conditions.add("(" + columnA + " = ? OR " + columnB + " = ?)");
             params.add(value);
             params.add(value);
         }
+
         return this;
     }
 
-    SqlFilter like(String column, String value) {
+    SqlFilter like(String column,
+                   String value) {
         if (value != null && !value.isBlank()) {
             conditions.add(column + " LIKE ? ESCAPE '\\'");
             params.add("%" + escapeLike(value) + "%");
         }
+
         return this;
     }
 
-    SqlFilter in(String column, Collection<String> values) {
+    SqlFilter in(String column,
+                 Collection<String> values) {
         if (values == null || values.isEmpty()) {
             return this;
         }
-        String placeholders = values.stream().map(v -> "?").collect(Collectors.joining(", "));
+
+        String placeholders = values.stream()
+                .map(v -> "?")
+                .collect(Collectors.joining(", "));
+
         conditions.add(column + " IN (" + placeholders + ")");
         params.addAll(values);
+
         return this;
     }
 
-    SqlFilter gt(String column, Object value) {
+    SqlFilter gt(String column,
+                 Object value) {
         if (value != null) {
             conditions.add(column + " > ?");
             params.add(value);
         }
+
         return this;
     }
 
     String whereClause() {
-        return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+        return conditions.isEmpty()
+                ? ""
+                : " WHERE " + String.join(" AND ", conditions);
     }
 
     List<Object> params() {
@@ -72,6 +88,8 @@ final class SqlFilter {
     }
 
     private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }

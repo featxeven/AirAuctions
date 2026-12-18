@@ -15,7 +15,9 @@ public final class ActiveGui extends ListingGridGui {
     public static final String SELF_ID = "player/active";
     public static final String TARGET_ID = "target/active";
 
-    public ActiveGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis) {
+    public ActiveGui(ServiceManager services,
+                     ConfigManager configs,
+                     ListingGuiManager guis) {
         super(services, configs, guis);
     }
 
@@ -30,16 +32,22 @@ public final class ActiveGui extends ListingGridGui {
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         super.prepare(viewer, session);
 
         UUID owner = owner(viewer, session);
         Set<ListingScope> drawn = scopes(session);
+
         for (ListingScope scope : ListingScope.values()) {
             if (scope == ListingScope.ACTIVE) {
                 continue;
             }
-            int count = owner != null && drawn.contains(scope) ? services.listings().count(owner, scope) : 0;
+
+            int count = owner != null && drawn.contains(scope)
+                    ? services.listings().count(owner, scope)
+                    : 0;
+
             session.placeholders().put(slotKind(scope) + "_listings", String.valueOf(count));
         }
     }

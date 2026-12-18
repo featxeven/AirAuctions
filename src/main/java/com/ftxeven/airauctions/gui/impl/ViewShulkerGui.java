@@ -8,7 +8,9 @@ public final class ViewShulkerGui extends ListingPreviewGui {
 
     public static final String ID = "browsing/view_shulker";
 
-    public ViewShulkerGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis) {
+    public ViewShulkerGui(ServiceManager services,
+                          ConfigManager configs,
+                          ListingGuiManager guis) {
         super(services, configs, guis);
     }
 }

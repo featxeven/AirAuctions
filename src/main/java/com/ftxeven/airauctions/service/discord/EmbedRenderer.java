@@ -17,12 +17,14 @@ final class EmbedRenderer {
         this.messenger = messenger;
     }
 
-    JsonObject payload(ExpansionsConfig.DiscordEvent event, Map<String, String> placeholders) {
+    JsonObject payload(ExpansionsConfig.DiscordEvent event,
+                       Map<String, String> placeholders) {
         JsonObject embed = new JsonObject();
 
         putIfPresent(embed, "title", resolve(event.title(), placeholders));
         putIfPresent(embed, "url", resolve(event.titleUrl(), placeholders));
         putIfPresent(embed, "description", resolve(event.description(), placeholders));
+
         if (event.color() != 0) {
             embed.addProperty("color", event.color());
         }
@@ -64,11 +66,13 @@ final class EmbedRenderer {
         return body;
     }
 
-    private JsonObject author(ExpansionsConfig.Author author, Map<String, String> placeholders) {
+    private JsonObject author(ExpansionsConfig.Author author,
+                              Map<String, String> placeholders) {
         String name = resolve(author.name(), placeholders);
         if (name == null) {
             return null;
         }
+
         JsonObject json = new JsonObject();
         json.addProperty("name", name);
         putIfPresent(json, "icon_url", resolve(author.iconUrl(), placeholders));
@@ -76,24 +80,28 @@ final class EmbedRenderer {
         return json;
     }
 
-    private JsonObject footer(ExpansionsConfig.Footer footer, Map<String, String> placeholders) {
+    private JsonObject footer(ExpansionsConfig.Footer footer,
+                              Map<String, String> placeholders) {
         String text = resolve(footer.text(), placeholders);
         if (text == null) {
             return null;
         }
+
         JsonObject json = new JsonObject();
         json.addProperty("text", text);
         putIfPresent(json, "icon_url", resolve(footer.iconUrl(), placeholders));
         return json;
     }
 
-    private JsonArray fields(List<ExpansionsConfig.EmbedField> configured, Map<String, String> placeholders) {
+    private JsonArray fields(List<ExpansionsConfig.EmbedField> configured,
+                             Map<String, String> placeholders) {
         JsonArray fields = new JsonArray();
         for (ExpansionsConfig.EmbedField field : configured) {
             String value = resolve(field.value(), placeholders);
             if (value == null) {
                 continue;
             }
+
             String name = resolve(field.name(), placeholders);
             JsonObject json = new JsonObject();
             json.addProperty("name", name != null ? name : "\u200B");
@@ -101,6 +109,7 @@ final class EmbedRenderer {
             json.addProperty("inline", field.inline());
             fields.add(json);
         }
+
         return fields;
     }
 
@@ -108,21 +117,26 @@ final class EmbedRenderer {
         if (url == null) {
             return null;
         }
+
         JsonObject json = new JsonObject();
         json.addProperty("url", url);
         return json;
     }
 
-    private static void putIfPresent(JsonObject json, String key, String value) {
+    private static void putIfPresent(JsonObject json,
+                                     String key,
+                                     String value) {
         if (value != null) {
             json.addProperty(key, value);
         }
     }
 
-    private String resolve(String raw, Map<String, String> placeholders) {
+    private String resolve(String raw,
+                           Map<String, String> placeholders) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
+
         String rendered = messenger.plain(raw, placeholders);
         return rendered.isEmpty() ? null : rendered;
     }

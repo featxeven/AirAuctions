@@ -25,7 +25,8 @@ public final class SqlHistoryRepository implements HistoryRepository {
     private final String table;
     private final String bidEntriesTable;
 
-    public SqlHistoryRepository(DataSource dataSource, String tablePrefix) {
+    public SqlHistoryRepository(DataSource dataSource,
+                                String tablePrefix) {
         this.dataSource = dataSource;
         this.table = tablePrefix + "history";
         this.bidEntriesTable = tablePrefix + "history_bid_entries";
@@ -48,9 +49,11 @@ public final class SqlHistoryRepository implements HistoryRepository {
                 + " LIMIT ? OFFSET ?";
 
         List<HistoryEntry> items = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             filter.bind(statement);
+
             int paramCount = filter.params().size();
             statement.setInt(paramCount + 1, query.pageSize());
             statement.setInt(paramCount + 2, (page - 1) * query.pageSize());
@@ -69,9 +72,27 @@ public final class SqlHistoryRepository implements HistoryRepository {
 
     @Override
     public FacetCounts facets(HistoryQuery query) {
-        Map<String, Long> byCategory = SqlAggregates.countBy(dataSource, table, "category", buildFilter(query.withoutCategory()));
-        Map<String, Long> byEconomy = SqlAggregates.countBy(dataSource, table, "economy", buildFilter(query.withoutEconomy()));
-        Map<String, Long> byListingType = SqlAggregates.countBy(dataSource, table, "listing_type", buildFilter(query.withoutListingType()));
+        Map<String, Long> byCategory = SqlAggregates.countBy(
+                dataSource,
+                table,
+                "category",
+                buildFilter(query.withoutCategory())
+        );
+
+        Map<String, Long> byEconomy = SqlAggregates.countBy(
+                dataSource,
+                table,
+                "economy",
+                buildFilter(query.withoutEconomy())
+        );
+
+        Map<String, Long> byListingType = SqlAggregates.countBy(
+                dataSource,
+                table,
+                "listing_type",
+                buildFilter(query.withoutListingType())
+        );
+
         return FacetCounts.of(byCategory, byEconomy, byListingType);
     }
 
@@ -80,17 +101,23 @@ public final class SqlHistoryRepository implements HistoryRepository {
         try (Connection connection = dataSource.getConnection()) {
             insertEntry(connection, auction);
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not append history entry for listing " + auction.info().id(), e);
+            throw new IllegalStateException(
+                    "Could not append history entry for listing " + auction.info().id(),
+                    e
+            );
         }
     }
 
     @Override
-    public void append(HistoryEntry.Bid bid, List<BidEntry> bidEntries) {
+    public void append(HistoryEntry.Bid bid,
+                       List<BidEntry> bidEntries) {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try {
                 long entryId = insertEntry(connection, bid);
                 insertBidEntries(connection, entryId, bidEntries);
+
                 connection.commit();
             } catch (SQLException e) {
                 connection.rollback();
@@ -99,49 +126,69 @@ public final class SqlHistoryRepository implements HistoryRepository {
                 connection.setAutoCommit(true);
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not append history entry for listing " + bid.info().id(), e);
+            throw new IllegalStateException(
+                    "Could not append history entry for listing " + bid.info().id(),
+                    e
+            );
         }
     }
 
     @Override
-    public Optional<HistoryEntry> find(String listingId, Instant completedAt) {
-        String sql = "SELECT * FROM " + table + " WHERE listing_id = ? AND completed_at = ?";
+    public Optional<HistoryEntry> find(String listingId,
+                                       Instant completedAt) {
+        String sql = "SELECT * FROM " + table
+                + " WHERE listing_id = ? AND completed_at = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, listingId);
             statement.setLong(2, completedAt.toEpochMilli());
+
             try (ResultSet result = statement.executeQuery()) {
-                return result.next() ? Optional.of(mapEntry(result)) : Optional.empty();
+                return result.next()
+                        ? Optional.of(mapEntry(result))
+                        : Optional.empty();
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not load history entry for listing " + listingId, e);
+            throw new IllegalStateException(
+                    "Could not load history entry for listing " + listingId,
+                    e
+            );
         }
     }
 
     @Override
-    public List<BidEntry> bidEntries(String listingId, Instant completedAt) {
+    public List<BidEntry> bidEntries(String listingId,
+                                     Instant completedAt) {
         String sql = "SELECT e.bidder, e.offer, e.total_offers FROM " + bidEntriesTable + " e"
                 + " JOIN " + table + " h ON h.entry_id = e.entry_id"
                 + " WHERE h.listing_id = ? AND h.completed_at = ?"
                 + " ORDER BY e.offer DESC";
 
         List<BidEntry> entries = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, listingId);
             statement.setLong(2, completedAt.toEpochMilli());
+
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     entries.add(SqlBidEntries.read(result));
                 }
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not load bid entries of the history entry for listing " + listingId, e);
+            throw new IllegalStateException(
+                    "Could not load bid entries of the history entry for listing " + listingId,
+                    e
+            );
         }
+
         return entries;
     }
 
-    // a trimmed or deleted row takes its bid ledger with it (ON DELETE CASCADE)
+    // A trimmed or deleted row takes its bid ledger with it (ON DELETE CASCADE)
+
     @Override
     public void trim(UUID player, int maxEntries) {
         if (maxEntries <= 0) {
@@ -162,6 +209,7 @@ public final class SqlHistoryRepository implements HistoryRepository {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             String uuid = player.toString();
+
             statement.setString(1, uuid);
             statement.setString(2, uuid);
             statement.setInt(3, maxEntries);
@@ -172,46 +220,73 @@ public final class SqlHistoryRepository implements HistoryRepository {
     }
 
     @Override
-    public Map<String, Double> sumForPlayer(UUID player, TransactionKind kind, @Nullable Instant since) {
+    public Map<String, Double> sumForPlayer(UUID player,
+                                            TransactionKind kind,
+                                            @Nullable Instant since) {
         String roleColumn = kind == TransactionKind.EARNED ? "seller" : "buyer";
-        return sum(roleColumn + " = ?", List.of(player.toString()), kind == TransactionKind.EARNED, since);
+
+        return sum(
+                roleColumn + " = ?",
+                List.of(player.toString()),
+                kind == TransactionKind.EARNED,
+                since
+        );
     }
 
     @Override
     public Map<String, Double> sumGlobalVolume(@Nullable Instant since) {
-        return sum(null, List.of(), false, since);
+        return sum(
+                null,
+                List.of(), 
+                false,
+                since);
     }
 
-    private Map<String, Double> sum(@Nullable String roleClause, List<Object> roleParams, boolean subtractTax, @Nullable Instant since) {
+    private Map<String, Double> sum(@Nullable String roleClause,
+                                    List<Object> roleParams,
+                                    boolean subtractTax,
+                                    @Nullable Instant since) {
         String valueExpr = "COALESCE(price, final_price)" + (subtractTax ? " - tax" : "");
 
         List<String> conditions = new ArrayList<>();
         List<Object> params = new ArrayList<>(roleParams);
+
         if (roleClause != null) {
             conditions.add(roleClause);
         }
+
         if (since != null) {
             conditions.add("completed_at >= ?");
             params.add(since.toEpochMilli());
         }
-        String where = conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
 
-        String sql = "SELECT economy, SUM(" + valueExpr + ") AS total FROM " + table + where + " GROUP BY economy";
+        String where = conditions.isEmpty()
+                ? ""
+                : " WHERE " + String.join(" AND ", conditions);
+
+        String sql = "SELECT economy, SUM(" + valueExpr + ") AS total FROM " + table
+                + where + " GROUP BY economy";
 
         Map<String, Double> totals = new LinkedHashMap<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < params.size(); i++) {
                 statement.setObject(i + 1, params.get(i));
             }
+
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-                    totals.put(result.getString("economy"), result.getDouble("total"));
+                    totals.put(
+                            result.getString("economy"),
+                            result.getDouble("total")
+                    );
                 }
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Could not sum history transactions", e);
         }
+
         return totals;
     }
 
@@ -220,15 +295,20 @@ public final class SqlHistoryRepository implements HistoryRepository {
         if (sellers.isEmpty()) {
             return 0;
         }
+
         List<String> ids = sellers.stream().map(UUID::toString).toList();
-        String placeholders = ids.stream().map(u -> "?").collect(Collectors.joining(", "));
+        String placeholders = ids.stream()
+                .map(u -> "?")
+                .collect(Collectors.joining(", "));
 
         String sql = "DELETE FROM " + table + " WHERE seller IN (" + placeholders + ")";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < ids.size(); i++) {
                 statement.setString(i + 1, ids.get(i));
             }
+
             return statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not bulk-delete history by seller", e);
@@ -237,21 +317,29 @@ public final class SqlHistoryRepository implements HistoryRepository {
 
     @Override
     public int resyncMetadata(ListingMetadataResolver resolver) {
-        return SqlMetadataResync.run(dataSource, table, "entry_id", resolver);
+        return SqlMetadataResync.run(
+                dataSource,
+                table,
+                "entry_id",
+                resolver
+        );
     }
 
     // Query building
 
     private SqlFilter buildFilter(HistoryQuery query) {
         SqlFilter filter = new SqlFilter();
+
         if (query.player() != null) {
             String uuid = query.player().toString();
+
             switch (query.role()) {
                 case SELLER -> filter.eq("seller", uuid);
                 case BUYER -> filter.eq("buyer", uuid);
                 case EITHER -> filter.eqEither("seller", "buyer", uuid);
             }
         }
+
         return filter
                 .eq("listing_type", query.listingType() != null ? query.listingType().name() : null)
                 .eq("category", query.category())
@@ -259,8 +347,9 @@ public final class SqlHistoryRepository implements HistoryRepository {
                 .like("search_name", query.search());
     }
 
-    // auctions only populate "price", bids only populate "final_price" - COALESCE picks
+    // Auctions only populate "price", bids only populate "final_price" - COALESCE picks
     // whichever one this row actually has
+
     private String sortColumn(ListingSort sort) {
         return switch (sort) {
             case NEWEST, OLDEST -> "completed_at";
@@ -276,15 +365,20 @@ public final class SqlHistoryRepository implements HistoryRepository {
 
     // Append
 
-    // returns the generated entry_id, which the ledger rows of a bid hang off
-    private long insertEntry(Connection connection, HistoryEntry entry) throws SQLException {
+    // Returns the generated entry_id, which the ledger rows of a bid hang off
+    private long insertEntry(Connection connection,
+                             HistoryEntry entry) throws SQLException {
         HistoryEntry.Info info = entry.info();
+
         String sql = "INSERT INTO " + table
                 + " (listing_id, listing_type, seller, buyer, item, amount, economy, fee, tax, "
                 + "category, search_name, created_at, completed_at, price, starting_price, final_price, total_bidders) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-        try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement statement = connection.prepareStatement(
+                sql,
+                Statement.RETURN_GENERATED_KEYS
+        )) {
             statement.setString(1, info.id());
             statement.setString(2, entry.type().name());
             statement.setString(3, info.seller().toString());
@@ -313,22 +407,31 @@ public final class SqlHistoryRepository implements HistoryRepository {
                     statement.setInt(17, bid.totalBidders());
                 }
             }
+
             statement.executeUpdate();
 
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 if (!keys.next()) {
-                    throw new SQLException("No generated key returned for the history entry of listing " + info.id());
+                    throw new SQLException(
+                            "No generated key returned for the history entry of listing " + info.id()
+                    );
                 }
+
                 return keys.getLong(1);
             }
         }
     }
 
-    private void insertBidEntries(Connection connection, long entryId, List<BidEntry> bidEntries) throws SQLException {
+    private void insertBidEntries(Connection connection,
+                                  long entryId,
+                                  List<BidEntry> bidEntries) throws SQLException {
         if (bidEntries.isEmpty()) {
             return;
         }
-        String sql = "INSERT INTO " + bidEntriesTable + " (entry_id, bidder, offer, total_offers) VALUES (?, ?, ?, ?)";
+
+        String sql = "INSERT INTO " + bidEntriesTable
+                + " (entry_id, bidder, offer, total_offers) VALUES (?, ?, ?, ?)";
+
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (BidEntry entry : bidEntries) {
                 statement.setLong(1, entryId);
@@ -337,6 +440,7 @@ public final class SqlHistoryRepository implements HistoryRepository {
                 statement.setInt(4, entry.totalOffers());
                 statement.addBatch();
             }
+
             statement.executeBatch();
         }
     }
@@ -349,8 +453,13 @@ public final class SqlHistoryRepository implements HistoryRepository {
         if ("AUCTION".equals(rs.getString("listing_type"))) {
             return new HistoryEntry.Auction(info, rs.getDouble("price"));
         }
-        return new HistoryEntry.Bid(info, rs.getDouble("starting_price"), rs.getDouble("final_price"),
-                rs.getInt("total_bidders"));
+
+        return new HistoryEntry.Bid(
+                info,
+                rs.getDouble("starting_price"),
+                rs.getDouble("final_price"),
+                rs.getInt("total_bidders")
+        );
     }
 
     private HistoryEntry.Info mapInfo(ResultSet rs) throws SQLException {

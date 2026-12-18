@@ -14,7 +14,9 @@ public final class GlobalGui extends ListingGridGui {
 
     public static final String ID = "browsing/global";
 
-    public GlobalGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis) {
+    public GlobalGui(ServiceManager services,
+                     ConfigManager configs,
+                     ListingGuiManager guis) {
         super(services, configs, guis);
     }
 
@@ -24,7 +26,8 @@ public final class GlobalGui extends ListingGridGui {
     }
 
     @Override
-    protected @Nullable UUID owner(Player viewer, GuiSession session) {
+    protected @Nullable UUID owner(Player viewer,
+                                   GuiSession session) {
         return null;
     }
 }

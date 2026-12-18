@@ -14,13 +14,17 @@ public final class PlaceBidAction extends TargetedListingAction {
 
     private final GuiManager guis;
 
-    public PlaceBidAction(ServiceManager services, ConfigManager configs, GuiManager guis) {
+    public PlaceBidAction(ServiceManager services,
+                          ConfigManager configs,
+                          GuiManager guis) {
         super(services, configs);
         this.guis = guis;
     }
 
     @Override
-    protected void perform(ActionContext context, Listing listing, String args) {
+    protected void perform(ActionContext context,
+                           Listing listing,
+                           String args) {
         if (!(listing instanceof Listing.Bid bid) || services.listings().resolveScope(listing).isEmpty()) {
             notifyUnavailable(context, configs);
             return;
@@ -37,9 +41,17 @@ public final class PlaceBidAction extends TargetedListingAction {
         }
     }
 
-    private void requestTypedBid(ActionContext context, Listing.Bid bid) {
-        AmountEditor editor = AmountEditor.bid(() -> bid, () -> services.economy().get(bid.info().economy()).orElse(null),
-                services.bids(), services.economy(), configs, context.messenger());
+    private void requestTypedBid(ActionContext context,
+                                 Listing.Bid bid) {
+        AmountEditor editor = AmountEditor.bid(
+                () -> bid,
+                () -> services.economy().get(bid.info().economy()).orElse(null),
+                services.bids(),
+                services.economy(),
+                configs,
+                context.messenger()
+        );
+
         context.manager().input().request(context, editor.inputContext(), raw -> {
             editor.applyTyped(context.viewer(), raw);
             context.manager().resume(context.viewer());

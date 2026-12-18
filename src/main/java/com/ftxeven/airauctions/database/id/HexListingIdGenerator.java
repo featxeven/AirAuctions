@@ -16,9 +16,11 @@ public final class HexListingIdGenerator implements ListingIdGenerator {
     @Override
     public String next() {
         char[] id = new char[length];
+
         for (int i = 0; i < length; i++) {
             id[i] = ALPHABET[RANDOM.nextInt(ALPHABET.length)];
         }
+
         return new String(id);
     }
 }

@@ -14,17 +14,21 @@ public final class AliasExpander {
     private final Map<String, String> aliases;
     private final Logger logger;
 
-    public AliasExpander(Map<String, String> aliases, Logger logger) {
+    public AliasExpander(Map<String, String> aliases,
+                         Logger logger) {
         this.aliases = aliases;
         this.logger = logger;
     }
 
-    public String expand(String text, String context) {
+    public String expand(String text,
+                         String context) {
         if (text.indexOf('$') < 0) {
             return text;
         }
+
         Matcher matcher = ALIAS.matcher(text);
         StringBuilder result = new StringBuilder();
+
         while (matcher.find()) {
             String name = matcher.group(1);
             String value = aliases.get(name);
@@ -34,11 +38,14 @@ public final class AliasExpander {
             }
             matcher.appendReplacement(result, Matcher.quoteReplacement(value));
         }
+
         matcher.appendTail(result);
+
         return result.toString();
     }
 
-    public List<String> expandAll(List<String> lines, String context) {
+    public List<String> expandAll(List<String> lines,
+                                  String context) {
         List<String> expanded = new ArrayList<>(lines.size());
         for (String line : lines) {
             expanded.add(expand(line, context));

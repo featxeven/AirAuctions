@@ -22,18 +22,24 @@ public final class ConfirmGui extends BaseGui {
 
     public static final String ATTR_RECLAIM_KIND = "confirm-reclaim-kind";
 
-    public ConfirmGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis) {
+    public ConfirmGui(ServiceManager services,
+                      ConfigManager configs,
+                      ListingGuiManager guis) {
         super(services, configs, guis);
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         ReclaimService.ReclaimKind kind = session.attribute(ATTR_RECLAIM_KIND, ReclaimService.ReclaimKind.class);
+
         if (kind != null) {
             ListingQuery query = session.attribute(ReclaimAllAction.ATTR_QUERY, ListingQuery.class);
+
             if (query == null) {
                 query = ListingQuery.owned(viewer.getUniqueId(), kind.scope());
             }
+
             session.flagResolver(guis.flags().forBulkReclaim(viewer, kind, query));
             return;
         }
@@ -42,18 +48,28 @@ public final class ConfirmGui extends BaseGui {
     }
 
     @Override
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         Listing listing = targetListing(session);
         ListingScope scope = targetScope(session);
+
         if (listing == null || scope == null) {
             return;
         }
+
         LayoutConfig.ListingRender render = listingRender(session, scope);
+
         if (render == null) {
             return;
         }
 
-        drawFeaturedEntry(viewer, session, render.forType(null), listing.displayItem(),
-                guis.placeholders().forListing(listing), guis.flags().forListing(viewer, scope, listing));
+        drawFeaturedEntry(
+                viewer,
+                session,
+                render.forType(null),
+                listing.displayItem(),
+                guis.placeholders().forListing(listing),
+                guis.flags().forListing(viewer, scope, listing)
+        );
     }
 }

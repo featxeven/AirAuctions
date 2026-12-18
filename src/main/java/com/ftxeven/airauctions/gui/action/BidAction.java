@@ -11,20 +11,27 @@ public final class BidAction extends TargetedListingAction {
 
     public static final String ATTR_OFFER = "bid-offer";
 
-    public BidAction(ServiceManager services, ConfigManager configs) {
+    public BidAction(ServiceManager services,
+                     ConfigManager configs) {
         super(services, configs);
     }
 
     @Override
-    protected void perform(ActionContext context, Listing listing, String args) {
+    protected void perform(ActionContext context,
+                           Listing listing,
+                           String args) {
         if (!(listing instanceof Listing.Bid bid)) {
             return;
         }
 
         Double selected = context.session().attribute(ATTR_OFFER, Double.class);
-        double offer = selected != null ? selected : services.bids().nextOfferBounds(bid).min();
+        double offer = selected != null
+                ? selected
+                : services.bids().nextOfferBounds(bid).min();
 
-        ActionResult<BidService.PlaceBidSuccess> result = services.bids().placeBid(context.viewer(), bid, offer);
+        ActionResult<BidService.PlaceBidSuccess> result =
+                services.bids().placeBid(context.viewer(), bid, offer);
+
         if (result instanceof ActionResult.Denied<BidService.PlaceBidSuccess> denied) {
             notifyDenied(context, configs, denied);
         }

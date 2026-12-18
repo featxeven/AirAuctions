@@ -28,7 +28,9 @@ public final class HistoryService {
     private final WriteBehind writes;
     private final ConfigManager configs;
 
-    public HistoryService(DatabaseManager database, CacheManager cacheManager, ConfigManager configs) {
+    public HistoryService(DatabaseManager database,
+                          CacheManager cacheManager,
+                          ConfigManager configs) {
         this.database = database;
         this.cache = cacheManager.history();
         this.writes = cacheManager.writes();
@@ -43,14 +45,19 @@ public final class HistoryService {
         return cache.queryFacets(query, () -> database.history().facets(query));
     }
 
-    public Optional<HistoryEntry> find(String listingId, Instant completedAt) {
+    public Optional<HistoryEntry> find(String listingId,
+                                       Instant completedAt) {
         return cache.entry(listingId, completedAt, () -> database.history().find(listingId, completedAt));
     }
 
     // the final ledger of a concluded bid, highest offer first
-    public PageResult<BidEntry> bidEntries(HistoryEntry.Bid entry, int page, int pageSize) {
+    public PageResult<BidEntry> bidEntries(HistoryEntry.Bid entry,
+                                           int page,
+                                           int pageSize) {
         HistoryEntry.Info info = entry.info();
-        List<BidEntry> ledger = cache.ledger(info.id(), info.completedAt(),
+        List<BidEntry> ledger = cache.ledger(
+                info.id(),
+                info.completedAt(),
                 () -> database.history().bidEntries(info.id(), info.completedAt()));
         return PageResult.of(ledger, page, pageSize);
     }
@@ -60,11 +67,13 @@ public final class HistoryService {
     }
 
     // a bid is only ever recorded together with its ledger
-    public void record(HistoryEntry.Bid bid, List<BidEntry> bidEntries) {
+    public void record(HistoryEntry.Bid bid,
+                       List<BidEntry> bidEntries) {
         persist(bid.info(), () -> database.history().append(bid, bidEntries));
     }
 
-    private void persist(HistoryEntry.Info info, Runnable append) {
+    private void persist(HistoryEntry.Info info,
+                         Runnable append) {
         writes.append(() -> {
             append.run();
             cache.invalidateAll();
@@ -77,16 +86,19 @@ public final class HistoryService {
                 if (!info.buyer().equals(info.seller())) {
                     database.history().trim(info.buyer(), maxHistory);
                 }
+
                 cache.invalidateAll();
             });
         }
     }
 
-    public Map<String, Double> spent(UUID player, @Nullable Instant since) {
+    public Map<String, Double> spent(UUID player,
+                                     @Nullable Instant since) {
         return database.history().sumForPlayer(player, TransactionKind.SPENT, since);
     }
 
-    public Map<String, Double> earned(UUID player, @Nullable Instant since) {
+    public Map<String, Double> earned(UUID player,
+                                      @Nullable Instant since) {
         return database.history().sumForPlayer(player, TransactionKind.EARNED, since);
     }
 
@@ -99,6 +111,7 @@ public final class HistoryService {
         if (updated > 0) {
             cache.invalidateAll();
         }
+
         return updated;
     }
 
@@ -107,6 +120,7 @@ public final class HistoryService {
         if (removed > 0) {
             cache.invalidateAll();
         }
+
         return removed;
     }
 }

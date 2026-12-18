@@ -14,11 +14,26 @@ import java.util.Random;
 final class ItemPool {
 
     private static final List<Material> FALLBACK = List.of(
-            Material.DIAMOND, Material.DIAMOND_SWORD, Material.DIAMOND_PICKAXE, Material.NETHERITE_INGOT,
-            Material.IRON_INGOT, Material.GOLD_INGOT, Material.EMERALD, Material.ENCHANTED_BOOK,
-            Material.ELYTRA, Material.TOTEM_OF_UNDYING, Material.NETHER_STAR, Material.OAK_LOG,
-            Material.COBBLESTONE, Material.STONE_BRICKS, Material.BREAD, Material.GOLDEN_APPLE,
-            Material.ENDER_PEARL, Material.BLAZE_ROD, Material.EXPERIENCE_BOTTLE, Material.SADDLE
+            Material.DIAMOND,
+            Material.DIAMOND_SWORD,
+            Material.DIAMOND_PICKAXE,
+            Material.NETHERITE_INGOT,
+            Material.IRON_INGOT,
+            Material.GOLD_INGOT,
+            Material.EMERALD,
+            Material.ENCHANTED_BOOK,
+            Material.ELYTRA,
+            Material.TOTEM_OF_UNDYING,
+            Material.NETHER_STAR,
+            Material.OAK_LOG,
+            Material.COBBLESTONE,
+            Material.STONE_BRICKS,
+            Material.BREAD,
+            Material.GOLDEN_APPLE,
+            Material.ENDER_PEARL,
+            Material.BLAZE_ROD,
+            Material.EXPERIENCE_BOTTLE,
+            Material.SADDLE
     );
 
     private final List<Material> pool;
@@ -37,6 +52,7 @@ final class ItemPool {
                 }
             }
         }
+
         return found.isEmpty() ? FALLBACK : found;
     }
 
@@ -51,6 +67,7 @@ final class ItemPool {
                 item.setItemMeta(meta);
             }
         }
+
         return item;
     }
 }

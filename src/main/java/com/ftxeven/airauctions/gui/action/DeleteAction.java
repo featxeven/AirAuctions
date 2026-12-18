@@ -16,9 +16,12 @@ public final class DeleteAction extends TargetedListingAction {
     }
 
     @Override
-    protected void perform(ActionContext context, Listing listing, String args) {
+    protected void perform(ActionContext context,
+                           Listing listing,
+                           String args) {
         Player admin = context.viewer();
         Eligibility eligibility = eligibleToDelete(admin);
+
         if (eligibility instanceof Eligibility.Denied denied) {
             notifyDenied(context, configs, denied);
             return;
@@ -31,6 +34,8 @@ public final class DeleteAction extends TargetedListingAction {
     }
 
     public static Eligibility eligibleToDelete(Player admin) {
-        return admin.hasPermission(PERMISSION) ? Eligibility.eligible() : Eligibility.denied("errors.item.unavailable");
+        return admin.hasPermission(PERMISSION)
+                ? Eligibility.eligible()
+                : Eligibility.denied("errors.item.unavailable");
     }
 }

@@ -15,14 +15,15 @@ import java.util.Map;
 
 /**
  * Shared shape behind actions that open a {@link ListingPreviewGui} for a specific listing or
- * history entry
+ * history entry.
  */
 public abstract class PreviewAction implements ActionRegistry.Handler {
 
     protected final ServiceManager services;
     protected final ConfigManager configs;
 
-    protected PreviewAction(ServiceManager services, ConfigManager configs) {
+    protected PreviewAction(ServiceManager services,
+                            ConfigManager configs) {
         this.services = services;
         this.configs = configs;
     }
@@ -34,7 +35,8 @@ public abstract class PreviewAction implements ActionRegistry.Handler {
     protected abstract boolean applies(HistoryEntry entry);
 
     @Override
-    public final void execute(ActionContext context, String args) {
+    public final void execute(ActionContext context,
+                              String args) {
         Map<String, String> placeholders = context.placeholders();
         String completedAtRaw = placeholders.get("completed_at");
 
@@ -54,19 +56,24 @@ public abstract class PreviewAction implements ActionRegistry.Handler {
         if (id == null) {
             return null;
         }
+
         Listing listing = services.listings().find(id).orElse(null);
+
         if (listing == null || !applies(listing)) {
             return null;
         }
+
         return Map.of(BaseGui.ATTR_LISTING_ID, id);
     }
 
-    private @Nullable Map<String, Object> resolveHistory(@Nullable String id, String completedAtRaw) {
+    private @Nullable Map<String, Object> resolveHistory(@Nullable String id,
+                                                         String completedAtRaw) {
         if (id == null) {
             return null;
         }
 
         Instant completedAt;
+
         try {
             completedAt = Instant.ofEpochMilli(Long.parseLong(completedAtRaw));
         } catch (NumberFormatException e) {
@@ -74,11 +81,14 @@ public abstract class PreviewAction implements ActionRegistry.Handler {
         }
 
         HistoryEntry entry = services.history().find(id, completedAt).orElse(null);
+
         if (entry == null || !applies(entry)) {
             return null;
         }
+
         return Map.of(
                 ListingPreviewGui.ATTR_HISTORY_ID, id,
-                ListingPreviewGui.ATTR_HISTORY_COMPLETED_AT, completedAt.toEpochMilli());
+                ListingPreviewGui.ATTR_HISTORY_COMPLETED_AT, completedAt.toEpochMilli()
+        );
     }
 }

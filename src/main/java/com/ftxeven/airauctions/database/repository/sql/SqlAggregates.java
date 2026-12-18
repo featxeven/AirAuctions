@@ -13,8 +13,11 @@ final class SqlAggregates {
     private SqlAggregates() {
     }
 
-    static long countRows(DataSource dataSource, String table, SqlFilter filter) {
+    static long countRows(DataSource dataSource,
+                          String table,
+                          SqlFilter filter) {
         String sql = "SELECT COUNT(*) FROM " + table + filter.whereClause();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             filter.bind(statement);
@@ -27,9 +30,13 @@ final class SqlAggregates {
         }
     }
 
-    static Map<String, Long> countBy(DataSource dataSource, String table, String groupColumn, SqlFilter filter) {
+    static Map<String, Long> countBy(DataSource dataSource,
+                                     String table,
+                                     String groupColumn,
+                                     SqlFilter filter) {
         String sql = "SELECT " + groupColumn + ", COUNT(*) FROM " + table + filter.whereClause() + " GROUP BY " + groupColumn;
         Map<String, Long> counts = new LinkedHashMap<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             filter.bind(statement);
@@ -41,6 +48,7 @@ final class SqlAggregates {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not compute facet counts for " + groupColumn, e);
         }
+
         return counts;
     }
 }

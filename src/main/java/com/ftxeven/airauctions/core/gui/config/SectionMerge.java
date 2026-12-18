@@ -15,11 +15,14 @@ public final class SectionMerge {
         OVERRIDE_LAST
     }
 
-    public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base, @Nullable ConfigurationSection override) {
+    public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base,
+                                                       @Nullable ConfigurationSection override) {
         return merge(base, override, KeyOrder.PRESERVE);
     }
 
-    public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base, @Nullable ConfigurationSection override, KeyOrder order) {
+    public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base,
+                                                       @Nullable ConfigurationSection override,
+                                                       KeyOrder order) {
         if (override == null) {
             return base;
         }
@@ -45,12 +48,16 @@ public final class SectionMerge {
     }
 
     // Replaces the section at 'key' in 'target' wholesale with a copy of 'source'
-    public static void replace(ConfigurationSection target, String key, ConfigurationSection source) {
+    public static void replace(ConfigurationSection target,
+                               String key,
+                               ConfigurationSection source) {
         target.set(key, null);
         copyInto(target.createSection(key), source);
     }
 
-    private static void copyEntry(ConfigurationSection target, ConfigurationSection source, String key) {
+    private static void copyEntry(ConfigurationSection target,
+                                  ConfigurationSection source,
+                                  String key) {
         ConfigurationSection nested = source.getConfigurationSection(key);
         if (nested != null) {
             copyInto(target.createSection(key), nested);
@@ -59,7 +66,10 @@ public final class SectionMerge {
         }
     }
 
-    private static void mergeEntry(ConfigurationSection target, ConfigurationSection base, ConfigurationSection override, String key) {
+    private static void mergeEntry(ConfigurationSection target,
+                                   ConfigurationSection base,
+                                   ConfigurationSection override,
+                                   String key) {
         ConfigurationSection baseNested = base.getConfigurationSection(key);
         ConfigurationSection overrideNested = override.getConfigurationSection(key);
         if (baseNested != null && overrideNested != null) {
@@ -71,7 +81,8 @@ public final class SectionMerge {
         }
     }
 
-    private static void copyInto(ConfigurationSection target, ConfigurationSection source) {
+    private static void copyInto(ConfigurationSection target,
+                                 ConfigurationSection source) {
         for (String key : source.getKeys(false)) {
             ConfigurationSection nested = source.getConfigurationSection(key);
             if (nested != null) {
@@ -82,7 +93,8 @@ public final class SectionMerge {
         }
     }
 
-    private static void overlayInto(ConfigurationSection target, ConfigurationSection override) {
+    private static void overlayInto(ConfigurationSection target,
+                                    ConfigurationSection override) {
         for (String key : override.getKeys(false)) {
             ConfigurationSection overrideNested = override.getConfigurationSection(key);
             ConfigurationSection targetNested = target.getConfigurationSection(key);

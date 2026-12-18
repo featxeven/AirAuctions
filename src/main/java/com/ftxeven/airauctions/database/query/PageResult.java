@@ -2,20 +2,32 @@ package com.ftxeven.airauctions.database.query;
 
 import java.util.List;
 
-// one page of results plus pagination/header metadata (%current%, %total%, %page%, %pages%)
-public record PageResult<T>(List<T> items, int page, int totalPages, long totalResults) {
+// One page of results plus pagination/header metadata (%current%, %total%, %page%, %pages%)
+public record PageResult<T>(List<T> items,
+                            int page,
+                            int totalPages,
+                            long totalResults
+) {
 
     public PageResult {
         items = List.copyOf(items);
     }
 
     public static <T> PageResult<T> empty(int page) {
-        return new PageResult<>(List.of(), Math.max(1, page), 1, 0);
+        return new PageResult<>(
+                List.of(),
+                Math.max(1, page),
+                1,
+                0
+        );
     }
 
-    // one page of an already ordered list, the requested page clamped into range
-    public static <T> PageResult<T> of(List<T> ordered, int requestedPage, int pageSize) {
+    // One page of an already ordered list, the requested page clamped into range
+    public static <T> PageResult<T> of(List<T> ordered,
+                                       int requestedPage,
+                                       int pageSize) {
         long total = ordered.size();
+
         if (total == 0) {
             return empty(requestedPage);
         }
@@ -26,6 +38,11 @@ public record PageResult<T>(List<T> items, int page, int totalPages, long totalR
         int from = (int) Math.min((long) (page - 1) * size, total);
         int to = (int) Math.min(from + (long) size, total);
 
-        return new PageResult<>(ordered.subList(from, to), page, totalPages, total);
+        return new PageResult<>(
+                ordered.subList(from, to),
+                page,
+                totalPages,
+                total
+        );
     }
 }

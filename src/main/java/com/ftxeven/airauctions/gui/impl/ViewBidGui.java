@@ -28,48 +28,76 @@ public final class ViewBidGui extends ListingPreviewGui {
 
     private final Messenger messenger;
 
-    public ViewBidGui(ServiceManager services, ConfigManager configs, ListingGuiManager guis, Messenger messenger) {
+    public ViewBidGui(ServiceManager services,
+                      ConfigManager configs,
+                      ListingGuiManager guis,
+                      Messenger messenger) {
         super(services, configs, guis);
         this.messenger = messenger;
     }
 
     @Override
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         super.prepare(viewer, session);
         installOfferEditor(viewer, session);
 
         int pageSize = Math.max(1, layout(session).bidderSlots().size());
-        ClampedPage<BidEntry> clamped = queryClamped(session.page(), page -> bidEntries(session, page, pageSize));
+
+        ClampedPage<BidEntry> clamped = queryClamped(
+                session.page(),
+                page -> bidEntries(session, page, pageSize)
+        );
 
         session.attribute(ATTR_PAGE_RESULT, clamped.result());
         session.page(clamped.page());
         session.totalPages(clamped.result().totalPages());
     }
 
-    private void installOfferEditor(Player viewer, GuiSession session) {
+    private void installOfferEditor(Player viewer,
+                                    GuiSession session) {
         Listing listing = targetListing(session);
-        Listing.Bid bid = (listing instanceof Listing.Bid live) ? live : null;
-        EconomyProvider provider = bid != null ? services.economy().get(bid.info().economy()).orElse(null) : null;
+        Listing.Bid bid = listing instanceof Listing.Bid live ? live : null;
+
+        EconomyProvider provider = bid != null
+                ? services.economy().get(bid.info().economy()).orElse(null)
+                : null;
 
         if (bid != null) {
-            services.economy().formatInto(session.placeholders(), "offer", bid.info().economy(),
-                    services.bids().nextOfferBounds(bid).min());
+            services.economy().formatInto(
+                    session.placeholders(),
+                    "offer",
+                    bid.info().economy(),
+                    services.bids().nextOfferBounds(bid).min()
+            );
+
             guis.placeholders().putYourOffer(session.placeholders(), bid, viewer.getUniqueId());
         }
 
-        session.attribute(AmountAction.ATTR_EDITOR, AmountEditor.bid(
-                () -> bid, () -> provider, services.bids(), services.economy(), configs, messenger));
+        session.attribute(
+                AmountAction.ATTR_EDITOR,
+                AmountEditor.bid(
+                        () -> bid,
+                        () -> provider,
+                        services.bids(),
+                        services.economy(),
+                        configs,
+                        messenger
+                )
+        );
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         super.render(viewer, session);
 
         LayoutConfig layout = layout(session);
         ItemConfig.Template bidderTemplate = layout.bidder();
         PageResult<BidEntry> page = session.attribute(ATTR_PAGE_RESULT, PageResult.class);
         String economyId = resolvedEconomyId(session);
+
         if (bidderTemplate == null || page == null || economyId == null) {
             return;
         }
@@ -79,10 +107,16 @@ public final class ViewBidGui extends ListingPreviewGui {
 
         Function<String, String> flags = session.flagResolver();
         List<RenderEntry> entries = new ArrayList<>(page.items().size());
+
         for (BidEntry entry : page.items()) {
-            entries.add(new RenderEntry(bidderTemplate, null,
-                    guis.placeholders().forBidEntry(economyId, entry, position++), flags));
+            entries.add(new RenderEntry(
+                    bidderTemplate,
+                    null,
+                    guis.placeholders().forBidEntry(economyId, entry, position++),
+                    flags
+            ));
         }
+
         drawEntries(viewer, session, entries, layout.bidderSlots());
     }
 }

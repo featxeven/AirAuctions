@@ -35,10 +35,22 @@ public final class CommandManager {
 
         Selectors selectors = new Selectors(() -> plugin.configs().commands().selectors());
         Feedback feedback = new Feedback(plugin.configs(), plugin.messenger());
-        Scopes scopes = new Scopes(plugin.configs(), plugin.messenger(), plugin.services(), selectors, feedback);
+        Scopes scopes = new Scopes(
+                plugin.configs(),
+                plugin.messenger(),
+                plugin.services(),
+                selectors,
+                feedback
+        );
 
-        this.ctx = new BaseCommand.Context(plugin.configs(), plugin.messenger(), plugin.services(),
-                buildTabCompleteEngine(selectors), feedback, scopes);
+        this.ctx = new BaseCommand.Context(
+                plugin.configs(),
+                plugin.messenger(),
+                plugin.services(),
+                buildTabCompleteEngine(selectors),
+                feedback,
+                scopes
+        );
     }
 
     public void registerAll() {
@@ -62,7 +74,13 @@ public final class CommandManager {
             return;
         }
 
-        dynamicCommands.register(command.name(), command.aliases(), command.permission(), dispatcher.asExecutor(command));
+        dynamicCommands.register(
+                command.name(),
+                command.aliases(),
+                command.permission(),
+                dispatcher.asExecutor(command)
+        );
+
         commands.register(command);
     }
 
@@ -73,13 +91,20 @@ public final class CommandManager {
 
             Optional<CommandHandler> targetCommand = commands.match(target.command());
             if (targetCommand.isEmpty()) {
-                plugin.getLogger().warning("Shortcut '" + shortcutKey + "' in " + plugin.configs().commands().fileName()
-                        + " points at '" + target.command() + "', which isn't a registered command - skipping it");
+                plugin.getLogger().warning(
+                        "Shortcut '" + shortcutKey + "' in " + plugin.configs().commands().fileName()
+                                + " points at '" + target.command() + "', which isn't a registered command - skipping it"
+                );
                 continue;
             }
 
-            dynamicCommands.register(shortcutKey, entry.getValue().aliases(), targetCommand.get().permission(),
-                    dispatcher.asExecutor(targetCommand.get()), typedArgs -> Shortcuts.merge(target.args(), typedArgs));
+            dynamicCommands.register(
+                    shortcutKey,
+                    entry.getValue().aliases(),
+                    targetCommand.get().permission(),
+                    dispatcher.asExecutor(targetCommand.get()),
+                    typedArgs -> Shortcuts.merge(target.args(), typedArgs)
+            );
         }
     }
 
@@ -90,6 +115,7 @@ public final class CommandManager {
     private TabCompleteEngine buildTabCompleteEngine(Selectors selectors) {
         TabSourceRegistry sources = TabSources.build(plugin.services(), durationUnits, selectors);
         ConditionEvaluator conditions = new ConditionEvaluator(plugin.getLogger()::warning);
+
         return new TabCompleteEngine(sources, conditions);
     }
 }

@@ -22,7 +22,12 @@ public final class ItemConfigReader {
         this.logger = logger;
     }
 
-    public @Nullable ItemConfig read(ConfigurationSection sec, String key, String guiId, SharedConfig shared, AliasExpander expander, int rows) {
+    public @Nullable ItemConfig read(ConfigurationSection sec,
+                                     String key,
+                                     String guiId,
+                                     SharedConfig shared,
+                                     AliasExpander expander,
+                                     int rows) {
         if (sec == null) {
             return null;
         }
@@ -36,7 +41,9 @@ public final class ItemConfigReader {
         return new ItemConfig(key, slots, readTemplateRef(sec, shared, expander, context));
     }
 
-    private @Nullable ItemConfig.Template resolveTemplate(@Nullable String templateName, String context, @Nullable SharedConfig shared) {
+    private @Nullable ItemConfig.Template resolveTemplate(@Nullable String templateName,
+                                                          String context,
+                                                          @Nullable SharedConfig shared) {
         if (templateName == null) {
             return null;
         }
@@ -51,17 +58,25 @@ public final class ItemConfigReader {
         return template;
     }
 
-    public ItemConfig.Template readTemplate(ConfigurationSection sec, AliasExpander expander, String context) {
+    public ItemConfig.Template readTemplate(ConfigurationSection sec,
+                                            AliasExpander expander,
+                                            String context) {
         ItemConfig.Fields fields = readFields(sec, expander, context);
         List<List<ItemConfig.PriorityTier>> priority = readPriority(sec, null, expander, context);
+
         return new ItemConfig.Template(fields, priority);
     }
 
-    public ItemConfig.Template readTemplateRef(ConfigurationSection sec, SharedConfig shared, AliasExpander expander, String context) {
+    public ItemConfig.Template readTemplateRef(ConfigurationSection sec,
+                                               SharedConfig shared,
+                                               AliasExpander expander,
+                                               String context) {
         ItemConfig.Fields direct = readFields(sec, shared, expander, context);
         ItemConfig.Template template = resolveTemplate(sec.getString("template", null), context, shared);
 
-        ItemConfig.Fields fields = template != null ? template.fields().overlay(direct) : direct;
+        ItemConfig.Fields fields = template != null
+                ? template.fields().overlay(direct)
+                : direct;
         List<List<ItemConfig.PriorityTier>> priority = hasPriority(sec)
                 ? readPriority(sec, shared, expander, context)
                 : (template != null ? template.priority() : List.of());
@@ -74,11 +89,16 @@ public final class ItemConfigReader {
     }
 
     // raw keys read here (material/display-name/lore/...) must match ItemConfig.FIELD_KEYS
-    public ItemConfig.Fields readFields(ConfigurationSection sec, AliasExpander expander, String context) {
+    public ItemConfig.Fields readFields(ConfigurationSection sec,
+                                        AliasExpander expander,
+                                        String context) {
         return readFields(sec, null, expander, context);
     }
 
-    private ItemConfig.Fields readFields(ConfigurationSection sec, @Nullable SharedConfig shared, AliasExpander expander, String context) {
+    private ItemConfig.Fields readFields(ConfigurationSection sec,
+                                         @Nullable SharedConfig shared,
+                                         AliasExpander expander,
+                                         String context) {
         if (sec == null) {
             return ItemConfig.Fields.EMPTY;
         }
@@ -93,9 +113,15 @@ public final class ItemConfigReader {
                 : null;
 
         return new ItemConfig.Fields(
-                sec.isSet("material") ? expander.expand(sec.getString("material", ""), context + " material") : null,
-                sec.isSet("display-name") ? expander.expand(sec.getString("display-name", ""), context + " display-name") : null,
-                sec.isSet("lore") ? expander.expandAll(sec.getStringList("lore"), context + " lore") : null,
+                sec.isSet("material")
+                        ? expander.expand(sec.getString("material", ""), context + " material")
+                        : null,
+                sec.isSet("display-name")
+                        ? expander.expand(sec.getString("display-name", ""), context + " display-name")
+                        : null,
+                sec.isSet("lore")
+                        ? expander.expandAll(sec.getStringList("lore"), context + " lore")
+                        : null,
                 sec.isSet("amount") ? sec.getInt("amount") : null,
                 sec.isSet("glow") ? sec.getBoolean("glow") : null,
                 sec.isSet("hide-tooltip") ? sec.getBoolean("hide-tooltip") : null,
@@ -109,20 +135,28 @@ public final class ItemConfigReader {
                 sec.isSet("leather-color") ? sec.getString("leather-color") : null,
                 sec.isSet("potion-color") ? sec.getString("potion-color") : null,
                 sec.isSet("cooldown") ? sec.getDouble("cooldown") : null,
-                sec.isSet("cooldown-message") ? expander.expand(sec.getString("cooldown-message", ""), context + " cooldown-message") : null,
+                sec.isSet("cooldown-message")
+                        ? expander.expand(sec.getString("cooldown-message", ""), context + " cooldown-message")
+                        : null,
                 actions,
                 animation
         );
     }
 
     // resolves a Fields block that may itself reference a shared template
-    private ItemConfig.Fields readFieldsWithTemplate(ConfigurationSection sec, @Nullable SharedConfig shared, AliasExpander expander, String context) {
+    private ItemConfig.Fields readFieldsWithTemplate(ConfigurationSection sec,
+                                                     @Nullable SharedConfig shared,
+                                                     AliasExpander expander,
+                                                     String context) {
         ItemConfig.Fields direct = readFields(sec, shared, expander, context);
         ItemConfig.Template template = resolveTemplate(sec.getString("template", null), context, shared);
         return template != null ? template.fields().overlay(direct) : direct;
     }
 
-    private List<List<ItemConfig.PriorityTier>> readPriority(ConfigurationSection sec, @Nullable SharedConfig shared, AliasExpander expander, String context) {
+    private List<List<ItemConfig.PriorityTier>> readPriority(ConfigurationSection sec,
+                                                             @Nullable SharedConfig shared,
+                                                             AliasExpander expander,
+                                                             String context) {
         if (sec.isList("priority")) {
             List<ItemConfig.PriorityTier> chain = readChain(sec.getMapList("priority"), shared, expander, context);
             return chain.isEmpty() ? List.of() : List.of(chain);
@@ -152,7 +186,10 @@ public final class ItemConfigReader {
     }
 
     // parses one if/elseif chain (a single group's tier list)
-    private List<ItemConfig.PriorityTier> readChain(List<Map<?, ?>> raw, @Nullable SharedConfig shared, AliasExpander expander, String context) {
+    private List<ItemConfig.PriorityTier> readChain(List<Map<?, ?>> raw,
+                                                    @Nullable SharedConfig shared,
+                                                    AliasExpander expander,
+                                                    String context) {
         return readNumberedEntries(raw, (entry, index) -> {
             List<String> conditions = entry.getStringList("conditions");
             if (conditions.isEmpty()) {
@@ -166,7 +203,10 @@ public final class ItemConfigReader {
         });
     }
 
-    private ItemConfig.Fields.Animation readAnimation(ConfigurationSection sec, @Nullable SharedConfig shared, AliasExpander expander, String context) {
+    private ItemConfig.Fields.Animation readAnimation(ConfigurationSection sec,
+                                                      @Nullable SharedConfig shared,
+                                                      AliasExpander expander,
+                                                      String context) {
         int interval = Math.max(1, sec.getInt("interval", 10));
         boolean loop = sec.getBoolean("loop", true);
 
@@ -180,7 +220,8 @@ public final class ItemConfigReader {
     }
 
     // shared shape behind priority chains and animation frames
-    private <T> List<T> readNumberedEntries(List<Map<?, ?>> raw, BiFunction<ConfigurationSection, Integer, T> parser) {
+    private <T> List<T> readNumberedEntries(List<Map<?, ?>> raw,
+                                            BiFunction<ConfigurationSection, Integer, T> parser) {
         List<T> results = new ArrayList<>(raw.size());
         int index = 0;
         for (Map<?, ?> entryRaw : raw) {
@@ -193,7 +234,9 @@ public final class ItemConfigReader {
         return results;
     }
 
-    private Map<String, List<String>> readActionsBlock(ConfigurationSection sec, AliasExpander expander, String context) {
+    private Map<String, List<String>> readActionsBlock(ConfigurationSection sec,
+                                                       AliasExpander expander,
+                                                       String context) {
         Map<String, List<String>> actions = new LinkedHashMap<>();
         for (String clickKey : sec.getKeys(false)) {
             actions.put(clickKey, expander.expandAll(sec.getStringList(clickKey), context + " actions." + clickKey));
@@ -225,7 +268,9 @@ public final class ItemConfigReader {
         return Collections.unmodifiableMap(result);
     }
 
-    private void putIfPresent(Map<ItemConfig.ClickType, List<String>> target, ItemConfig.ClickType type, List<String> lines) {
+    private void putIfPresent(Map<ItemConfig.ClickType, List<String>> target,
+                              ItemConfig.ClickType type,
+                              List<String> lines) {
         if (lines != null) {
             target.put(type, List.copyOf(lines));
         }
@@ -238,7 +283,8 @@ public final class ItemConfigReader {
         return section;
     }
 
-    private void applyMap(ConfigurationSection target, Map<?, ?> raw) {
+    private void applyMap(ConfigurationSection target,
+                          Map<?, ?> raw) {
         for (Map.Entry<?, ?> entry : raw.entrySet()) {
             String key = String.valueOf(entry.getKey());
             Object value = entry.getValue();

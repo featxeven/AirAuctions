@@ -19,7 +19,8 @@ public final class SortAction extends CyclerAction {
     private final ConfigManager configs;
     private final ListingGuiManager guis;
 
-    public SortAction(ConfigManager configs, ListingGuiManager guis) {
+    public SortAction(ConfigManager configs,
+                      ListingGuiManager guis) {
         super("sort");
         this.configs = configs;
         this.guis = guis;
@@ -32,15 +33,18 @@ public final class SortAction extends CyclerAction {
     }
 
     @Override
-    protected @Nullable List<String> optionsFor(GuiSession session, String dimension) {
+    protected @Nullable List<String> optionsFor(GuiSession session,
+                                                String dimension) {
         String key = dimension.toLowerCase(Locale.ROOT);
 
         String live = session.attribute(BaseGui.ATTR_SORT_DIMENSION, String.class);
+
         if (!key.equals(live)) {
-            return null; // not the dimension this GUI is actually sorting by right now
+            return null; // Not the dimension this GUI is actually sorting by right now.
         }
 
         LayoutConfig.Cycler sorts = guis.layout(session.definition()).sorts();
+
         if (sorts.isExcluded(key)) {
             return null;
         }

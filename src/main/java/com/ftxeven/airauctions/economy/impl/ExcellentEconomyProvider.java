@@ -16,8 +16,13 @@ public final class ExcellentEconomyProvider implements EconomyProvider {
     private final ExcellentEconomyAPI api;
     private final ExcellentCurrency currency;
 
-    public ExcellentEconomyProvider(String id, String key, String displayName, String template, boolean allowDecimals,
-                                    ExcellentEconomyAPI api, ExcellentCurrency currency) {
+    public ExcellentEconomyProvider(String id,
+                                    String key,
+                                    String displayName,
+                                    String template,
+                                    boolean allowDecimals,
+                                    ExcellentEconomyAPI api,
+                                    ExcellentCurrency currency) {
         this.id = id;
         this.key = key;
         this.displayName = displayName;
@@ -59,18 +64,21 @@ public final class ExcellentEconomyProvider implements EconomyProvider {
     }
 
     @Override
-    public boolean has(OfflinePlayer player, double amount) {
+    public boolean has(OfflinePlayer player,
+                       double amount) {
         return balance(player) >= amount;
     }
 
     @Override
-    public boolean withdraw(OfflinePlayer player, double amount) {
+    public boolean withdraw(OfflinePlayer player,
+                            double amount) {
         Player online = player.getPlayer();
         return online != null && has(player, amount) && api.withdraw(online, currency, amount);
     }
 
     @Override
-    public boolean deposit(OfflinePlayer player, double amount) {
+    public boolean deposit(OfflinePlayer player,
+                           double amount) {
         Player online = player.getPlayer();
         return online != null && api.deposit(online, currency, amount);
     }

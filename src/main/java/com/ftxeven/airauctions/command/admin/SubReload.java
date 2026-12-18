@@ -32,7 +32,10 @@ public final class SubReload implements CommandHandler {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         long start = System.currentTimeMillis();
 
         if (!plugin.configs().reload()) {
@@ -49,9 +52,16 @@ public final class SubReload implements CommandHandler {
             return;
         }
 
-        plugin.services().resyncMetadataAsync(() -> Scheduler.runTargetAware(sender, () -> {
-            long elapsed = System.currentTimeMillis() - start;
-            plugin.messenger().send(sender, plugin.configs().lang().get("general.commands.reload"), Map.of("time", String.valueOf(elapsed)));
-        }));
+        plugin.services().resyncMetadataAsync(
+                () -> Scheduler.runTargetAware(sender, () -> {
+                    long elapsed = System.currentTimeMillis() - start;
+
+                    plugin.messenger().send(
+                            sender,
+                            plugin.configs().lang().get("general.commands.reload"),
+                            Map.of("time", String.valueOf(elapsed))
+                    );
+                })
+        );
     }
 }

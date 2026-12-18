@@ -34,11 +34,16 @@ public final class Placeholders {
         return references.expand(line);
     }
 
-    public static String apply(CommandSender viewer, String line, Map<String, String> placeholders) {
+    public static String apply(CommandSender viewer,
+                               String line,
+                               Map<String, String> placeholders) {
         return apply(viewer, line, placeholders, new HashSet<>());
     }
 
-    private static String apply(CommandSender viewer, String line, Map<String, String> placeholders, Set<String> resolving) {
+    private static String apply(CommandSender viewer,
+                                String line,
+                                Map<String, String> placeholders,
+                                Set<String> resolving) {
         String template = references.expand(line);
         template = expandNested(viewer, template, placeholders, resolving);
         if (template.indexOf('%') < 0) {
@@ -46,7 +51,9 @@ public final class Placeholders {
         }
 
         boolean papi = papiEnabled();
-        OfflinePlayer context = viewer instanceof OfflinePlayer offlinePlayer ? offlinePlayer : null;
+        OfflinePlayer context = viewer instanceof OfflinePlayer offlinePlayer
+                ? offlinePlayer
+                : null;
 
         Matcher matcher = TOKEN.matcher(template);
         StringBuilder result = null;
@@ -56,9 +63,11 @@ public final class Placeholders {
             if (value == null) {
                 continue;
             }
+
             if (result == null) {
                 result = new StringBuilder(template.length() + 16);
             }
+
             result.append(expandPapi(papi, context, template.substring(last, matcher.start()))).append(value);
             last = matcher.end();
         }
@@ -66,13 +75,18 @@ public final class Placeholders {
         if (result == null) {
             return expandPapi(papi, context, template);
         }
+
         return result.append(expandPapi(papi, context, template.substring(last))).toString();
     }
 
-    private static String expandNested(CommandSender viewer, String template, Map<String, String> placeholders, Set<String> resolving) {
+    private static String expandNested(CommandSender viewer,
+                                       String template,
+                                       Map<String, String> placeholders,
+                                       Set<String> resolving) {
         if (template.indexOf('{') < 0) {
             return template;
         }
+
         Matcher matcher = NESTED.matcher(template);
         StringBuilder result = new StringBuilder(template.length());
         int last = 0;
@@ -85,18 +99,22 @@ public final class Placeholders {
                 resolved = apply(viewer, "%" + key + "%", placeholders, resolving);
                 resolving.remove(key);
             }
+
             result.append(template, last, matcher.start()).append(resolved);
             last = matcher.end();
         }
+
         return result.append(template.substring(last)).toString();
     }
 
-    public static Function<String, String> resolver(CommandSender viewer, Map<String, String> placeholders) {
+    public static Function<String, String> resolver(CommandSender viewer,
+                                                    Map<String, String> placeholders) {
         return key -> {
             Matcher permission = HAS_PERMISSION_KEY.matcher(key);
             if (permission.matches()) {
                 return String.valueOf(viewer != null && viewer.hasPermission(permission.group(1)));
             }
+
             return apply(viewer, "%" + key + "%", placeholders);
         };
     }
@@ -105,31 +123,40 @@ public final class Placeholders {
         return Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI");
     }
 
-    private static String expandPapi(boolean enabled, @Nullable OfflinePlayer context, String text) {
+    private static String expandPapi(boolean enabled,
+                                     @Nullable OfflinePlayer context,
+                                     String text) {
         if (!enabled || text.indexOf('%') < 0) {
             return text;
         }
+
         return PlaceholderAPI.setPlaceholders(context, text);
     }
 
-    private static @Nullable String resolveToken(String key, CommandSender viewer, Map<String, String> placeholders) {
+    private static @Nullable String resolveToken(String key,
+                                                 CommandSender viewer,
+                                                 Map<String, String> placeholders) {
         String value = lookup(placeholders, key);
         if (value != null) {
             return value;
         }
+
         return key.equalsIgnoreCase("player") && viewer instanceof Player player ? player.getName() : null;
     }
 
-    private static @Nullable String lookup(Map<String, String> placeholders, String key) {
+    private static @Nullable String lookup(Map<String, String> placeholders,
+                                           String key) {
         String exact = placeholders.get(key);
         if (exact != null) {
             return exact;
         }
+
         for (Map.Entry<String, String> entry : placeholders.entrySet()) {
             if (entry.getKey().equalsIgnoreCase(key)) {
                 return entry.getValue();
             }
         }
+
         return null;
     }
 }

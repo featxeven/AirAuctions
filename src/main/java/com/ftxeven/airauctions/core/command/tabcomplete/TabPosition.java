@@ -4,7 +4,11 @@ import java.util.List;
 
 public sealed interface TabPosition permits TabPosition.EntriesPosition, TabPosition.CopyPosition {
 
-    record TabEntry(List<String> sources, String requires, List<String> conditions, boolean suffixMode) {
+    record TabEntry(List<String> sources,
+                    String requires,
+                    List<String> conditions,
+                    boolean suffixMode
+    ) {
         public TabEntry {
             sources = List.copyOf(sources);
             conditions = List.copyOf(conditions);
@@ -17,7 +21,10 @@ public sealed interface TabPosition permits TabPosition.EntriesPosition, TabPosi
         }
     }
 
-    record CopyPosition(int copyArg, List<String> excludeSources, List<TabEntry> appendSources) implements TabPosition {
+    record CopyPosition(int copyArg,
+                        List<String> excludeSources,
+                        List<TabEntry> appendSources
+    ) implements TabPosition {
         public CopyPosition {
             excludeSources = List.copyOf(excludeSources);
             appendSources = List.copyOf(appendSources);

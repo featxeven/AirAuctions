@@ -14,7 +14,8 @@ public final class AirAuctionsExpansion extends PlaceholderExpansion {
 
     @FunctionalInterface
     private interface Section {
-        @Nullable String resolve(@Nullable OfflinePlayer viewer, String key);
+        @Nullable String resolve(@Nullable OfflinePlayer viewer,
+                                 String key);
     }
 
     private final AirAuctions plugin;
@@ -26,9 +27,17 @@ public final class AirAuctionsExpansion extends PlaceholderExpansion {
     }
 
     private static Map<String, Section> buildSections(AirAuctions plugin) {
-        ListingPlaceholders listings = new ListingPlaceholders(plugin.services());
-        EconomyPlaceholders economy = new EconomyPlaceholders(plugin.services(), plugin.configs());
-        GuiPlaceholders gui = new GuiPlaceholders(plugin.listingGuis(), plugin.configs(), plugin.services().players());
+        ListingPlaceholders listings = new ListingPlaceholders(
+                plugin.services());
+
+        EconomyPlaceholders economy = new EconomyPlaceholders(
+                plugin.services(),
+                plugin.configs());
+
+        GuiPlaceholders gui = new GuiPlaceholders(
+                plugin.listingGuis(),
+                plugin.configs(),
+                plugin.services().players());
 
         Map<String, Section> sections = new LinkedHashMap<>();
         sections.put("max_listings", listings::maxListings);
@@ -74,7 +83,8 @@ public final class AirAuctionsExpansion extends PlaceholderExpansion {
     }
 
     @Override
-    public @Nullable String onRequest(OfflinePlayer player, @NotNull String params) {
+    public @Nullable String onRequest(OfflinePlayer player,
+                                      @NotNull String params) {
         String lower = params.toLowerCase(Locale.ROOT);
         for (Map.Entry<String, Section> section : sections.entrySet()) {
             String prefix = section.getKey();

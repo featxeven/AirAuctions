@@ -5,6 +5,7 @@ import com.ftxeven.airauctions.command.CommandDispatcher;
 import com.ftxeven.airauctions.core.command.CommandRegistry;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
+import org.bukkit.command.CommandSender;
 
 import java.util.List;
 
@@ -27,13 +28,25 @@ public final class AdminCommand implements BasicCommand {
     }
 
     @Override
-    public void execute(CommandSourceStack commandSourceStack, String[] args) {
-        dispatcher.dispatch(registry, commandSourceStack.getSender(), "airauctions", args, () -> sendUsage(commandSourceStack.getSender()));
+    public void execute(CommandSourceStack commandSourceStack,
+                        String[] args) {
+        dispatcher.dispatch(
+                registry,
+                commandSourceStack.getSender(),
+                "airauctions",
+                args,
+                () -> sendUsage(commandSourceStack.getSender())
+        );
     }
 
     @Override
-    public List<String> suggest(CommandSourceStack commandSourceStack, String[] args) {
-        return dispatcher.tabComplete(registry, commandSourceStack.getSender(), args);
+    public List<String> suggest(CommandSourceStack commandSourceStack,
+                                String[] args) {
+        return dispatcher.tabComplete(
+                registry,
+                commandSourceStack.getSender(),
+                args
+        );
     }
 
     @Override
@@ -41,7 +54,7 @@ public final class AdminCommand implements BasicCommand {
         return "airauctions.admin";
     }
 
-    private void sendUsage(org.bukkit.command.CommandSender sender) {
+    private void sendUsage(CommandSender sender) {
         plugin.messenger().send(sender, plugin.configs().lang().get("general.commands.usage"));
     }
 }

@@ -83,16 +83,19 @@ public final class ExpansionsConfig extends BaseConfig {
         if (sec == null) {
             return Map.of();
         }
+
         Map<String, Provider> providers = new LinkedHashMap<>();
         for (String providerId : sec.getKeys(false)) {
             providers.put(providerId, readProvider(sec.getConfigurationSection(providerId), providerId));
         }
+
         return Collections.unmodifiableMap(providers);
     }
 
     // "all" is a reserved pseudo-provider (the "no filter" option in the economy cycle)
     // and legitimately has no type/settings/key, so it's built directly rather than warned about
-    private Provider readProvider(ConfigurationSection sec, String providerId) {
+    private Provider readProvider(ConfigurationSection sec,
+                                  String providerId) {
         sec = orEmpty(sec);
         if (providerId.equals("all")) {
             return new Provider(true, null, providerId, sec.getString("display-name", providerId), "%amount%", false, null, null);
@@ -124,21 +127,25 @@ public final class ExpansionsConfig extends BaseConfig {
         );
     }
 
-    private ExcellentEconomySettings readExcellentEconomySettings(ConfigurationSection sec, String providerId) {
+    private ExcellentEconomySettings readExcellentEconomySettings(ConfigurationSection sec,
+                                                                  String providerId) {
         sec = orEmpty(sec);
         String currency = getString(sec, "currency", "");
         if (currency.isBlank()) {
             plugin.getLogger().warning("Provider '" + providerId + "' is type EXCELLENTECONOMY but has no 'settings.currency' set in " + fileName() + ", it will not work");
             return null;
         }
+
         return new ExcellentEconomySettings(currency);
     }
 
-    private ProviderType providerType(String raw, String providerId) {
+    private ProviderType providerType(String raw,
+                                      String providerId) {
         if (raw.isBlank()) {
             plugin.getLogger().warning("Provider '" + providerId + "' has no 'type' set in " + fileName() + ", it will be disabled");
             return null;
         }
+
         try {
             return ProviderType.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
@@ -147,11 +154,13 @@ public final class ExpansionsConfig extends BaseConfig {
         }
     }
 
-    private PlaceholderSettings readPlaceholderSettings(ConfigurationSection sec, String providerId) {
+    private PlaceholderSettings readPlaceholderSettings(ConfigurationSection sec,
+                                                        String providerId) {
         if (sec == null) {
             plugin.getLogger().warning("Provider '" + providerId + "' is type PLACEHOLDER but has no 'settings' block in " + fileName() + ", it will not work");
             return null;
         }
+
         return new PlaceholderSettings(
                 getString(sec, "balance-placeholder", ""),
                 getString(sec, "give-command", ""),
@@ -160,7 +169,8 @@ public final class ExpansionsConfig extends BaseConfig {
     }
 
     // listing-fee and sales-tax share this exact shape, only the default amount differs
-    private Charge readCharge(ConfigurationSection sec, double defaultAmount) {
+    private Charge readCharge(ConfigurationSection sec,
+                              double defaultAmount) {
         sec = orEmpty(sec);
         double min = getDouble(sec, "min", 1);
         double max = getDouble(sec, "max", 1000);
@@ -203,7 +213,9 @@ public final class ExpansionsConfig extends BaseConfig {
         );
     }
 
-    private DiscordEvent readEvent(ConfigurationSection eventsSection, String key, boolean defaultEnabled) {
+    private DiscordEvent readEvent(ConfigurationSection eventsSection,
+                                   String key,
+                                   boolean defaultEnabled) {
         ConfigurationSection sec = eventsSection.getConfigurationSection(key);
         if (sec == null) {
             plugin.getLogger().warning("Missing discord event '" + key + "' in " + fileName() + ", it will be disabled");
@@ -227,11 +239,13 @@ public final class ExpansionsConfig extends BaseConfig {
         );
     }
 
-    private @Nullable TimeFormat readEventTimeFormat(ConfigurationSection sec, String eventKey) {
+    private @Nullable TimeFormat readEventTimeFormat(ConfigurationSection sec,
+                                                     String eventKey) {
         String raw = sec.getString("time-format", "");
         if (raw == null || raw.isBlank()) {
             return null;
         }
+
         try {
             return TimeFormat.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
@@ -269,84 +283,117 @@ public final class ExpansionsConfig extends BaseConfig {
                     Boolean.TRUE.equals(entry.get("inline"))
             ));
         }
+
         return fields;
     }
 
     // Section types
 
-    public enum NumberFormat { SHORT, FORMATTED, RAW }
+    public enum NumberFormat {
+        SHORT,
+        FORMATTED,
+        RAW
+    }
 
-    public enum DecimalHandling { FLOOR, REJECT }
+    public enum DecimalHandling {
+        FLOOR,
+        REJECT
+    }
 
-    public enum BuyCheck { MINIMUM, FULL }
+    public enum BuyCheck {
+        MINIMUM,
+        FULL
+    }
 
-    public enum ProviderType { VAULT, EXP, PLACEHOLDER, PLAYERPOINTS, EXCELLENTECONOMY }
+    public enum ProviderType {
+        VAULT,
+        EXP,
+        PLACEHOLDER,
+        PLAYERPOINTS,
+        EXCELLENTECONOMY
+    }
 
-    public enum ChargeType { PERCENTAGE, FIXED }
+    public enum ChargeType {
+        PERCENTAGE,
+        FIXED
+    }
 
-    public enum TimeFormat { RELATIVE, DATETIME, DATETIME_RELATIVE, TEXT }
+    public enum TimeFormat {
+        RELATIVE,
+        DATETIME,
+        DATETIME_RELATIVE,
+        TEXT
+    }
 
-    public record PlaceholderSettings(String balancePlaceholder, String giveCommand, String takeCommand) {}
+    public record PlaceholderSettings(String balancePlaceholder,
+                                      String giveCommand,
+                                      String takeCommand) {}
 
     public record ExcellentEconomySettings(String currency) {}
 
     // type is null for pseudo-providers like "all"; settings is null except for PLACEHOLDER.
     // 'key' is the user-typable identifier (ECONOMY_OPTIONS / command parsing); 'id' (the
     // providers-map key this Provider is stored under) stays the internal/storage identifier.
-    public record Provider(
-            boolean enabled,
-            ProviderType type,
-            String key,
-            String displayName,
-            String format,
-            boolean allowDecimals,
-            PlaceholderSettings settings,
-            ExcellentEconomySettings excellentEconomySettings
+    public record Provider(boolean enabled,
+                           ProviderType type,
+                           String key,
+                           String displayName,
+                           String format,
+                           boolean allowDecimals,
+                           PlaceholderSettings settings,
+                           ExcellentEconomySettings excellentEconomySettings
     ) {}
 
-    public record Charge(boolean enabled, ChargeType type, double defaultValue, double min, double max) {}
+    public record Charge(boolean enabled,
+                         ChargeType type,
+                         double defaultValue,
+                         double min,
+                         double max) {}
 
-    public record Economy(
-            NumberFormat numberFormat,
-            List<String> numberFormatSuffixes,
-            boolean allowShorthandInput,
-            DecimalHandling decimalHandling,
-            double minPrice,
-            double maxPrice,
-            BuyCheck buyCheck,
-            int buyAmountTrigger,
-            double minPartialPrice,
-            boolean multiCurrency,
-            String defaultCurrency,
-            Map<String, Provider> providers,
-            Charge listingFee,
-            Charge salesTax
+    public record Economy(NumberFormat numberFormat,
+                          List<String> numberFormatSuffixes,
+                          boolean allowShorthandInput,
+                          DecimalHandling decimalHandling,
+                          double minPrice,
+                          double maxPrice,
+                          BuyCheck buyCheck,
+                          int buyAmountTrigger,
+                          double minPartialPrice,
+                          boolean multiCurrency,
+                          String defaultCurrency,
+                          Map<String, Provider> providers,
+                          Charge listingFee,
+                          Charge salesTax
     ) {
         public Economy {
             numberFormatSuffixes = List.copyOf(numberFormatSuffixes);
         }
     }
 
-    public record Author(String name, String iconUrl, String url) {}
+    public record Author(String name,
+                         String iconUrl,
+                         String url) {}
 
-    public record EmbedField(String name, String value, boolean inline) {}
+    public record EmbedField(String name,
+                             String value,
+                             boolean inline) {}
 
-    public record Footer(String text, String iconUrl) {}
+    public record Footer(String text,
+                         String iconUrl) {}
 
-    public record DiscordEvent(
-            boolean enabled,
-            String webhookUrl,
-            @Nullable TimeFormat timeFormat,
-            int color,
-            Author author,
-            String title,
-            String titleUrl,
-            String description,
-            String thumbnailUrl,
-            String imageUrl,
-            List<EmbedField> fields,
-            Footer footer,
-            boolean timestamp
+    public record DiscordEvent(boolean enabled,
+                               String webhookUrl,
+                               @Nullable TimeFormat timeFormat,
+                               int color,
+                               Author author,
+                               String title,
+                               String titleUrl,
+                               String description,
+                               String thumbnailUrl,
+                               String imageUrl,
+                               List<EmbedField> fields,
+                               Footer footer,
+                               boolean timestamp
     ) {
         public DiscordEvent {
             fields = List.copyOf(fields);
@@ -357,17 +404,19 @@ public final class ExpansionsConfig extends BaseConfig {
         }
     }
 
-    public record Events(
-            DiscordEvent listingDeleted,
-            DiscordEvent auctionNew,
-            DiscordEvent auctionSold,
-            DiscordEvent auctionPartialSold,
-            DiscordEvent auctionExpired,
-            DiscordEvent bidNew,
-            DiscordEvent bidPlaced,
-            DiscordEvent bidEnded,
-            DiscordEvent bidExpired
+    public record Events(DiscordEvent listingDeleted,
+                         DiscordEvent auctionNew,
+                         DiscordEvent auctionSold,
+                         DiscordEvent auctionPartialSold,
+                         DiscordEvent auctionExpired,
+                         DiscordEvent bidNew,
+                         DiscordEvent bidPlaced,
+                         DiscordEvent bidEnded,
+                         DiscordEvent bidExpired
     ) {}
 
-    public record Discord(boolean enabled, String webhookUrl, TimeFormat timeFormat, Events events) {}
+    public record Discord(boolean enabled,
+                          String webhookUrl,
+                          TimeFormat timeFormat,
+                          Events events) {}
 }

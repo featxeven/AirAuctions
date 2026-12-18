@@ -33,7 +33,8 @@ public abstract class DeferredNavigationAction implements ActionRegistry.Handler
     }
 
     @Override
-    public final void execute(ActionContext context, String args) {
+    public final void execute(ActionContext context,
+                              String args) {
         ForwardNavigation.Parsed parsed = ForwardNavigation.parse(args, context, directValueKey());
 
         GuiSession current = context.session();
@@ -41,29 +42,70 @@ public abstract class DeferredNavigationAction implements ActionRegistry.Handler
         ForwardNavigation.applyRestore(context, current, currentLive, parsed);
 
         ScreenKey currentScreen = current.screenKey();
-        ScreenKey forwardScreen = ForwardNavigation.resolveForwardScreen(context,
-                parsed.guiId() != null ? parsed.guiId() : defaultTarget(), currentScreen, parsed);
+        ScreenKey forwardScreen = ForwardNavigation.resolveForwardScreen(
+                context,
+                parsed.guiId() != null ? parsed.guiId() : defaultTarget(),
+                currentScreen,
+                parsed
+        );
         ScreenState forward = ForwardNavigation.resolveForwardState(context, forwardScreen, currentLive, parsed);
 
         // re-triggering from the destination itself
         boolean refining = parsed.guiId() == null && current.definition().id().equals(defaultTarget());
-        String tail = parsed.guiId() != null ? parsed.guiId() : current.definition().id();
-        List<String> ancestorChain = refining ? current.originChain() : current.forwardChain(tail);
-        GuiContext backLink = refining ? current.navBack() : current.backLink();
+        String tail = parsed.guiId() != null
+                ? parsed.guiId()
+                : current.definition().id();
+        List<String> ancestorChain = refining
+                ? current.originChain()
+                : current.forwardChain(tail);
+        GuiContext backLink = refining
+                ? current.navBack()
+                : current.backLink();
 
         if (parsed.value() != null) {
             String answer = Placeholders.apply(context.viewer(), parsed.value(), context.placeholders());
-            navigate(context, current, forwardScreen, forward, backLink, ancestorChain, answer);
+            navigate(
+                    context,
+                    current,
+                    forwardScreen,
+                    forward,
+                    backLink,
+                    ancestorChain,
+                    answer);
             return;
         }
 
-        context.manager().input().request(context, inputKey, answer ->
-                navigate(context, current, forwardScreen, forward, backLink, ancestorChain, answer));
+        context.manager().input().request(
+                context,
+                inputKey, answer -> navigate(
+                        context,
+                        current,
+                        forwardScreen,
+                        forward,
+                        backLink,
+                        ancestorChain,
+                        answer));
     }
 
-    private void navigate(ActionContext context, GuiSession current, ScreenKey forwardScreen, ScreenState forward,
-                          GuiContext backLink, List<String> ancestorChain, String answer) {
-        context.manager().open(context.viewer(), forwardScreen.guiId(), new LinkedHashMap<>(current.placeholders()),
-                OpenOptions.forScreen(context.flagResolver(), forwardScreen, forward, backLink, ancestorChain, attributesFor(answer)));
+    private void navigate(ActionContext context,
+                          GuiSession current,
+                          ScreenKey forwardScreen,
+                          ScreenState forward,
+                          GuiContext backLink,
+                          List<String> ancestorChain,
+                          String answer) {
+        context.manager().open(
+                context.viewer(),
+                forwardScreen.guiId(),
+                new LinkedHashMap<>(current.placeholders()),
+                OpenOptions.forScreen(
+                        context.flagResolver(),
+                        forwardScreen,
+                        forward,
+                        backLink,
+                        ancestorChain,
+                        attributesFor(answer)
+                )
+        );
     }
 }

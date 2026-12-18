@@ -12,21 +12,29 @@ public final class BuyAction extends TargetedListingAction {
 
     public static final String ATTR_BUY_AMOUNT = "buy-amount";
 
-    public BuyAction(ServiceManager services, ConfigManager configs) {
+    public BuyAction(ServiceManager services,
+                     ConfigManager configs) {
         super(services, configs);
     }
 
     @Override
-    protected void perform(ActionContext context, Listing listing, String args) {
+    protected void perform(ActionContext context,
+                           Listing listing,
+                           String args) {
         if (!(listing instanceof Listing.Auction auction)) {
-            return; // only auctions are ever bought
+            return; // Only auctions are ever bought.
         }
 
         Player buyer = context.viewer();
         Integer selected = context.session().attribute(ATTR_BUY_AMOUNT, Integer.class);
-        int amount = selected != null ? Math.min(selected, auction.remainingAmount()) : auction.remainingAmount();
 
-        ActionResult<AuctionService.PurchaseSuccess> result = services.auctions().purchase(buyer, auction, amount);
+        int amount = selected != null
+                ? Math.min(selected, auction.remainingAmount())
+                : auction.remainingAmount();
+
+        ActionResult<AuctionService.PurchaseSuccess> result =
+                services.auctions().purchase(buyer, auction, amount);
+
         if (result instanceof ActionResult.Denied<AuctionService.PurchaseSuccess> denied) {
             notifyDenied(context, configs, denied);
         }

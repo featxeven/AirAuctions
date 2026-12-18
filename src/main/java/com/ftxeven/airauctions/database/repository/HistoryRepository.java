@@ -25,16 +25,22 @@ public interface HistoryRepository {
     void append(HistoryEntry.Auction auction);
 
     // one concluded bid, stored together with its final ledger so the two can never exist apart
-    void append(HistoryEntry.Bid bid, List<BidEntry> bidEntries);
+    void append(HistoryEntry.Bid bid,
+                List<BidEntry> bidEntries);
 
-    Optional<HistoryEntry> find(String listingId, Instant completedAt);
+    Optional<HistoryEntry> find(String listingId,
+                                Instant completedAt);
 
-    List<BidEntry> bidEntries(String listingId, Instant completedAt);
+    List<BidEntry> bidEntries(String listingId,
+                              Instant completedAt);
 
     // drops the oldest rows for a player beyond maxEntries, together with their ledgers
-    void trim(UUID player, int maxEntries);
+    void trim(UUID player,
+              int maxEntries);
 
-    Map<String, Double> sumForPlayer(UUID player, TransactionKind kind, @Nullable Instant since);
+    Map<String, Double> sumForPlayer(UUID player,
+                                     TransactionKind kind,
+                                     @Nullable Instant since);
 
     Map<String, Double> sumGlobalVolume(@Nullable Instant since);
 

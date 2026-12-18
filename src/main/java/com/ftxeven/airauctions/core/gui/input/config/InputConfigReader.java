@@ -23,7 +23,8 @@ public final class InputConfigReader {
 
     // chat.yml
 
-    public ChatInputConfig readChat(ConfigurationSection sec, AliasExpander expander) {
+    public ChatInputConfig readChat(ConfigurationSection sec,
+                                    AliasExpander expander) {
         String cancelKey = sec.getString("cancel-key", "cancel");
         CancelBehavior onCancel = cancelBehavior(sec, "on-cancel", CancelBehavior.BACK, "chat.yml");
 
@@ -49,7 +50,8 @@ public final class InputConfigReader {
 
     // dialog.yml
 
-    public DialogInputConfig readDialog(ConfigurationSection sec, AliasExpander expander) {
+    public DialogInputConfig readDialog(ConfigurationSection sec,
+                                        AliasExpander expander) {
         CancelBehavior onCancel = cancelBehavior(sec, "on-cancel", CancelBehavior.BACK, "dialog.yml");
 
         Map<String, DialogInputConfig.Context> contexts = new LinkedHashMap<>();
@@ -67,7 +69,10 @@ public final class InputConfigReader {
         return new DialogInputConfig(onCancel, contexts);
     }
 
-    private DialogInputConfig.Context readDialogContext(ConfigurationSection sec, String key, CancelBehavior fallbackOnCancel, AliasExpander expander) {
+    private DialogInputConfig.Context readDialogContext(ConfigurationSection sec,
+                                                        String key,
+                                                        CancelBehavior fallbackOnCancel,
+                                                        AliasExpander expander) {
         String context = "dialog.yml, context '" + key + "'";
 
         return new DialogInputConfig.Context(
@@ -82,7 +87,9 @@ public final class InputConfigReader {
         );
     }
 
-    private List<DialogInputConfig.Entry> readDialogBody(@Nullable ConfigurationSection bodySec, String context, AliasExpander expander) {
+    private List<DialogInputConfig.Entry> readDialogBody(@Nullable ConfigurationSection bodySec,
+                                                         String context,
+                                                         AliasExpander expander) {
         if (bodySec == null) {
             return List.of();
         }
@@ -100,7 +107,9 @@ public final class InputConfigReader {
         return entries;
     }
 
-    private @Nullable DialogInputConfig.Entry readDialogEntry(Map<?, ?> raw, String context, AliasExpander expander) {
+    private @Nullable DialogInputConfig.Entry readDialogEntry(Map<?, ?> raw,
+                                                              String context,
+                                                              AliasExpander expander) {
         Object type = raw.get("type");
         if (!(type instanceof String typeName)) {
             logger.warning("Dialog body entry in " + context + " is missing 'type', skipping");
@@ -118,7 +127,9 @@ public final class InputConfigReader {
         };
     }
 
-    private @Nullable DialogInputConfig.Entry.Item readDialogItemEntry(Map<?, ?> raw, String context, AliasExpander expander) {
+    private @Nullable DialogInputConfig.Entry.Item readDialogItemEntry(Map<?, ?> raw,
+                                                                       String context,
+                                                                       AliasExpander expander) {
         String materialName = getString(raw, "material", "");
         Material material = Material.matchMaterial(materialName);
         if (material == null) {
@@ -137,22 +148,30 @@ public final class InputConfigReader {
         );
     }
 
-    private static String getString(Map<?, ?> raw, String key, String fallback) {
+    private static String getString(Map<?, ?> raw,
+                                    String key,
+                                    String fallback) {
         Object value = raw.get(key);
         return value != null ? String.valueOf(value) : fallback;
     }
 
-    private static int getInt(Map<?, ?> raw, String key, int fallback) {
+    private static int getInt(Map<?, ?> raw,
+                              String key,
+                              int fallback) {
         Object value = raw.get(key);
         return value instanceof Number number ? number.intValue() : fallback;
     }
 
-    private static boolean getBoolean(Map<?, ?> raw, String key, boolean fallback) {
+    private static boolean getBoolean(Map<?, ?> raw,
+                                      String key,
+                                      boolean fallback) {
         Object value = raw.get(key);
         return value instanceof Boolean bool ? bool : fallback;
     }
 
-    private @Nullable DialogInputConfig.Field readDialogField(@Nullable ConfigurationSection sec, String context, AliasExpander expander) {
+    private @Nullable DialogInputConfig.Field readDialogField(@Nullable ConfigurationSection sec,
+                                                              String context,
+                                                              AliasExpander expander) {
         if (sec == null) {
             return null;
         }
@@ -166,7 +185,9 @@ public final class InputConfigReader {
         );
     }
 
-    private DialogInputConfig.Buttons readDialogButtons(@Nullable ConfigurationSection sec, String context, AliasExpander expander) {
+    private DialogInputConfig.Buttons readDialogButtons(@Nullable ConfigurationSection sec,
+                                                        String context,
+                                                        AliasExpander expander) {
         if (sec == null) {
             logger.warning("Dialog context in " + context + " has no 'buttons' section, using default submit/cancel");
         }
@@ -176,8 +197,14 @@ public final class InputConfigReader {
         );
     }
 
-    private DialogInputConfig.Button readDialogButton(@Nullable ConfigurationSection sec, String key, String fallbackText, String context, AliasExpander expander) {
-        ConfigurationSection buttonSec = sec != null ? sec.getConfigurationSection(key) : null;
+    private DialogInputConfig.Button readDialogButton(@Nullable ConfigurationSection sec,
+                                                      String key,
+                                                      String fallbackText,
+                                                      String context,
+                                                      AliasExpander expander) {
+        ConfigurationSection buttonSec = sec != null
+                ? sec.getConfigurationSection(key)
+                : null;
         if (buttonSec == null) {
             return new DialogInputConfig.Button(fallbackText, 100);
         }
@@ -189,7 +216,8 @@ public final class InputConfigReader {
 
     // sign.yml
 
-    public SignInputConfig readSign(ConfigurationSection sec, AliasExpander expander) {
+    public SignInputConfig readSign(ConfigurationSection sec,
+                                    AliasExpander expander) {
         Map<String, SignInputConfig.Context> contexts = new LinkedHashMap<>();
         ConfigurationSection contextsSec = sec.getConfigurationSection("contexts");
         if (contextsSec != null) {
@@ -205,7 +233,9 @@ public final class InputConfigReader {
         return new SignInputConfig(contexts);
     }
 
-    private SignInputConfig.Context readSignContext(ConfigurationSection sec, String key, AliasExpander expander) {
+    private SignInputConfig.Context readSignContext(ConfigurationSection sec,
+                                                    String key,
+                                                    AliasExpander expander) {
         String context = "sign.yml, context '" + key + "'";
 
         Map<Integer, String> lines = new LinkedHashMap<>();
@@ -222,7 +252,8 @@ public final class InputConfigReader {
         return new SignInputConfig.Context(lines);
     }
 
-    private @Nullable Integer parseLineNumber(String raw, String context) {
+    private @Nullable Integer parseLineNumber(String raw,
+                                              String context) {
         try {
             int line = Integer.parseInt(raw.trim());
             if (line < 1 || line > 3) {
@@ -238,7 +269,10 @@ public final class InputConfigReader {
 
     // shared
 
-    private CancelBehavior cancelBehavior(ConfigurationSection sec, String path, CancelBehavior fallback, String context) {
+    private CancelBehavior cancelBehavior(ConfigurationSection sec,
+                                          String path,
+                                          CancelBehavior fallback,
+                                          String context) {
         if (!sec.isSet(path)) {
             return fallback;
         }

@@ -12,7 +12,11 @@ public final class PlayerPointsProvider implements EconomyProvider {
     private final String template;
     private final PlayerPointsAPI api;
 
-    public PlayerPointsProvider(String id, String key, String displayName, String template, PlayerPointsAPI api) {
+    public PlayerPointsProvider(String id,
+                                String key,
+                                String displayName,
+                                String template,
+                                PlayerPointsAPI api) {
         this.id = id;
         this.key = key;
         this.displayName = displayName;
@@ -51,17 +55,20 @@ public final class PlayerPointsProvider implements EconomyProvider {
     }
 
     @Override
-    public boolean has(OfflinePlayer player, double amount) {
+    public boolean has(OfflinePlayer player,
+                       double amount) {
         return balance(player) >= amount;
     }
 
     @Override
-    public boolean withdraw(OfflinePlayer player, double amount) {
+    public boolean withdraw(OfflinePlayer player,
+                            double amount) {
         return api.take(player.getUniqueId(), (int) Math.round(amount));
     }
 
     @Override
-    public boolean deposit(OfflinePlayer player, double amount) {
+    public boolean deposit(OfflinePlayer player,
+                           double amount) {
         return api.give(player.getUniqueId(), (int) Math.round(amount));
     }
 

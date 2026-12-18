@@ -11,14 +11,22 @@ public final class ReclaimAction extends TargetedListingAction {
 
     private final ReclaimService.ReclaimKind kind;
 
-    public ReclaimAction(ServiceManager services, ConfigManager configs, ReclaimService.ReclaimKind kind) {
+    public ReclaimAction(
+            ServiceManager services,
+            ConfigManager configs,
+            ReclaimService.ReclaimKind kind
+    ) {
         super(services, configs);
         this.kind = kind;
     }
 
     @Override
-    protected void perform(ActionContext context, Listing listing, String args) {
-        ActionResult<ReclaimService.ReclaimSuccess> result = services.reclaims().reclaim(kind, context.viewer(), listing);
+    protected void perform(ActionContext context,
+                           Listing listing,
+                           String args) {
+        ActionResult<ReclaimService.ReclaimSuccess> result =
+                services.reclaims().reclaim(kind, context.viewer(), listing);
+
         if (result instanceof ActionResult.Denied<ReclaimService.ReclaimSuccess> denied) {
             notifyDenied(context, configs, denied);
         }

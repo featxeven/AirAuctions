@@ -18,6 +18,7 @@ public record SignInputConfig(
 
     // line 0 is always reserved for the player's own input
     public record Context(Map<Integer, String> lines) {
+
         public Context {
             lines = Map.copyOf(lines);
         }

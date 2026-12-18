@@ -16,7 +16,10 @@ final class NumberConverter {
 
     // Formatting
 
-    public static String format(double amount, ExpansionsConfig.NumberFormat mode, List<String> suffixes, boolean allowDecimals) {
+    public static String format(double amount,
+                                ExpansionsConfig.NumberFormat mode,
+                                List<String> suffixes,
+                                boolean allowDecimals) {
         return switch (mode) {
             case SHORT -> formatShort(amount, suffixes, allowDecimals);
             case FORMATTED -> pattern(allowDecimals ? "#,##0.##" : "#,##0").format(amount);
@@ -24,7 +27,9 @@ final class NumberConverter {
         };
     }
 
-    private static String formatShort(double amount, List<String> suffixes, boolean allowDecimals) {
+    private static String formatShort(double amount,
+                                      List<String> suffixes,
+                                      boolean allowDecimals) {
         if (suffixes.isEmpty()) {
             return pattern(allowDecimals ? "0.##" : "0").format(amount);
         }
@@ -35,12 +40,15 @@ final class NumberConverter {
             reduced /= 1000;
             exponent++;
         }
+
         return pattern(allowDecimals ? "0.##" : "0").format(reduced) + suffixes.get(exponent);
     }
 
     // Parsing
 
-    public static OptionalDouble parse(String raw, boolean allowShorthand, List<String> suffixes) {
+    public static OptionalDouble parse(String raw,
+                                       boolean allowShorthand,
+                                       List<String> suffixes) {
         String trimmed = raw.trim();
         if (trimmed.isEmpty()) {
             return OptionalDouble.empty();
@@ -61,13 +69,20 @@ final class NumberConverter {
         }
     }
 
-    private static OptionalDouble parseShorthand(String trimmed, List<String> suffixes) {
+    private static OptionalDouble parseShorthand(String trimmed,
+                                                 List<String> suffixes) {
         for (int exponent = suffixes.size() - 1; exponent >= 1; exponent--) {
             String suffix = suffixes.get(exponent);
             if (suffix.isEmpty() || trimmed.length() <= suffix.length()) {
                 continue;
             }
-            if (!trimmed.regionMatches(true, trimmed.length() - suffix.length(), suffix, 0, suffix.length())) {
+
+            if (!trimmed.regionMatches(
+                    true,
+                    trimmed.length() - suffix.length(),
+                    suffix,
+                    0,
+                    suffix.length())) {
                 continue;
             }
 
@@ -78,6 +93,7 @@ final class NumberConverter {
                 return OptionalDouble.empty();
             }
         }
+
         return OptionalDouble.empty();
     }
 

@@ -26,17 +26,23 @@ public final class ListingValidator {
     private final ListingService listings;
     private final Cooldowns<UUID> cooldowns = new Cooldowns<>();
 
-    public ListingValidator(ConfigManager configs, PlayerService players, ItemMatcher matcher, ListingService listings) {
+    public ListingValidator(ConfigManager configs,
+                            PlayerService players,
+                            ItemMatcher matcher,
+                            ListingService listings) {
         this.configs = configs;
         this.players = players;
         this.matcher = matcher;
         this.listings = listings;
     }
 
-    public ValidationResult validate(Player seller, ItemStack item, int amount) {
+    public ValidationResult validate(Player seller,
+                                     ItemStack item,
+                                     int amount) {
         MainConfig.Restrictions restrictions = configs.main().restrictions();
 
-        if (!seller.hasPermission(Permissions.Bypass.GAMEMODES) && restrictions.blockedGamemodes().contains(seller.getGameMode())) {
+        if (!seller.hasPermission(Permissions.Bypass.GAMEMODES)
+                && restrictions.blockedGamemodes().contains(seller.getGameMode())) {
             return new ValidationResult.BlockedGamemode(seller.getGameMode());
         }
 
@@ -45,11 +51,13 @@ public final class ListingValidator {
             return new ValidationResult.BlockedWorld(world);
         }
 
-        if (!restrictions.allowDamagedItems() && isDamaged(item) && !seller.hasPermission(Permissions.Bypass.DAMAGED_ITEMS)) {
+        if (!restrictions.allowDamagedItems() && isDamaged(item)
+                && !seller.hasPermission(Permissions.Bypass.DAMAGED_ITEMS)) {
             return new ValidationResult.DamagedItem();
         }
 
-        if (!seller.hasPermission(Permissions.Bypass.BLACKLIST) && isBlacklisted(item, restrictions.blacklist())) {
+        if (!seller.hasPermission(Permissions.Bypass.BLACKLIST)
+                && isBlacklisted(item, restrictions.blacklist())) {
             return new ValidationResult.Blacklisted();
         }
 
@@ -69,27 +77,38 @@ public final class ListingValidator {
         return new ValidationResult.Ok();
     }
 
-    public ValidationResult validateListingLimit(UUID uuid, int limit) {
+    public ValidationResult validateListingLimit(UUID uuid,
+                                                 int limit) {
         if (limit < 0) {
             return new ValidationResult.Ok();
         }
+
         int used = listings.slotsInUse(uuid);
-        return used >= limit ? new ValidationResult.ListingLimitReached(used, limit) : new ValidationResult.Ok();
+        return used >= limit
+                ? new ValidationResult.ListingLimitReached(used, limit)
+                : new ValidationResult.Ok();
     }
 
-    public ValidationResult validateExpiredLimit(UUID uuid, int limit) {
+    public ValidationResult validateExpiredLimit(UUID uuid,
+                                                 int limit) {
         if (limit < 0) {
             return new ValidationResult.Ok();
         }
+
         int expired = listings.count(uuid, ListingScope.EXPIRED);
-        return expired >= limit ? new ValidationResult.ExpiredLimitReached(expired, limit) : new ValidationResult.Ok();
+        return expired >= limit
+                ? new ValidationResult.ExpiredLimitReached(expired, limit)
+                : new ValidationResult.Ok();
     }
 
     public int maxActiveListings(UUID uuid) {
         Player online = Bukkit.getPlayer(uuid);
 
         double base = online != null
-                ? PermissionTiers.resolveUnlimitedTier(online, Permissions.Bypass.LIMIT, configs.main().listings().maxActive())
+                ? PermissionTiers.resolveUnlimitedTier(
+                online,
+                Permissions.Bypass.LIMIT,
+                configs.main().listings().maxActive())
                 : configs.main().listings().maxActive();
 
         if (base < 0) {
@@ -105,10 +124,13 @@ public final class ListingValidator {
         if (max < 0) {
             return -1;
         }
+
         return Math.max(0, max - listings.slotsInUse(uuid));
     }
 
-    public void checkListingLimits(Player seller, Messenger messenger, Runnable onPassed) {
+    public void checkListingLimits(Player seller,
+                                   Messenger messenger,
+                                   Runnable onPassed) {
         UUID uuid = seller.getUniqueId();
         int activeLimit = maxActiveListings(uuid);
         int expiredLimit = configs.main().listings().maxExpired();
@@ -118,7 +140,9 @@ public final class ListingValidator {
         }
 
         Scheduler.runAsync(() -> {
-            ValidationResult result = activeLimit < 0 ? new ValidationResult.Ok() : validateListingLimit(uuid, activeLimit);
+            ValidationResult result = activeLimit < 0
+                    ? new ValidationResult.Ok()
+                    : validateListingLimit(uuid, activeLimit);
             if (result.ok()) {
                 result = validateExpiredLimit(uuid, expiredLimit);
             }
@@ -146,7 +170,8 @@ public final class ListingValidator {
         return item.getItemMeta() instanceof Damageable damageable && damageable.getDamage() > 0;
     }
 
-    private boolean isBlacklisted(ItemStack item, MainConfig.Blacklist blacklist) {
+    private boolean isBlacklisted(ItemStack item,
+                                  MainConfig.Blacklist blacklist) {
         return matcher.matches(item, blacklist.matchRules()) != blacklist.asWhitelist();
     }
 }

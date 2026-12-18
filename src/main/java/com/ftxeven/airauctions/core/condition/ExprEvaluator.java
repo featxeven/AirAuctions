@@ -7,7 +7,8 @@ public final class ExprEvaluator {
     private ExprEvaluator() {
     }
 
-    public static double asNumber(Condition.Expr expr, Function<String, String> placeholders) {
+    public static double asNumber(Condition.Expr expr,
+                                  Function<String, String> placeholders) {
         return switch (expr) {
             case Condition.Expr.Literal l -> parseNumber(l.text());
             case Condition.Expr.Placeholder p -> parseNumber(resolve(p.key(), placeholders));
@@ -15,7 +16,8 @@ public final class ExprEvaluator {
         };
     }
 
-    public static String asString(Condition.Expr expr, Function<String, String> placeholders) {
+    public static String asString(Condition.Expr expr,
+                                  Function<String, String> placeholders) {
         return switch (expr) {
             case Condition.Expr.Literal l -> l.text();
             case Condition.Expr.Placeholder p -> resolve(p.key(), placeholders);
@@ -35,12 +37,15 @@ public final class ExprEvaluator {
         if (!Double.isInfinite(value) && !Double.isNaN(value) && value == Math.rint(value)) {
             return String.valueOf((long) value);
         }
+
         return String.valueOf(value);
     }
 
-    private static double applyArith(Condition.Expr.BinaryOp op, Function<String, String> placeholders) {
+    private static double applyArith(Condition.Expr.BinaryOp op,
+                                     Function<String, String> placeholders) {
         double left = asNumber(op.left(), placeholders);
         double right = asNumber(op.right(), placeholders);
+
         return switch (op.operator()) {
             case ADD -> left + right;
             case SUBTRACT -> left - right;
@@ -50,7 +55,8 @@ public final class ExprEvaluator {
         };
     }
 
-    private static String resolve(String key, Function<String, String> placeholders) {
+    private static String resolve(String key,
+                                  Function<String, String> placeholders) {
         String value = placeholders.apply(key);
         return value != null ? value : "";
     }

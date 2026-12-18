@@ -68,7 +68,14 @@ public final class AirAuctions extends JavaPlugin {
         services = new ServiceManager(this);
         services.expiry().start();
 
-        guis = ListingGuiManager.create(this, messenger, configs, hooks, services, animations);
+        guis = ListingGuiManager.create(
+                this,
+                messenger,
+                configs,
+                hooks,
+                services,
+                animations);
+
         if (guis == null) {
             getLogger().severe("One or more GUI files failed to load, disabling plugin");
             getServer().getPluginManager().disablePlugin(this);
@@ -78,8 +85,12 @@ public final class AirAuctions extends JavaPlugin {
         commands = new CommandManager(this);
         commands.registerAll();
 
-        getServer().getPluginManager().registerEvents(new PlayerListener(services, configs, messenger, guis()), this);
-        getServer().getPluginManager().registerEvents(new GuiListener(guis.guis()), this);
+        getServer().getPluginManager().registerEvents(
+                new PlayerListener(services, configs, messenger, guis()),
+                this);
+        getServer().getPluginManager().registerEvents(
+                new GuiListener(guis.guis()),
+                this);
 
         if (Placeholders.papiEnabled()) {
             placeholders = new AirAuctionsExpansion(this);

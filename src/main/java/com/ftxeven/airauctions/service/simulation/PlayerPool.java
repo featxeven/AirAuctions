@@ -44,8 +44,10 @@ public final class PlayerPool {
             if (players.find(uuid).isEmpty()) {
                 players.registerSynthetic(uuid, name);
             }
+
             bakeSkin(uuid, name, i);
         }
+
         return pool;
     }
 
@@ -61,7 +63,9 @@ public final class PlayerPool {
         return SKINS_BY_UUID.containsKey(uuid);
     }
 
-    private static void bakeSkin(UUID uuid, String name, int index) {
+    private static void bakeSkin(UUID uuid,
+                                 String name,
+                                 int index) {
         SyntheticSkin skin = SKINS_BY_UUID.computeIfAbsent(uuid, id ->
                 new SyntheticSkin(uuid, name, TEXTURES.get(Math.floorMod(index, TEXTURES.size()))));
         SKINS_BY_NAME.putIfAbsent(name, skin);

@@ -21,7 +21,8 @@ public abstract class BaseConfig {
     protected final JavaPlugin plugin;
     private final String fileName;
 
-    protected BaseConfig(JavaPlugin plugin, String fileName) {
+    protected BaseConfig(JavaPlugin plugin,
+                         String fileName) {
         this.plugin = plugin;
         this.fileName = fileName;
     }
@@ -60,10 +61,12 @@ public abstract class BaseConfig {
         if (section == null) {
             return Map.of();
         }
+
         Map<String, String> map = new LinkedHashMap<>();
         for (String key : section.getKeys(false)) {
             map.put(key, section.getString(key, key));
         }
+
         return Collections.unmodifiableMap(map);
     }
 
@@ -81,83 +84,110 @@ public abstract class BaseConfig {
         );
     }
 
-    protected String getString(ConfigurationSection section, String path, String fallback) {
+    protected String getString(ConfigurationSection section,
+                               String path,
+                               String fallback) {
         warnIfMissing(section, path, fallback);
         return section.getString(path, fallback);
     }
 
-    protected int getInt(ConfigurationSection section, String path, int fallback) {
+    protected int getInt(ConfigurationSection section,
+                         String path,
+                         int fallback) {
         if (warnIfMissing(section, path, fallback)) {
             return fallback;
         }
+
         Object raw = section.get(path);
         if (raw instanceof Number number) {
             return number.intValue();
         }
+
         plugin.getLogger().warning("Invalid value '" + raw + "' at '" + path + "' in " + fileName + ", using " + fallback);
         return fallback;
     }
 
-    protected double getDouble(ConfigurationSection section, String path, double fallback) {
+    protected double getDouble(ConfigurationSection section,
+                               String path,
+                               double fallback) {
         if (warnIfMissing(section, path, fallback)) {
             return fallback;
         }
+
         Object raw = section.get(path);
         if (raw instanceof Number number) {
             return number.doubleValue();
         }
+
         plugin.getLogger().warning("Invalid value '" + raw + "' at '" + path + "' in " + fileName + ", using " + fallback);
         return fallback;
     }
 
-    protected boolean getBoolean(ConfigurationSection section, String path, boolean fallback) {
+    protected boolean getBoolean(ConfigurationSection section,
+                                 String path,
+                                 boolean fallback) {
         if (warnIfMissing(section, path, fallback)) {
             return fallback;
         }
+
         Object raw = section.get(path);
         if (raw instanceof Boolean bool) {
             return bool;
         }
+
         plugin.getLogger().warning("Invalid value '" + raw + "' at '" + path + "' in " + fileName + ", using " + fallback);
         return fallback;
     }
 
-    protected List<String> getStringList(ConfigurationSection section, String path) {
+    protected List<String> getStringList(ConfigurationSection section,
+                                         String path) {
         return getStringList(section, path, List.of());
     }
 
-    protected List<String> getStringList(ConfigurationSection section, String path, List<String> fallback) {
+    protected List<String> getStringList(ConfigurationSection section,
+                                         String path,
+                                         List<String> fallback) {
         if (warnIfMissing(section, path, fallback)) {
             return fallback;
         }
+
         Object raw = section.get(path);
         if (raw instanceof List<?>) {
             return section.getStringList(path);
         }
+
         plugin.getLogger().warning("Invalid value '" + raw + "' at '" + path + "' in " + fileName + ", using " + fallback);
         return fallback;
     }
 
-    protected List<String> optionalStringList(ConfigurationSection section, String path) {
+    protected List<String> optionalStringList(ConfigurationSection section,
+                                              String path) {
         if (!section.isSet(path)) {
             return List.of();
         }
+
         Object raw = section.get(path);
         if (raw instanceof List<?>) {
             return section.getStringList(path);
         }
+
         plugin.getLogger().warning("Invalid value '" + raw + "' at '" + path + "' in " + fileName + ", skipping");
         return List.of();
     }
 
-    protected <T extends Enum<T>> T enumOr(ConfigurationSection section, String path, Class<T> type, T fallback) {
+    protected <T extends Enum<T>> T enumOr(ConfigurationSection section,
+                                           String path,
+                                           Class<T> type,
+                                           T fallback) {
         if (warnIfMissing(section, path, fallback)) {
             return fallback;
         }
+
         String raw = section.getString(path, "");
         if (raw.isBlank()) {
             return fallback;
         }
+
         try {
             return Enum.valueOf(type, raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
@@ -166,7 +196,9 @@ public abstract class BaseConfig {
         }
     }
 
-    protected <T extends Enum<T>> Set<T> enumSet(ConfigurationSection section, String path, Class<T> type) {
+    protected <T extends Enum<T>> Set<T> enumSet(ConfigurationSection section,
+                                                 String path,
+                                                 Class<T> type) {
         Set<T> values = EnumSet.noneOf(type);
         for (String raw : getStringList(section, path)) {
             try {
@@ -175,13 +207,17 @@ public abstract class BaseConfig {
                 plugin.getLogger().warning("Invalid value '" + raw + "' at '" + path + "' in " + fileName + ", skipping");
             }
         }
+
         return values;
     }
 
-    private boolean warnIfMissing(ConfigurationSection section, String path, Object fallback) {
+    private boolean warnIfMissing(ConfigurationSection section,
+                                  String path,
+                                  Object fallback) {
         if (section.isSet(path)) {
             return false;
         }
+
         plugin.getLogger().warning("Missing '" + path + "' in " + fileName + ", using default: " + fallback);
         return true;
     }

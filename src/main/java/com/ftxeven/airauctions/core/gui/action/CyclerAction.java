@@ -15,10 +15,12 @@ public abstract class CyclerAction implements ActionRegistry.Handler {
     }
 
     @Override
-    public final void execute(ActionContext context, String args) {
+    public final void execute(ActionContext context,
+                              String args) {
         Map<String, String> parsed = ActionTokens.parse(args);
         String dimension = parsed.get("by");
         String to = parsed.get("to");
+
         if (dimension == null || to == null) {
             context.logger().warning("[" + name + "] action requires both 'by:' and 'to:' (got '" + args + "')");
             return;
@@ -48,5 +50,6 @@ public abstract class CyclerAction implements ActionRegistry.Handler {
 
     protected abstract @Nullable String attributeFor(String dimension);
 
-    protected abstract @Nullable List<String> optionsFor(GuiSession session, String dimension);
+    protected abstract @Nullable List<String> optionsFor(GuiSession session,
+                                                         String dimension);
 }

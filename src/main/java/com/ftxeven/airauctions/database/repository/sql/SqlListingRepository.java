@@ -30,7 +30,9 @@ public final class SqlListingRepository implements ListingRepository {
     private final String listingsTable;
     private final String bidEntriesTable;
 
-    public SqlListingRepository(DataSource dataSource, ListingIdGenerator listingIdGenerator, String tablePrefix) {
+    public SqlListingRepository(DataSource dataSource,
+                                ListingIdGenerator listingIdGenerator,
+                                String tablePrefix) {
         this.dataSource = dataSource;
         this.listingIdGenerator = listingIdGenerator;
         this.listingsTable = tablePrefix + "listings";
@@ -40,11 +42,15 @@ public final class SqlListingRepository implements ListingRepository {
     @Override
     public Optional<Listing> find(String id) {
         String sql = "SELECT * FROM " + listingsTable + " WHERE id = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, id);
+
             try (ResultSet result = statement.executeQuery()) {
-                return result.next() ? Optional.of(mapListing(result)) : Optional.empty();
+                return result.next()
+                        ? Optional.of(mapListing(result))
+                        : Optional.empty();
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load listing " + id, e);
@@ -55,9 +61,11 @@ public final class SqlListingRepository implements ListingRepository {
     public List<String> findRecentIds(int limit) {
         String sql = "SELECT id FROM " + listingsTable + " ORDER BY created_at DESC LIMIT ?";
         List<String> ids = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, limit);
+
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     ids.add(result.getString("id"));
@@ -66,6 +74,7 @@ public final class SqlListingRepository implements ListingRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load recent listing ids", e);
         }
+
         return ids;
     }
 
@@ -86,9 +95,11 @@ public final class SqlListingRepository implements ListingRepository {
                 + " LIMIT ? OFFSET ?";
 
         List<Listing> items = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             filter.bind(statement);
+
             int paramCount = filter.params().size();
             statement.setInt(paramCount + 1, query.pageSize());
             statement.setInt(paramCount + 2, (page - 1) * query.pageSize());
@@ -108,13 +119,16 @@ public final class SqlListingRepository implements ListingRepository {
     @Override
     public List<Listing> findAll(ListingQuery query) {
         SqlFilter filter = buildFilter(query);
+
         String sql = "SELECT * FROM " + listingsTable + filter.whereClause()
                 + " ORDER BY " + sortColumn(query.sort(), query.scope()) + " " + direction(query.sort());
 
         List<Listing> items = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             filter.bind(statement);
+
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     items.add(mapListing(result));
@@ -123,20 +137,43 @@ public final class SqlListingRepository implements ListingRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load all matching listings", e);
         }
+
         return items;
     }
 
     @Override
     public FacetCounts facets(ListingQuery query) {
-        Map<String, Long> byCategory = SqlAggregates.countBy(dataSource, listingsTable, "category", buildFilter(query.withoutCategory()));
-        Map<String, Long> byEconomy = SqlAggregates.countBy(dataSource, listingsTable, "economy", buildFilter(query.withoutEconomy()));
-        Map<String, Long> byListingType = SqlAggregates.countBy(dataSource, listingsTable, "listing_type", buildFilter(query.withoutListingType()));
+        Map<String, Long> byCategory = SqlAggregates.countBy(
+                dataSource,
+                listingsTable,
+                "category",
+                buildFilter(query.withoutCategory())
+        );
+
+        Map<String, Long> byEconomy = SqlAggregates.countBy(
+                dataSource,
+                listingsTable,
+                "economy",
+                buildFilter(query.withoutEconomy())
+        );
+
+        Map<String, Long> byListingType = SqlAggregates.countBy(
+                dataSource,
+                listingsTable,
+                "listing_type",
+                buildFilter(query.withoutListingType())
+        );
+
         return FacetCounts.of(byCategory, byEconomy, byListingType);
     }
 
     @Override
     public int count(ListingQuery query) {
-        return (int) SqlAggregates.countRows(dataSource, listingsTable, buildFilter(query));
+        return (int) SqlAggregates.countRows(
+                dataSource,
+                listingsTable,
+                buildFilter(query)
+        );
     }
 
     @Override
@@ -144,7 +181,12 @@ public final class SqlListingRepository implements ListingRepository {
         if (sellers.isEmpty()) {
             return 0;
         }
-        SqlFilter filter = new SqlFilter().in("seller", sellers.stream().map(UUID::toString).toList());
+
+        SqlFilter filter = new SqlFilter().in(
+                "seller",
+                sellers.stream().map(UUID::toString).toList()
+        );
+
         return (int) SqlAggregates.countRows(dataSource, listingsTable, filter);
     }
 
@@ -191,16 +233,18 @@ public final class SqlListingRepository implements ListingRepository {
                     statement.setDouble(16, bid.startingPrice());
                     statement.setNull(17, Types.INTEGER);
                     statement.setDouble(18, bid.currentPrice());
+
                     if (bid.currentBidder() != null) {
                         statement.setString(19, bid.currentBidder().toString());
                     } else {
                         statement.setNull(19, Types.VARCHAR);
                     }
+
                     statement.setInt(20, bid.totalBidders());
                 }
             }
-            statement.setInt(21, 0); // reminders_shown always starts at 0
 
+            statement.setInt(21, 0); // reminders_shown always starts at 0
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not create listing", e);
@@ -210,19 +254,23 @@ public final class SqlListingRepository implements ListingRepository {
     }
 
     @Override
-    public OptionalInt reduceAuctionAmount(String id, int purchasedAmount) {
+    public OptionalInt reduceAuctionAmount(String id,
+                                           int purchasedAmount) {
         String updateSql = "UPDATE " + listingsTable
                 + " SET remaining_amount = remaining_amount - ? "
                 + "WHERE id = ? AND listing_type = 'AUCTION' AND status = 'ACTIVE' AND remaining_amount >= ?";
+
         String selectSql = "SELECT remaining_amount FROM " + listingsTable + " WHERE id = ?";
 
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try {
                 try (PreparedStatement update = connection.prepareStatement(updateSql)) {
                     update.setInt(1, purchasedAmount);
                     update.setString(2, id);
                     update.setInt(3, purchasedAmount);
+
                     if (update.executeUpdate() == 0) {
                         connection.rollback();
                         return OptionalInt.empty();
@@ -231,10 +279,13 @@ public final class SqlListingRepository implements ListingRepository {
 
                 try (PreparedStatement select = connection.prepareStatement(selectSql)) {
                     select.setString(1, id);
+
                     try (ResultSet result = select.executeQuery()) {
                         result.next();
+
                         int remaining = result.getInt(1);
                         connection.commit();
+
                         return OptionalInt.of(remaining);
                     }
                 }
@@ -250,19 +301,26 @@ public final class SqlListingRepository implements ListingRepository {
     }
 
     @Override
-    public OptionalInt placeBid(String id, UUID bidder, double offer, Instant newExpiresAt) {
+    public OptionalInt placeBid(String id,
+                                UUID bidder,
+                                double offer,
+                                Instant newExpiresAt) {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try {
                 if (!acceptBidPrice(connection, id, bidder, offer, newExpiresAt)) {
                     connection.rollback();
                     return OptionalInt.empty();
                 }
+
                 if (upsertBidEntry(connection, id, bidder, offer)) {
                     incrementTotalBidders(connection, id);
                 }
+
                 int totalBidders = readTotalBidders(connection, id);
                 connection.commit();
+
                 return OptionalInt.of(totalBidders);
             } catch (SQLException e) {
                 connection.rollback();
@@ -276,7 +334,9 @@ public final class SqlListingRepository implements ListingRepository {
     }
 
     @Override
-    public PageResult<BidEntry> bidEntries(String id, int page, int pageSize) {
+    public PageResult<BidEntry> bidEntries(String id,
+                                           int page,
+                                           int pageSize) {
         long total = countBidEntries(id);
         if (total == 0) {
             return PageResult.empty(page);
@@ -285,19 +345,24 @@ public final class SqlListingRepository implements ListingRepository {
         int totalPages = Math.max(1, (int) Math.ceil(total / (double) pageSize));
         int safePage = Math.clamp(page, 1, totalPages);
 
-        String sql = "SELECT bidder, offer, total_offers FROM " + bidEntriesTable + " WHERE listing_id = ? ORDER BY offer DESC LIMIT ? OFFSET ?";
+        String sql = "SELECT bidder, offer, total_offers FROM " + bidEntriesTable
+                + " WHERE listing_id = ? ORDER BY offer DESC LIMIT ? OFFSET ?";
+
         List<BidEntry> entries = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, id);
             statement.setInt(2, pageSize);
             statement.setInt(3, (safePage - 1) * pageSize);
+
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     entries.add(new BidEntry(
                             UUID.fromString(result.getString("bidder")),
                             result.getDouble("offer"),
-                            result.getInt("total_offers")));
+                            result.getInt("total_offers")
+                    ));
                 }
             }
         } catch (SQLException e) {
@@ -308,17 +373,26 @@ public final class SqlListingRepository implements ListingRepository {
     }
 
     @Override
-    public Optional<BidEntry> bidEntry(String id, UUID bidder) {
-        String sql = "SELECT offer, total_offers FROM " + bidEntriesTable + " WHERE listing_id = ? AND bidder = ?";
+    public Optional<BidEntry> bidEntry(String id,
+                                       UUID bidder) {
+        String sql = "SELECT offer, total_offers FROM " + bidEntriesTable
+                + " WHERE listing_id = ? AND bidder = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, id);
             statement.setString(2, bidder.toString());
+
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
                     return Optional.empty();
                 }
-                return Optional.of(new BidEntry(bidder, result.getDouble("offer"), result.getInt("total_offers")));
+
+                return Optional.of(new BidEntry(
+                        bidder,
+                        result.getDouble("offer"),
+                        result.getInt("total_offers")
+                ));
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load bid entry for listing " + id, e);
@@ -327,7 +401,9 @@ public final class SqlListingRepository implements ListingRepository {
 
     @Override
     public void incrementBidReminders(String id) {
-        String sql = "UPDATE " + listingsTable + " SET reminders_shown = reminders_shown + 1 WHERE id = ?";
+        String sql = "UPDATE " + listingsTable
+                + " SET reminders_shown = reminders_shown + 1 WHERE id = ?";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, id);
@@ -338,13 +414,18 @@ public final class SqlListingRepository implements ListingRepository {
     }
 
     @Override
-    public boolean updateStatus(String id, ListingStatus status, Instant endedAt) {
-        String sql = "UPDATE " + listingsTable + " SET status = ?, ended_at = ? WHERE id = ? AND status = 'ACTIVE'";
+    public boolean updateStatus(String id,
+                                ListingStatus status,
+                                Instant endedAt) {
+        String sql = "UPDATE " + listingsTable
+                + " SET status = ?, ended_at = ? WHERE id = ? AND status = 'ACTIVE'";
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, status.name());
             setNullableLong(statement, 2, endedAt);
             statement.setString(3, id);
+
             return statement.executeUpdate() > 0;
         } catch (SQLException e) {
             throw new IllegalStateException("Could not update status for listing " + id, e);
@@ -355,17 +436,22 @@ public final class SqlListingRepository implements ListingRepository {
     public void delete(String id) {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try {
                 try (PreparedStatement deleteEntries = connection.prepareStatement(
-                        "DELETE FROM " + bidEntriesTable + " WHERE listing_id = ?")) {
+                        "DELETE FROM " + bidEntriesTable + " WHERE listing_id = ?"
+                )) {
                     deleteEntries.setString(1, id);
                     deleteEntries.executeUpdate();
                 }
+
                 try (PreparedStatement deleteListing = connection.prepareStatement(
-                        "DELETE FROM " + listingsTable + " WHERE id = ?")) {
+                        "DELETE FROM " + listingsTable + " WHERE id = ?"
+                )) {
                     deleteListing.setString(1, id);
                     deleteListing.executeUpdate();
                 }
+
                 connection.commit();
             } catch (SQLException e) {
                 connection.rollback();
@@ -383,22 +469,29 @@ public final class SqlListingRepository implements ListingRepository {
         if (sellers.isEmpty()) {
             return 0;
         }
+
         List<String> ids = sellers.stream().map(UUID::toString).toList();
-        String placeholders = ids.stream().map(u -> "?").collect(Collectors.joining(", "));
+        String placeholders = ids.stream()
+                .map(u -> "?")
+                .collect(Collectors.joining(", "));
 
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
+
             try {
                 try (PreparedStatement deleteEntries = connection.prepareStatement(
                         "DELETE FROM " + bidEntriesTable + " WHERE listing_id IN ("
-                                + "SELECT id FROM " + listingsTable + " WHERE seller IN (" + placeholders + "))")) {
+                                + "SELECT id FROM " + listingsTable + " WHERE seller IN (" + placeholders + "))"
+                )) {
                     bindStrings(deleteEntries, ids);
                     deleteEntries.executeUpdate();
                 }
 
                 int removed;
+
                 try (PreparedStatement deleteListings = connection.prepareStatement(
-                        "DELETE FROM " + listingsTable + " WHERE seller IN (" + placeholders + ")")) {
+                        "DELETE FROM " + listingsTable + " WHERE seller IN (" + placeholders + ")"
+                )) {
                     bindStrings(deleteListings, ids);
                     removed = deleteListings.executeUpdate();
                 }
@@ -420,9 +513,11 @@ public final class SqlListingRepository implements ListingRepository {
     public List<Listing.Info> findDueToExpire(Instant now) {
         String sql = "SELECT * FROM " + listingsTable + " WHERE status = 'ACTIVE' AND expires_at <= ?";
         List<Listing.Info> due = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, now.toEpochMilli());
+
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     due.add(mapInfo(result));
@@ -431,23 +526,33 @@ public final class SqlListingRepository implements ListingRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load listings due to expire", e);
         }
+
         return due;
     }
 
     @Override
-    public List<Listing.Info> findDueToPurge(ListingScope scope, Instant cutoff) {
+    public List<Listing.Info> findDueToPurge(ListingScope scope,
+                                             Instant cutoff) {
         List<String> statuses = statusNames(scope);
-        String placeholders = statuses.stream().map(s -> "?").collect(Collectors.joining(", "));
-        String sql = "SELECT * FROM " + listingsTable + " WHERE status IN (" + placeholders + ") AND ended_at <= ?";
+        String placeholders = statuses.stream()
+                .map(s -> "?")
+                .collect(Collectors.joining(", "));
+
+        String sql = "SELECT * FROM " + listingsTable
+                + " WHERE status IN (" + placeholders + ") AND ended_at <= ?";
 
         List<Listing.Info> due = new ArrayList<>();
+
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             int i = 1;
+
             for (String status : statuses) {
                 statement.setString(i++, status);
             }
+
             statement.setLong(i, cutoff.toEpochMilli());
+
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     due.add(mapInfo(result));
@@ -456,19 +561,29 @@ public final class SqlListingRepository implements ListingRepository {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not load listings due to purge", e);
         }
+
         return due;
     }
 
     @Override
     public int resyncMetadata(ListingMetadataResolver resolver) {
-        return SqlMetadataResync.run(dataSource, listingsTable, "id", resolver);
+        return SqlMetadataResync.run(
+                dataSource,
+                listingsTable,
+                "id",
+                resolver
+        );
     }
 
     // Query building
 
     private SqlFilter buildFilter(ListingQuery query) {
         ListingScope scope = query.scope();
-        String ownerColumn = scope.ownerRole() == ListingScope.OwnerRole.CURRENT_BIDDER ? "current_bidder" : "seller";
+
+        String ownerColumn = scope.ownerRole() == ListingScope.OwnerRole.CURRENT_BIDDER
+                ? "current_bidder"
+                : "seller";
+
         SqlFilter filter = new SqlFilter()
                 .in("status", statusNames(scope))
                 .eq(ownerColumn, query.owner() != null ? query.owner().toString() : null)
@@ -476,16 +591,21 @@ public final class SqlListingRepository implements ListingRepository {
                 .eq("category", query.category())
                 .eq("economy", query.economy())
                 .like("search_name", query.search());
+
         applyValidityBound(filter, query, scope);
         return filter;
     }
 
-    private void applyValidityBound(SqlFilter filter, ListingQuery query, ListingScope scope) {
+    private void applyValidityBound(SqlFilter filter,
+                                    ListingQuery query,
+                                    ListingScope scope) {
         Instant asOf = query.validAsOf();
         if (asOf == null) {
             return;
         }
+
         int purgeDelay = query.purgeDelaySeconds(scope);
+
         if (scope == ListingScope.ACTIVE) {
             filter.gt("expires_at", asOf.toEpochMilli());
         } else if (purgeDelay >= 0) {
@@ -494,10 +614,13 @@ public final class SqlListingRepository implements ListingRepository {
     }
 
     private List<String> statusNames(ListingScope scope) {
-        return scope.statuses().stream().map(Enum::name).toList();
+        return scope.statuses().stream()
+                .map(Enum::name)
+                .toList();
     }
 
-    private String sortColumn(ListingSort sort, ListingScope scope) {
+    private String sortColumn(ListingSort sort,
+                              ListingScope scope) {
         return switch (sort) {
             case NEWEST, OLDEST -> scope == ListingScope.ACTIVE ? "created_at" : "ended_at";
             case PRICE_HIGH, PRICE_LOW -> "COALESCE(current_price, price)";
@@ -512,53 +635,73 @@ public final class SqlListingRepository implements ListingRepository {
 
     // Bid placement
 
-    private boolean acceptBidPrice(Connection connection, String id, UUID bidder, double offer, Instant newExpiresAt) throws SQLException {
+    private boolean acceptBidPrice(Connection connection,
+                                   String id,
+                                   UUID bidder,
+                                   double offer,
+                                   Instant newExpiresAt) throws SQLException {
         String sql = "UPDATE " + listingsTable
                 + " SET current_price = ?, current_bidder = ?, expires_at = ? "
                 + "WHERE id = ? AND listing_type = 'BID' AND status = 'ACTIVE' AND current_price < ?";
+
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setDouble(1, offer);
             statement.setString(2, bidder.toString());
             statement.setLong(3, newExpiresAt.toEpochMilli());
             statement.setString(4, id);
             statement.setDouble(5, offer);
+
             return statement.executeUpdate() > 0;
         }
     }
 
-    private boolean upsertBidEntry(Connection connection, String id, UUID bidder, double offer) throws SQLException {
-        String updateSql = "UPDATE " + bidEntriesTable + " SET offer = ?, total_offers = total_offers + 1 WHERE listing_id = ? AND bidder = ?";
+    private boolean upsertBidEntry(Connection connection,
+                                   String id,
+                                   UUID bidder,
+                                   double offer) throws SQLException {
+        String updateSql = "UPDATE " + bidEntriesTable
+                + " SET offer = ?, total_offers = total_offers + 1 WHERE listing_id = ? AND bidder = ?";
+
         try (PreparedStatement update = connection.prepareStatement(updateSql)) {
             update.setDouble(1, offer);
             update.setString(2, id);
             update.setString(3, bidder.toString());
+
             if (update.executeUpdate() > 0) {
                 return false;
             }
         }
 
         try (PreparedStatement insert = connection.prepareStatement(
-                "INSERT INTO " + bidEntriesTable + " (listing_id, bidder, offer, total_offers) VALUES (?, ?, ?, 1)")) {
+                "INSERT INTO " + bidEntriesTable
+                        + " (listing_id, bidder, offer, total_offers) VALUES (?, ?, ?, 1)"
+        )) {
             insert.setString(1, id);
             insert.setString(2, bidder.toString());
             insert.setDouble(3, offer);
             insert.executeUpdate();
         }
+
         return true;
     }
 
-    private void incrementTotalBidders(Connection connection, String id) throws SQLException {
+    private void incrementTotalBidders(Connection connection,
+                                       String id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "UPDATE " + listingsTable + " SET total_bidders = total_bidders + 1 WHERE id = ?")) {
+                "UPDATE " + listingsTable + " SET total_bidders = total_bidders + 1 WHERE id = ?"
+        )) {
             statement.setString(1, id);
             statement.executeUpdate();
         }
     }
 
-    private int readTotalBidders(Connection connection, String id) throws SQLException {
+    private int readTotalBidders(Connection connection,
+                                 String id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT total_bidders FROM " + listingsTable + " WHERE id = ?")) {
+                "SELECT total_bidders FROM " + listingsTable + " WHERE id = ?"
+        )) {
             statement.setString(1, id);
+
             try (ResultSet result = statement.executeQuery()) {
                 result.next();
                 return result.getInt(1);
@@ -569,8 +712,10 @@ public final class SqlListingRepository implements ListingRepository {
     private long countBidEntries(String id) {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
-                     "SELECT COUNT(*) FROM " + bidEntriesTable + " WHERE listing_id = ?")) {
+                     "SELECT COUNT(*) FROM " + bidEntriesTable + " WHERE listing_id = ?"
+             )) {
             statement.setString(1, id);
+
             try (ResultSet result = statement.executeQuery()) {
                 result.next();
                 return result.getLong(1);
@@ -580,7 +725,8 @@ public final class SqlListingRepository implements ListingRepository {
         }
     }
 
-    private void bindStrings(PreparedStatement statement, List<String> values) throws SQLException {
+    private void bindStrings(PreparedStatement statement,
+                             List<String> values) throws SQLException {
         for (int i = 0; i < values.size(); i++) {
             statement.setString(i + 1, values.get(i));
         }
@@ -599,8 +745,15 @@ public final class SqlListingRepository implements ListingRepository {
         Double currentPrice = getNullableDouble(rs, "current_price");
         String bidderRaw = rs.getString("current_bidder");
         UUID currentBidder = bidderRaw != null ? UUID.fromString(bidderRaw) : null;
-        return new Listing.Bid(info, price, currentPrice != null ? currentPrice : price, currentBidder,
-                rs.getInt("total_bidders"), rs.getInt("reminders_shown"));
+
+        return new Listing.Bid(
+                info,
+                price,
+                currentPrice != null ? currentPrice : price,
+                currentBidder,
+                rs.getInt("total_bidders"),
+                rs.getInt("reminders_shown")
+        );
     }
 
     private Listing.Info mapInfo(ResultSet rs) throws SQLException {
@@ -622,7 +775,9 @@ public final class SqlListingRepository implements ListingRepository {
         );
     }
 
-    private static void setNullableLong(PreparedStatement statement, int index, Instant value) throws SQLException {
+    private static void setNullableLong(PreparedStatement statement,
+                                        int index,
+                                        Instant value) throws SQLException {
         if (value != null) {
             statement.setLong(index, value.toEpochMilli());
         } else {
@@ -630,12 +785,14 @@ public final class SqlListingRepository implements ListingRepository {
         }
     }
 
-    private static Instant getNullableInstant(ResultSet rs, String column) throws SQLException {
+    private static Instant getNullableInstant(ResultSet rs,
+                                              String column) throws SQLException {
         long value = rs.getLong(column);
         return rs.wasNull() ? null : Instant.ofEpochMilli(value);
     }
 
-    private static Double getNullableDouble(ResultSet rs, String column) throws SQLException {
+    private static Double getNullableDouble(ResultSet rs,
+                                            String column) throws SQLException {
         double value = rs.getDouble(column);
         return rs.wasNull() ? null : value;
     }

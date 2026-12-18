@@ -21,7 +21,8 @@ public final class MongoPlayerRepository implements PlayerRepository {
 
     private final MongoCollection<Document> players;
 
-    public MongoPlayerRepository(MongoDatabase database, String tablePrefix) {
+    public MongoPlayerRepository(MongoDatabase database,
+                                 String tablePrefix) {
         this.players = database.getCollection(tablePrefix + "players");
     }
 
@@ -33,7 +34,10 @@ public final class MongoPlayerRepository implements PlayerRepository {
 
     @Override
     public Optional<PlayerData> findByName(String name) {
-        Document doc = players.find(eq("name", name)).collation(CASE_INSENSITIVE).first();
+        Document doc = players.find(eq("name", name))
+                .collation(CASE_INSENSITIVE)
+                .first();
+
         return doc != null ? Optional.of(mapPlayer(doc)) : Optional.empty();
     }
 
@@ -42,13 +46,18 @@ public final class MongoPlayerRepository implements PlayerRepository {
         if (uuids.isEmpty()) {
             return Map.of();
         }
-        List<String> ids = uuids.stream().map(UUID::toString).toList();
+
+        List<String> ids = uuids.stream()
+                .map(UUID::toString)
+                .toList();
 
         Map<UUID, PlayerData> result = new LinkedHashMap<>();
+
         for (Document doc : players.find(Filters.in("_id", ids))) {
             PlayerData data = mapPlayer(doc);
             result.put(data.uuid(), data);
         }
+
         return result;
     }
 
@@ -56,37 +65,81 @@ public final class MongoPlayerRepository implements PlayerRepository {
     public List<UUID> findByNamePrefix(String prefix) {
         List<UUID> uuids = new ArrayList<>();
         var filter = Filters.regex("name", "^" + Pattern.quote(prefix));
-        for (Document doc : players.find(filter).projection(Projections.include("_id"))) {
+
+        for (Document doc : players.find(filter)
+                .projection(Projections.include("_id"))) {
             uuids.add(UUID.fromString(doc.getString("_id")));
         }
+
         return uuids;
     }
 
     @Override
     public Set<UUID> findAllUuids() {
         Set<UUID> uuids = new LinkedHashSet<>();
-        for (Document doc : players.find().projection(Projections.include("_id"))) {
+
+        for (Document doc : players.find()
+                .projection(Projections.include("_id"))) {
             uuids.add(UUID.fromString(doc.getString("_id")));
         }
+
         return uuids;
     }
 
     @Override
-    public void upsert(UUID uuid, String name, PlayerData.Skin skin) {
-        Document setFields = new Document("name", name);
+    public void upsert(UUID uuid,
+                       String name,
+                       PlayerData.Skin skin) {
+        Document setFields = new Document(
+                "name",
+                name
+        );
+
         Document setOnInsertFields = new Document()
-                .append("extraSlots", 0)
-                .append("pendingEarnings", new Document())
-                .append("pendingRefunds", new Document());
+                .append(
+                        "extraSlots",
+                        0
+                )
+                .append(
+                        "pendingEarnings",
+                        new Document()
+                )
+                .append(
+                        "pendingRefunds",
+                        new Document()
+                );
 
         if (skin.isPresent()) {
-            setFields.append("skin", skin.value()).append("skinSignature", skin.signature());
+            setFields.append(
+                    "skin",
+                    skin.value()
+            ).append(
+                    "skinSignature",
+                    skin.signature()
+            );
         } else {
-            setOnInsertFields.append("skin", "").append("skinSignature", "");
+            setOnInsertFields.append(
+                    "skin",
+                    ""
+            ).append(
+                    "skinSignature",
+                    ""
+            );
         }
 
-        Document update = new Document("$set", setFields).append("$setOnInsert", setOnInsertFields);
-        players.updateOne(eq("_id", uuid.toString()), update, new UpdateOptions().upsert(true));
+        Document update = new Document(
+                "$set",
+                setFields
+        ).append(
+                "$setOnInsert",
+                setOnInsertFields
+        );
+
+        players.updateOne(
+                eq("_id", uuid.toString()),
+                update,
+                new UpdateOptions().upsert(true)
+        );
     }
 
     @Override
@@ -94,12 +147,16 @@ public final class MongoPlayerRepository implements PlayerRepository {
         Document result = players.findOneAndUpdate(
                 eq("_id", uuid.toString()),
                 Updates.inc("extraSlots", delta),
-                new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
+                new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)
+        );
+
         return result.getInteger("extraSlots");
     }
 
     @Override
-    public void addPendingEarnings(UUID uuid, String economy, double amount) {
+    public void addPendingEarnings(UUID uuid,
+                                   String economy,
+                                   double amount) {
         addPending(uuid, "pendingEarnings", economy, amount);
     }
 
@@ -109,7 +166,9 @@ public final class MongoPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void addPendingRefunds(UUID uuid, String economy, double amount) {
+    public void addPendingRefunds(UUID uuid,
+                                  String economy,
+                                  double amount) {
         addPending(uuid, "pendingRefunds", economy, amount);
     }
 
@@ -118,19 +177,31 @@ public final class MongoPlayerRepository implements PlayerRepository {
         clearPending(uuid, "pendingRefunds");
     }
 
-    private void addPending(UUID uuid, String rootField, String economy, double amount) {
+    private void addPending(UUID uuid,
+                            String rootField,
+                            String economy,
+                            double amount) {
         String field = rootField + "." + economy.replace(".", "_");
-        players.updateOne(eq("_id", uuid.toString()), Updates.inc(field, amount));
+
+        players.updateOne(
+                eq("_id", uuid.toString()),
+                Updates.inc(field, amount)
+        );
     }
 
-    private void clearPending(UUID uuid, String rootField) {
-        players.updateOne(eq("_id", uuid.toString()), Updates.set(rootField, new Document()));
+    private void clearPending(UUID uuid,
+                              String rootField) {
+        players.updateOne(
+                eq("_id", uuid.toString()),
+                Updates.set(rootField, new Document())
+        );
     }
 
     private PlayerData mapPlayer(Document doc) {
         PlayerData.Skin skin = new PlayerData.Skin(
                 doc.getString("skin") != null ? doc.getString("skin") : "",
-                doc.getString("skinSignature") != null ? doc.getString("skinSignature") : "");
+                doc.getString("skinSignature") != null ? doc.getString("skinSignature") : ""
+        );
 
         return new PlayerData(
                 UUID.fromString(doc.getString("_id")),
@@ -142,12 +213,15 @@ public final class MongoPlayerRepository implements PlayerRepository {
         );
     }
 
-    private Map<String, Double> mapCurrencyMap(Document doc, String field) {
+    private Map<String, Double> mapCurrencyMap(Document doc,
+                                               String field) {
         Document raw = doc.get(field, new Document());
         Map<String, Double> values = new LinkedHashMap<>();
+
         for (Map.Entry<String, Object> entry : raw.entrySet()) {
             values.put(entry.getKey(), ((Number) entry.getValue()).doubleValue());
         }
+
         return values;
     }
 }

@@ -19,38 +19,49 @@ public final class MaterialResolver {
     private final HeadResolver heads;
     private final Logger logger;
 
-    public MaterialResolver(HookResolver hooks, HeadResolver heads, Logger logger) {
+    public MaterialResolver(HookResolver hooks,
+                            HeadResolver heads,
+                            Logger logger) {
         this.hooks = hooks;
         this.heads = heads;
         this.logger = logger;
     }
 
-    public @Nullable ItemStack resolve(String value, String context) {
+    public @Nullable ItemStack resolve(String value,
+                                       String context) {
         if (value.regionMatches(true, 0, "head-", 0, 5)) {
             return resolveHead(value.substring(5));
         }
 
         ItemStack hookItem = resolveHookItem(value);
+
         if (hookItem != null) {
             return hookItem;
         }
 
         Material material = Material.matchMaterial(value);
+
         if (material == null) {
             logger.warning("Unknown material '" + value + "' in " + context);
             return null;
         }
+
         return new ItemStack(material);
     }
 
-    public @Nullable Integer resolveCustomModelData(String value, String context) {
+    public @Nullable Integer resolveCustomModelData(String value,
+                                                    String context) {
         ItemStack hookItem = resolveHookItem(value);
+
         if (hookItem != null) {
             ItemMeta meta = hookItem.getItemMeta();
+
             if (meta != null && meta.hasCustomModelData()) {
                 return meta.getCustomModelData();
             }
-            logger.warning("Hook item '" + value + "' in " + context + " has no custom-model-data to reuse, treating '" + value + "' as a literal number instead");
+
+            logger.warning("Hook item '" + value + "' in " + context
+                    + " has no custom-model-data to reuse, treating '" + value + "' as a literal number instead");
         }
 
         try {
@@ -61,27 +72,37 @@ public final class MaterialResolver {
         }
     }
 
-    public @Nullable NamespacedKey resolveItemModel(String value, String context) {
+    public @Nullable NamespacedKey resolveItemModel(String value,
+                                                    String context) {
         ItemStack hookItem = resolveHookItem(value);
+
         if (hookItem != null) {
             ItemMeta meta = hookItem.getItemMeta();
-            NamespacedKey model = meta != null ? meta.getItemModel() : null;
+            NamespacedKey model = meta != null
+                    ? meta.getItemModel()
+                    : null;
+
             if (model != null) {
                 return model;
             }
-            logger.warning("Hook item '" + value + "' in " + context + " has no item-model to reuse, treating '" + value + "' as a literal key instead");
+
+            logger.warning("Hook item '" + value + "' in " + context
+                    + " has no item-model to reuse, treating '" + value + "' as a literal key instead");
         }
+
         return NamespacedKey.fromString(value.toLowerCase(Locale.ROOT));
     }
 
     private ItemStack resolveHead(String rest) {
         ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
         SkullMeta meta = (SkullMeta) skull.getItemMeta();
+
         if (meta == null) {
             return skull;
         }
 
         UUID uuid = tryParseUuid(rest);
+
         if (uuid != null) {
             applyCachedHead(meta, heads.byUuid(uuid), uuid, null);
         } else if (rest.length() > 16) {
@@ -98,6 +119,7 @@ public final class MaterialResolver {
         if (value.length() != 36) {
             return null;
         }
+
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException e) {
@@ -109,47 +131,81 @@ public final class MaterialResolver {
         return value.indexOf(':') > 0 ? hooks.resolve(value) : null;
     }
 
-    private void applyTextureProperty(SkullMeta meta, String base64) {
+    private void applyTextureProperty(SkullMeta meta,
+                                      String base64) {
         PlayerProfile profile = Bukkit.createProfile(UUID.randomUUID(), null);
         profile.setProperty(new ProfileProperty("textures", base64));
         meta.setPlayerProfile(profile);
     }
 
-    private void applyCachedHead(SkullMeta meta, Optional<CachedHead> cached, @Nullable UUID fallbackUuid, @Nullable String fallbackName) {
+    private void applyCachedHead(SkullMeta meta,
+                                 Optional<CachedHead> cached,
+                                 @Nullable UUID fallbackUuid,
+                                 @Nullable String fallbackName) {
         if (cached.isPresent()) {
             CachedHead head = cached.get();
+
             if (head.hasTexture()) {
                 PlayerProfile profile = Bukkit.createProfile(head.uuid(), head.name());
-                profile.setProperty(new ProfileProperty("textures", head.textureValue(), head.textureSignature()));
+
+                profile.setProperty(new ProfileProperty(
+                        "textures",
+                        head.textureValue(),
+                        head.textureSignature()
+                ));
+
                 meta.setPlayerProfile(profile);
             }
+
             return;
         }
 
-        OfflinePlayer offline = fallbackUuid != null ? Bukkit.getOfflinePlayer(fallbackUuid) : Bukkit.getOfflinePlayer(fallbackName);
+        OfflinePlayer offline = fallbackUuid != null
+                ? Bukkit.getOfflinePlayer(fallbackUuid)
+                : Bukkit.getOfflinePlayer(fallbackName);
+
         meta.setOwningPlayer(offline);
     }
 
     @FunctionalInterface
     public interface HookResolver {
+
         HookResolver NONE = key -> null;
 
         @Nullable ItemStack resolve(String key);
     }
 
     public interface HeadResolver {
+
         HeadResolver NONE = new HeadResolver() {
-            @Override public Optional<CachedHead> byUuid(UUID uuid) { return Optional.empty(); }
-            @Override public Optional<CachedHead> byName(String name) { return Optional.empty(); }
+
+            @Override
+            public Optional<CachedHead> byUuid(UUID uuid) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<CachedHead> byName(String name) {
+                return Optional.empty();
+            }
         };
 
         Optional<CachedHead> byUuid(UUID uuid);
+
         Optional<CachedHead> byName(String name);
     }
 
-    public record CachedHead(UUID uuid, String name, String textureValue, String textureSignature) {
+    public record CachedHead(UUID uuid,
+                             String name,
+                             String textureValue,
+                             String textureSignature
+    ) {
+
         public boolean hasTexture() {
-            return textureValue != null && !textureValue.isEmpty() && textureSignature != null && !textureSignature.isEmpty();
+            return textureValue != null
+                    && !textureValue.isEmpty()
+                    && textureSignature != null
+                    && !textureSignature.isEmpty();
         }
     }
 }

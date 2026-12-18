@@ -36,18 +36,26 @@ public interface ListingRepository {
 
     Listing create(Listing listing);
 
-    OptionalInt reduceAuctionAmount(String id, int purchasedAmount);
+    OptionalInt reduceAuctionAmount(String id,
+                                    int purchasedAmount);
 
-    OptionalInt placeBid(String id, UUID bidder, double offer, Instant newExpiresAt);
+    OptionalInt placeBid(String id, UUID bidder,
+                         double offer,
+                         Instant newExpiresAt);
 
-    PageResult<BidEntry> bidEntries(String id, int page, int pageSize);
+    PageResult<BidEntry> bidEntries(String id,
+                                    int page,
+                                    int pageSize);
 
-    Optional<BidEntry> bidEntry(String id, UUID bidder);
+    Optional<BidEntry> bidEntry(String id,
+                                UUID bidder);
 
     // bumps how many times the won-bid reminder has been shown for this bid
     void incrementBidReminders(String id);
 
-    boolean updateStatus(String id, ListingStatus status, Instant endedAt);
+    boolean updateStatus(String id,
+                         ListingStatus status,
+                         Instant endedAt);
 
     void delete(String id);
 
@@ -57,7 +65,8 @@ public interface ListingRepository {
     List<Listing.Info> findDueToExpire(Instant now);
 
     // EXPIRED/ENDED listings whose endedAt is past cutoff
-    List<Listing.Info> findDueToPurge(ListingScope scope, Instant cutoff);
+    List<Listing.Info> findDueToPurge(ListingScope scope,
+                                      Instant cutoff);
 
     int resyncMetadata(ListingMetadataResolver resolver);
 }

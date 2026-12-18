@@ -13,7 +13,9 @@ public final class PermissionTiers {
 
     public enum Pick { LOWEST, HIGHEST }
 
-    public static OptionalDouble resolve(Permissible permissible, String base, Pick pick) {
+    public static OptionalDouble resolve(Permissible permissible,
+                                         String base,
+                                         Pick pick) {
         String prefix = base + ".";
         Double best = null;
 
@@ -49,18 +51,25 @@ public final class PermissionTiers {
 
     // the plain "<base>" permission (no suffix) always means unlimited; otherwise the
     // highest tier the player holds raises 'fallback', but never lowers it
-    public static double resolveUnlimitedTier(Permissible permissible, String base, double fallback) {
+    public static double resolveUnlimitedTier(Permissible permissible,
+                                              String base,
+                                              double fallback) {
         if (permissible.hasPermission(base)) {
             return -1;
         }
+
         if (fallback < 0) {
             return -1; // the config default is already unlimited
         }
+
         OptionalDouble tier = resolve(permissible, base, Pick.HIGHEST);
-        return tier.isPresent() ? Math.max(tier.getAsDouble(), fallback) : fallback;
+        return tier.isPresent()
+                ? Math.max(tier.getAsDouble(), fallback)
+                : fallback;
     }
 
-    public static String display(double value, LangConfig lang) {
+    public static String display(double value,
+                                 LangConfig lang) {
         return value < 0 ? lang.get("placeholders.unlimited").getFirst() : String.valueOf((long) value);
     }
 }

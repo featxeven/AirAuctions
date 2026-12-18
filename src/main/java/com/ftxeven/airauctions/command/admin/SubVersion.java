@@ -32,13 +32,27 @@ public final class SubVersion implements CommandHandler {
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
         String current = plugin.getPluginMeta().getVersion();
-        plugin.messenger().send(sender, plugin.configs().lang().get("general.commands.version"), Map.of("version", current));
+
+        plugin.messenger().send(
+                sender,
+                plugin.configs().lang().get("general.commands.version"),
+                Map.of("version", current)
+        );
 
         if (Version.isOutdated()) {
-            plugin.messenger().send(sender, plugin.configs().lang().get("general.commands.outdated"),
-                    Map.of("current", current, "latest", Version.getLatest()));
+            plugin.messenger().send(
+                    sender,
+                    plugin.configs().lang().get("general.commands.outdated"),
+                    Map.of(
+                            "current", current,
+                            "latest", Version.getLatest()
+                    )
+            );
         }
     }
 }

@@ -13,18 +13,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
 
-public record ListingQuery(
-        UUID owner,
-        Set<ListingScope> scopes,
-        ListingType listingType,
-        String category,
-        String economy,
-        String search,
-        ListingSort sort,
-        int page,
-        int pageSize,
-        @Nullable Instant validAsOf,
-        Map<ListingScope, Integer> purgeDelays
+public record ListingQuery(UUID owner,
+                           Set<ListingScope> scopes,
+                           ListingType listingType,
+                           String category,
+                           String economy,
+                           String search,
+                           ListingSort sort,
+                           int page,
+                           int pageSize,
+                           @Nullable Instant validAsOf,
+                           Map<ListingScope, Integer> purgeDelays
 ) implements FilterableQuery<ListingQuery> {
 
     public ListingQuery {
@@ -39,14 +38,17 @@ public record ListingQuery(
     }
 
     public static ListingQuery owned(UUID owner, ListingScope scope) {
-        return builder(scope, 1).owner(owner).build();
+        return builder(scope, 1)
+                .owner(owner)
+                .build();
     }
 
-    // the one scope of a single-scope query, for stores that answer a single bucket at a time
+    // The one scope of a single-scope query, for stores that answer a single bucket at a time
     public ListingScope scope() {
         if (scopes.size() != 1) {
             throw new IllegalStateException("query spans several scopes: " + scopes);
         }
+
         return scopes.iterator().next();
     }
 
@@ -55,29 +57,81 @@ public record ListingQuery(
     }
 
     public ListingQuery withoutCategory() {
-        return new ListingQuery(owner, scopes, listingType, null, economy, search, sort, page, pageSize, validAsOf, purgeDelays);
+        return new ListingQuery(
+                owner,
+                scopes,
+                listingType,
+                null,
+                economy,
+                search,
+                sort,
+                page,
+                pageSize,
+                validAsOf,
+                purgeDelays
+        );
     }
 
     public ListingQuery withoutListingType() {
-        return new ListingQuery(owner, scopes, null, category, economy, search, sort, page, pageSize, validAsOf, purgeDelays);
+        return new ListingQuery(
+                owner,
+                scopes,
+                null,
+                category,
+                economy,
+                search,
+                sort,
+                page,
+                pageSize,
+                validAsOf,
+                purgeDelays
+        );
     }
 
     public ListingQuery withoutEconomy() {
-        return new ListingQuery(owner, scopes, listingType, category, null, search, sort, page, pageSize, validAsOf, purgeDelays);
+        return new ListingQuery(
+                owner,
+                scopes,
+                listingType,
+                category,
+                null,
+                search,
+                sort,
+                page,
+                pageSize,
+                validAsOf,
+                purgeDelays
+        );
     }
 
-    public ListingQuery validAsOf(Instant now, ToIntFunction<ListingScope> purgeDelay) {
+    public ListingQuery validAsOf(Instant now,
+                                  ToIntFunction<ListingScope> purgeDelay) {
         Map<ListingScope, Integer> delays = new EnumMap<>(ListingScope.class);
+
         for (ListingScope scope : scopes) {
             delays.put(scope, purgeDelay.applyAsInt(scope));
         }
-        return new ListingQuery(owner, scopes, listingType, category, economy, search, sort, page, pageSize, now, delays);
+
+        return new ListingQuery(
+                owner,
+                scopes,
+                listingType,
+                category,
+                economy,
+                search,
+                sort,
+                page,
+                pageSize,
+                now,
+                delays
+        );
     }
 
     public static final class Builder {
 
         private final Set<ListingScope> scopes;
         private final int pageSize;
+
         private UUID owner;
         private ListingType listingType;
         private String category;
@@ -91,7 +145,7 @@ public record ListingQuery(
             this.pageSize = pageSize;
         }
 
-        // draw from another scope as well as the one the builder started with
+        // Draw from another scope as well as the one the builder started with
         public Builder include(ListingScope scope) {
             scopes.add(scope);
             return this;
@@ -133,7 +187,19 @@ public record ListingQuery(
         }
 
         public ListingQuery build() {
-            return new ListingQuery(owner, scopes, listingType, category, economy, search, sort, page, pageSize, null, Map.of());
+            return new ListingQuery(
+                    owner,
+                    scopes,
+                    listingType,
+                    category,
+                    economy,
+                    search,
+                    sort,
+                    page,
+                    pageSize,
+                    null,
+                    Map.of()
+            );
         }
     }
 }

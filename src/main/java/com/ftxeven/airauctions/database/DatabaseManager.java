@@ -46,7 +46,8 @@ public final class DatabaseManager {
     private HistoryRepository history;
     private PlayerRepository players;
 
-    public DatabaseManager(JavaPlugin plugin, ConfigManager configs) {
+    public DatabaseManager(JavaPlugin plugin,
+                           ConfigManager configs) {
         this.plugin = plugin;
         this.configs = configs;
     }
@@ -59,7 +60,11 @@ public final class DatabaseManager {
 
             if (db.driver() == StorageConfig.Driver.MONGODB) {
                 MongoDatabase database = connectMongo(db.mongodb());
-                runMigrations(new MongoMigrationRunner(plugin, database, prefix), StorageConfig.Driver.MONGODB);
+
+                runMigrations(
+                        new MongoMigrationRunner(plugin, database, prefix),
+                        StorageConfig.Driver.MONGODB
+                );
 
                 listingIdGenerator = db.listingIdFormat() == StorageConfig.ListingIdFormat.UUID
                         ? new HexListingIdGenerator(db.uuidLength())
@@ -70,7 +75,11 @@ public final class DatabaseManager {
                 players = new MongoPlayerRepository(database, prefix);
             } else {
                 connectSql(db);
-                runMigrations(new SqlMigrationRunner(plugin, dataSource, prefix), db.driver());
+
+                runMigrations(
+                        new SqlMigrationRunner(plugin, dataSource, prefix),
+                        db.driver()
+                );
 
                 listingIdGenerator = db.listingIdFormat() == StorageConfig.ListingIdFormat.UUID
                         ? new HexListingIdGenerator(db.uuidLength())
@@ -93,6 +102,7 @@ public final class DatabaseManager {
         if (dataSource != null) {
             dataSource.close();
         }
+
         if (mongoClient != null) {
             mongoClient.close();
         }
@@ -110,8 +120,11 @@ public final class DatabaseManager {
         return players;
     }
 
-    private void runMigrations(MigrationRunner runner, StorageConfig.Driver driver) throws Exception {
-        List<MigrationRunner.Migration> migrations = new MigrationLoader(plugin).load(MigrationLoader.folderFor(driver));
+    private void runMigrations(MigrationRunner runner,
+                               StorageConfig.Driver driver) throws Exception {
+        List<MigrationRunner.Migration> migrations = new MigrationLoader(plugin)
+                .load(MigrationLoader.folderFor(driver));
+
         runner.migrate(migrations);
     }
 
@@ -123,13 +136,18 @@ public final class DatabaseManager {
         if (db.driver() == StorageConfig.Driver.SQLITE) {
             File file = new File(plugin.getDataFolder(), db.sqlite().file());
             file.getParentFile().mkdirs();
+
             hikari.setJdbcUrl("jdbc:sqlite:" + file.getAbsolutePath());
             hikari.setMaximumPoolSize(1); // sqlite only really supports one writer at a time
             hikari.setConnectionInitSql("PRAGMA foreign_keys = ON");
         } else {
             StorageConfig.Mysql mysql = db.mysql();
-            hikari.setJdbcUrl("jdbc:mysql://" + mysql.host() + ":" + mysql.port() + "/" + mysql.database()
-                    + "?useSSL=" + mysql.ssl() + "&autoReconnect=" + mysql.autoReconnect());
+
+            hikari.setJdbcUrl(
+                    "jdbc:mysql://" + mysql.host() + ":" + mysql.port() + "/" + mysql.database()
+                            + "?useSSL=" + mysql.ssl() + "&autoReconnect=" + mysql.autoReconnect()
+            );
+
             hikari.setUsername(mysql.user());
             hikari.setPassword(mysql.password());
             hikari.setMaximumPoolSize(mysql.pool().size());
@@ -146,24 +164,36 @@ public final class DatabaseManager {
 
     private MongoDatabase connectMongo(StorageConfig.Mongodb mongo) {
         MongoClientSettings.Builder settings = MongoClientSettings.builder()
-                .applyConnectionString(new ConnectionString(mongo.uri().isBlank() ? plainConnectionString(mongo) : mongo.uri()));
+                .applyConnectionString(
+                        new ConnectionString(
+                                mongo.uri().isBlank() ? plainConnectionString(mongo) : mongo.uri()
+                        )
+                );
 
         settings.applyToConnectionPoolSettings(builder -> builder
                 .minSize(mongo.pool().minSize())
                 .maxSize(mongo.pool().maxSize())
                 .maxConnectionIdleTime(mongo.pool().maxIdleTime(), TimeUnit.MILLISECONDS)
-                .maxConnectionLifeTime(mongo.pool().maxLifeTime(), TimeUnit.MILLISECONDS));
+                .maxConnectionLifeTime(mongo.pool().maxLifeTime(), TimeUnit.MILLISECONDS)
+        );
+
         settings.applyToClusterSettings(builder -> builder
-                .serverSelectionTimeout(mongo.pool().serverSelectionTimeout(), TimeUnit.MILLISECONDS));
+                .serverSelectionTimeout(mongo.pool().serverSelectionTimeout(), TimeUnit.MILLISECONDS)
+        );
+
         settings.applyToSocketSettings(builder -> builder
-                .connectTimeout(mongo.pool().connectTimeout(), TimeUnit.MILLISECONDS));
+                .connectTimeout(mongo.pool().connectTimeout(), TimeUnit.MILLISECONDS)
+        );
 
         mongoClient = MongoClients.create(settings.build());
         return mongoClient.getDatabase(mongo.database());
     }
 
     private String plainConnectionString(StorageConfig.Mongodb mongo) {
-        String credentials = mongo.user().isBlank() ? "" : mongo.user() + ":" + encode(mongo.password()) + "@";
+        String credentials = mongo.user().isBlank()
+                ? ""
+                : mongo.user() + ":" + encode(mongo.password()) + "@";
+
         return "mongodb://" + credentials + mongo.host() + ":" + mongo.port() + "/" + mongo.database()
                 + "?authSource=" + mongo.authSource() + "&ssl=" + mongo.ssl();
     }

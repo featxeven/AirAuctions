@@ -31,21 +31,36 @@ public interface AmountEditor {
         return true;
     }
 
-    static AmountEditor price(String inputContext, DoubleSupplier current, DoubleConsumer apply,
-                              Supplier<EconomyProvider> provider, EconomyService economy,
-                              ConfigManager configs, Messenger messenger) {
+    static AmountEditor price(String inputContext,
+                              DoubleSupplier current,
+                              DoubleConsumer apply,
+                              Supplier<EconomyProvider> provider,
+                              EconomyService economy,
+                              ConfigManager configs,
+                              Messenger messenger) {
         return unclamped(inputContext, current, apply, provider, () -> true, economy, configs, messenger);
     }
 
-    static AmountEditor offer(DoubleSupplier current, DoubleConsumer apply, Supplier<EconomyProvider> provider,
-                              BooleanSupplier valid, EconomyService economy, ConfigManager configs, Messenger messenger) {
+    static AmountEditor offer(DoubleSupplier current,
+                              DoubleConsumer apply,
+                              Supplier<EconomyProvider> provider,
+                              BooleanSupplier valid,
+                              EconomyService economy,
+                              ConfigManager configs,
+                              Messenger messenger) {
         return unclamped("bid", current, apply, provider, valid, economy, configs, messenger);
     }
 
-    private static AmountEditor unclamped(String inputContext, DoubleSupplier current, DoubleConsumer apply,
-                                          Supplier<EconomyProvider> provider, BooleanSupplier valid,
-                                          EconomyService economy, ConfigManager configs, Messenger messenger) {
+    private static AmountEditor unclamped(String inputContext,
+                                          DoubleSupplier current,
+                                          DoubleConsumer apply,
+                                          Supplier<EconomyProvider> provider,
+                                          BooleanSupplier valid,
+                                          EconomyService economy,
+                                          ConfigManager configs,
+                                          Messenger messenger) {
         return new AmountEditor() {
+
             @Override
             public String inputContext() {
                 return inputContext;
@@ -64,10 +79,12 @@ public interface AmountEditor {
             @Override
             public void applyTyped(Player viewer, String raw) {
                 OptionalDouble parsed = economy.parsePrice(raw, provider.get());
+
                 if (parsed.isEmpty()) {
                     messenger.send(viewer, configs.lang().get("errors.economy.invalid-price"));
                     return;
                 }
+
                 set(parsed.getAsDouble());
             }
 
@@ -78,9 +95,14 @@ public interface AmountEditor {
         };
     }
 
-    static AmountEditor quantity(IntSupplier current, IntConsumer apply, IntSupplier max, BooleanSupplier valid,
-                                 ConfigManager configs, Messenger messenger) {
+    static AmountEditor quantity(IntSupplier current,
+                                 IntConsumer apply,
+                                 IntSupplier max,
+                                 BooleanSupplier valid,
+                                 ConfigManager configs,
+                                 Messenger messenger) {
         return new AmountEditor() {
+
             @Override
             public String inputContext() {
                 return "quantity";
@@ -112,9 +134,14 @@ public interface AmountEditor {
         };
     }
 
-    static AmountEditor bid(Supplier<Listing.Bid> bid, Supplier<EconomyProvider> provider,
-                            BidService bids, EconomyService economy, ConfigManager configs, Messenger messenger) {
+    static AmountEditor bid(Supplier<Listing.Bid> bid,
+                            Supplier<EconomyProvider> provider,
+                            BidService bids,
+                            EconomyService economy,
+                            ConfigManager configs,
+                            Messenger messenger) {
         return new AmountEditor() {
+
             @Override
             public String inputContext() {
                 return "bid";
@@ -128,24 +155,29 @@ public interface AmountEditor {
 
             @Override
             public void set(double value) {
-                // offers are only ever placed through typed input here
+                // Offers are only ever placed through typed input here.
             }
 
             @Override
-            public void applyTyped(Player viewer, String raw) {
+            public void applyTyped(Player viewer,
+                                   String raw) {
                 Listing.Bid target = bid.get();
                 EconomyProvider resolvedProvider = provider.get();
+
                 if (target == null || resolvedProvider == null) {
                     return;
                 }
 
                 OptionalDouble parsed = economy.parsePrice(raw, resolvedProvider);
+
                 if (parsed.isEmpty()) {
                     messenger.send(viewer, configs.lang().get("errors.economy.invalid-price"));
                     return;
                 }
 
-                ActionResult<BidService.PlaceBidSuccess> result = bids.placeBid(viewer, target, parsed.getAsDouble());
+                ActionResult<BidService.PlaceBidSuccess> result =
+                        bids.placeBid(viewer, target, parsed.getAsDouble());
+
                 if (result instanceof ActionResult.Denied<BidService.PlaceBidSuccess> denied) {
                     messenger.send(viewer, configs.lang().get(denied.langKey()), denied.placeholders());
                 }

@@ -21,14 +21,19 @@ public final class RedisCacheSync implements CacheSync {
     private final HostAndPort address;
     private final JedisClientConfig clientConfig;
     private final String serverId;
+
     private final List<JedisPubSub> subscriptions = new CopyOnWriteArrayList<>();
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
-    public RedisCacheSync(JavaPlugin plugin, JedisPool pool, StorageConfig.Redis config, String serverId) {
+    public RedisCacheSync(JavaPlugin plugin,
+                          JedisPool pool,
+                          StorageConfig.Redis config,
+                          String serverId) {
         this.plugin = plugin;
         this.pool = pool;
         this.serverId = serverId;
         this.address = new HostAndPort(config.host(), config.port());
+
         this.clientConfig = DefaultJedisClientConfig.builder()
                 .password(config.password().isBlank() ? null : config.password())
                 .database(config.database())
@@ -37,36 +42,52 @@ public final class RedisCacheSync implements CacheSync {
     }
 
     @Override
-    public void publish(String channel, String key) {
+    public void publish(String channel,
+                        String key) {
         try (Jedis jedis = pool.getResource()) {
-            jedis.publish(topic(channel), serverId + ':' + key);
+            jedis.publish(
+                    topic(channel),
+                    serverId + ':' + key
+            );
         } catch (Exception e) {
-            plugin.getLogger().warning("Could not publish cache invalidation on " + channel + ": " + e.getMessage());
+            plugin.getLogger().warning(
+                    "Could not publish cache invalidation on " + channel + ": " + e.getMessage()
+            );
         }
     }
 
     @Override
-    public void subscribe(String channel, Consumer<String> onInvalidated) {
+    public void subscribe(String channel,
+                          Consumer<String> onInvalidated) {
         JedisPubSub pubSub = new JedisPubSub() {
             @Override
-            public void onMessage(String subscribedChannel, String message) {
+            public void onMessage(String subscribedChannel,
+                                  String message) {
                 int separator = message.lastIndexOf(':');
+
                 if (separator < 0) {
                     return;
                 }
+
                 String sourceServer = message.substring(0, separator);
+
                 if (!sourceServer.equals(serverId)) {
                     onInvalidated.accept(message.substring(separator + 1));
                 }
             }
         };
+
         subscriptions.add(pubSub);
 
-        Thread.ofVirtual().name("airauctions-redis-" + channel).start(() -> runWithReconnect(channel, pubSub));
+        Thread.ofVirtual()
+                .name("airauctions-redis-" + channel)
+                .start(() -> runWithReconnect(channel, pubSub));
     }
 
-    private void runWithReconnect(String channel, JedisPubSub pubSub) {
+    private void runWithReconnect(String channel,
+                                  JedisPubSub pubSub) {
         long backoff = 1000L;
+
         while (!closed.get()) {
             try (Jedis jedis = new Jedis(address, clientConfig)) {
                 backoff = 1000L; // reset once a connection actually succeeds
@@ -75,13 +96,17 @@ public final class RedisCacheSync implements CacheSync {
                 if (closed.get()) {
                     return;
                 }
-                plugin.getLogger().warning("Redis subscription on " + channel + " dropped, retrying in "
-                        + (backoff / 1000) + "s: " + e.getMessage());
+
+                plugin.getLogger().warning(
+                        "Redis subscription on " + channel + " dropped, retrying in "
+                                + (backoff / 1000) + "s: " + e.getMessage()
+                );
             }
 
             if (closed.get()) {
                 return;
             }
+
             sleep(backoff);
             backoff = Math.min(backoff * 2, 30_000L);
         }
@@ -98,13 +123,15 @@ public final class RedisCacheSync implements CacheSync {
     @Override
     public void close() {
         closed.set(true);
+
         for (JedisPubSub pubSub : subscriptions) {
             try {
                 pubSub.unsubscribe();
             } catch (Exception ignored) {
-                // already disconnected or mid-reconnect
+                // Already disconnected or mid-reconnect
             }
         }
+
         pool.close();
     }
 

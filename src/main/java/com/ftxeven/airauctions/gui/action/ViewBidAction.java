@@ -9,7 +9,8 @@ import com.ftxeven.airauctions.service.ServiceManager;
 
 public final class ViewBidAction extends PreviewAction {
 
-    public ViewBidAction(ServiceManager services, ConfigManager configs) {
+    public ViewBidAction(ServiceManager services,
+                         ConfigManager configs) {
         super(services, configs);
     }
 

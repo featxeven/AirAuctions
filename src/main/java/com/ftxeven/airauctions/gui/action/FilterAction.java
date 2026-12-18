@@ -21,7 +21,8 @@ public final class FilterAction extends CyclerAction {
     private final ConfigManager configs;
     private final ListingGuiManager guis;
 
-    public FilterAction(ConfigManager configs, ListingGuiManager guis) {
+    public FilterAction(ConfigManager configs,
+                        ListingGuiManager guis) {
         super("filter");
         this.configs = configs;
         this.guis = guis;
@@ -38,8 +39,9 @@ public final class FilterAction extends CyclerAction {
         String key = dimension.toLowerCase(Locale.ROOT);
 
         LayoutConfig.Cycler filters = guis.layout(session.definition()).filters();
+
         if (filters.isExcluded(key)) {
-            return null; // this GUI's layout doesn't offer this filter dimension
+            return null; // This GUI's layout doesn't offer this filter dimension.
         }
 
         Map<String, String> options = switch (key) {
@@ -48,6 +50,7 @@ public final class FilterAction extends CyclerAction {
             case "economy" -> FilterOptions.economy(configs, true);
             default -> null;
         };
+
         return options != null ? List.copyOf(options.keySet()) : null;
     }
 }

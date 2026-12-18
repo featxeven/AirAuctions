@@ -21,10 +21,14 @@ public final class AuctionhouseCommand extends BaseCommand {
     private final GuiManager guis;
     private final CommandRegistry subcommands;
 
-    public AuctionhouseCommand(Context ctx, CommandDispatcher dispatcher, DurationUnits durationUnits, GuiManager guis) {
+    public AuctionhouseCommand(Context ctx,
+                               CommandDispatcher dispatcher,
+                               DurationUnits durationUnits,
+                               GuiManager guis) {
         super(ctx, "auctionhouse");
         this.dispatcher = dispatcher;
         this.guis = guis;
+
         this.subcommands = new CommandRegistry()
                 .register(new SubSlots(ctx))
                 .register(new SubSell(ctx, guis))
@@ -39,29 +43,44 @@ public final class AuctionhouseCommand extends BaseCommand {
                 .register(new SubPlayer(ctx, guis));
     }
 
-    // open to everyone, each subcommand checks its own permission
+    // Open to everyone, each subcommand checks its own permission
+
     @Override
     public String permission() {
         return null;
     }
 
-    // argument counts are validated per subcommand
+    // Argument counts are validated per subcommand
+
     @Override
     public int maxArgs() {
         return -1;
     }
 
     @Override
-    public void execute(CommandSender sender, String label, String subLabel, String[] args) {
-        dispatcher.dispatch(subcommands, sender, label, args, isShortcut(label), () -> onNoMatch(sender, label, args));
+    public void execute(CommandSender sender,
+                        String label,
+                        String subLabel,
+                        String[] args) {
+        dispatcher.dispatch(
+                subcommands,
+                sender,
+                label,
+                args,
+                isShortcut(label),
+                () -> onNoMatch(sender, label, args)
+        );
     }
 
     @Override
-    public List<String> tabComplete(CommandSender sender, String[] args) {
+    public List<String> tabComplete(CommandSender sender,
+                                    String[] args) {
         return dispatcher.tabComplete(subcommands, sender, args);
     }
 
-    private void onNoMatch(CommandSender sender, String label, String[] args) {
+    private void onNoMatch(CommandSender sender,
+                           String label,
+                           String[] args) {
         if (args.length > 0) {
             sendUsageError(sender, label, null);
             return;
@@ -78,11 +97,18 @@ public final class AuctionhouseCommand extends BaseCommand {
         boolean categoriesEnabled = guis.definition("browsing/categories")
                 .map(definition -> definition.settings().enabled())
                 .orElse(false);
-        guis.open(player, categoriesEnabled ? "browsing/categories" : "browsing/global", new HashMap<>());
+
+        guis.open(
+                player,
+                categoriesEnabled ? "browsing/categories" : "browsing/global",
+                new HashMap<>()
+        );
     }
 
-    // true when invoked through a shortcut (e.g. /auction) instead of the command's own name or aliases
+    // True when invoked through a shortcut (e.g. /auction) instead of the command's own name or aliases
+
     private boolean isShortcut(String label) {
-        return !name().equalsIgnoreCase(label) && aliases().stream().noneMatch(label::equalsIgnoreCase);
+        return !name().equalsIgnoreCase(label)
+                && aliases().stream().noneMatch(label::equalsIgnoreCase);
     }
 }
