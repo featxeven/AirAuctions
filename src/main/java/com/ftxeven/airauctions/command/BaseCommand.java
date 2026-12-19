@@ -4,6 +4,7 @@ import com.ftxeven.airauctions.command.Scopes.Scope;
 import com.ftxeven.airauctions.command.Scopes.ScopeAccess;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.command.CommandDispatch;
+import com.ftxeven.airauctions.core.command.CommandHandler;
 import com.ftxeven.airauctions.core.command.DynamicCommand;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabCompleteEngine;
 import com.ftxeven.airauctions.model.PlayerData;

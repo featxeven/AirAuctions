@@ -1,7 +1,5 @@
 package com.ftxeven.airauctions.core.command;
 
-import com.ftxeven.airauctions.command.CommandHandler;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

@@ -1,6 +1,6 @@
 package com.ftxeven.airauctions.config;
 
-import com.ftxeven.airauctions.command.Selectors;
+import com.ftxeven.airauctions.core.command.Selectors;
 import com.ftxeven.airauctions.core.command.DurationUnits.DurationUnit;
 import com.ftxeven.airauctions.core.command.DynamicCommand;
 import com.ftxeven.airauctions.core.command.Shortcuts.Shortcut;

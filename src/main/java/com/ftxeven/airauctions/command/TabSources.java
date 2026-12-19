@@ -1,6 +1,7 @@
 package com.ftxeven.airauctions.command;
 
 import com.ftxeven.airauctions.core.command.DurationUnits;
+import com.ftxeven.airauctions.core.command.Selectors;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabSource;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabSourceRegistry;
 import com.ftxeven.airauctions.service.ServiceManager;

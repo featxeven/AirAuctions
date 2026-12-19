@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.command;
+package com.ftxeven.airauctions.core.command;
 
 import org.bukkit.command.CommandSender;
 

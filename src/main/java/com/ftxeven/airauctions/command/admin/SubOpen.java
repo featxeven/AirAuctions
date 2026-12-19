@@ -2,7 +2,7 @@ package com.ftxeven.airauctions.command.admin;
 
 import com.ftxeven.airauctions.AirAuctions;
 import com.ftxeven.airauctions.command.CommandDispatcher;
-import com.ftxeven.airauctions.command.CommandHandler;
+import com.ftxeven.airauctions.core.command.CommandHandler;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.OpenOptions;

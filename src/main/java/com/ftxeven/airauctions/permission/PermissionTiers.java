@@ -11,7 +11,10 @@ public final class PermissionTiers {
     private PermissionTiers() {
     }
 
-    public enum Pick { LOWEST, HIGHEST }
+    public enum Pick {
+        LOWEST,
+        HIGHEST
+    }
 
     public static OptionalDouble resolve(Permissible permissible,
                                          String base,
@@ -41,7 +44,9 @@ public final class PermissionTiers {
                 continue;
             }
 
-            if (best == null || (pick == Pick.HIGHEST ? value > best : value < best)) {
+            if (best == null || (pick == Pick.HIGHEST
+                    ? value > best
+                    : value < best)) {
                 best = value;
             }
         }
