@@ -102,24 +102,34 @@ public final class GuiManager {
         this.dialogClicks = new DialogClickHandler(this, dialogs, actions, logger);
     }
 
-    public static Builder builder(JavaPlugin plugin, Messenger messenger, AnimationManager animations) {
+    public static Builder builder(JavaPlugin plugin,
+                                  Messenger messenger,
+                                  AnimationManager animations) {
         return new Builder(plugin, messenger, animations);
     }
 
     // Opening
 
-    public void open(Player viewer, String guiId, Map<String, String> placeholders) {
+    public void open(Player viewer,
+                     String guiId,
+                     Map<String, String> placeholders) {
         open(viewer, guiId, placeholders, OpenOptions.DEFAULT);
     }
 
-    public void open(Player viewer, String guiId, Map<String, String> placeholders, OpenOptions options) {
+    public void open(Player viewer,
+                     String guiId,
+                     Map<String, String> placeholders,
+                     OpenOptions options) {
         loader.get(guiId).ifPresentOrElse(
                 definition -> open(viewer, definition, placeholders, options),
                 () -> logger.warning("Tried to open unknown GUI '" + guiId + "' for " + viewer.getName()));
     }
 
     // What everything else funnels into
-    public void open(Player viewer, GuiConfig definition, Map<String, String> placeholders, OpenOptions options) {
+    public void open(Player viewer,
+                     GuiConfig definition,
+                     Map<String, String> placeholders,
+                     OpenOptions options) {
         UUID uuid = viewer.getUniqueId();
         GuiSession previous = sessions.get(uuid);
 
@@ -205,7 +215,9 @@ public final class GuiManager {
     }
 
     // 'definition', or the 'fallback' chain's answer for a client that can't show it. Null when the chain loops
-    private @Nullable GuiConfig reachable(Player viewer, GuiConfig definition, List<String> originChain) {
+    private @Nullable GuiConfig reachable(Player viewer,
+                                          GuiConfig definition,
+                                          List<String> originChain) {
         Set<String> visited = new HashSet<>();
         GuiConfig current = definition;
 
@@ -233,7 +245,8 @@ public final class GuiManager {
     // Drawing
 
     // Shared by both renderers before either shows anything: page count and pagination placeholders
-    public void prepare(Player viewer, GuiSession session) {
+    public void prepare(Player viewer,
+                        GuiSession session) {
         int fixedPages = session.baseDefinition().settings().inventory().pages();
 
         if (fixedPages > 1) {
@@ -266,7 +279,8 @@ public final class GuiManager {
         }
     }
 
-    public void redrawIfCurrent(Player viewer, GuiSession session) {
+    public void redrawIfCurrent(Player viewer,
+                                GuiSession session) {
         if (session(viewer) == session && view(session).redrawsAfterActions()) {
             refresh(viewer);
         }
@@ -330,7 +344,8 @@ public final class GuiManager {
         return session;
     }
 
-    private void end(Player viewer, boolean dismiss) {
+    private void end(Player viewer,
+                     boolean dismiss) {
         UUID uuid = viewer.getUniqueId();
         GuiSession session = remove(uuid);
 
@@ -355,11 +370,13 @@ public final class GuiManager {
 
     // Events
 
-    public void handleInventoryClick(InventoryClickEvent event, Player viewer) {
+    public void handleInventoryClick(InventoryClickEvent event,
+                                     Player viewer) {
         inventoryClicks.handle(event, viewer);
     }
 
-    public void handleInventoryDrag(InventoryDragEvent event, Player viewer) {
+    public void handleInventoryDrag(InventoryDragEvent event,
+                                    Player viewer) {
         GuiSession session = session(viewer);
 
         if (session != null && event.getInventory().equals(session.inventory())) {
@@ -367,11 +384,14 @@ public final class GuiManager {
         }
     }
 
-    public void handleDialogClick(Player viewer, Key key, @Nullable DialogResponseView response) {
+    public void handleDialogClick(Player viewer,
+                                  Key key,
+                                  @Nullable DialogResponseView response) {
         dialogClicks.handle(viewer, key, response);
     }
 
-    public void handleInventoryClose(Player viewer, Inventory closed) {
+    public void handleInventoryClose(Player viewer,
+                                     Inventory closed) {
         GuiSession session = session(viewer);
 
         // ignores other inventories, and the close that a prompt causes
@@ -382,7 +402,8 @@ public final class GuiManager {
 
     // Services
 
-    public void remember(Player viewer, GuiSession session) {
+    public void remember(Player viewer,
+                         GuiSession session) {
         memory.recordLive(viewer.getUniqueId(), session.screenKey(), ScreenState.liveStateOf(session));
     }
 
@@ -426,7 +447,8 @@ public final class GuiManager {
 
     // Host API
 
-    public GuiManager dynamicRenderer(String guiId, DynamicRenderer renderer) {
+    public GuiManager dynamicRenderer(String guiId,
+                                      DynamicRenderer renderer) {
         renderers.put(guiId, renderer);
         return this;
     }

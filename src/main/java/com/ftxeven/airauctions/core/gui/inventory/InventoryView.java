@@ -39,7 +39,10 @@ public final class InventoryView implements ScreenView {
     // Lifecycle
 
     @Override
-    public boolean open(Player viewer, GuiSession session, @Nullable GuiSession previous, boolean entry) {
+    public boolean open(Player viewer,
+                        GuiSession session,
+                        @Nullable GuiSession previous,
+                        boolean entry) {
         GuiSettings.Inventory settings = settings(session);
 
         session.attachInventory(Bukkit.createInventory(null, settings.rows() * 9));
@@ -59,7 +62,9 @@ public final class InventoryView implements ScreenView {
     }
 
     @Override
-    public void redraw(Player viewer, GuiSession session, boolean resumed) {
+    public void redraw(Player viewer,
+                       GuiSession session,
+                       boolean resumed) {
         if (settings(session).forceReopen()) {
             manager.open(viewer, session.baseDefinition(), session.placeholders(),
                     OpenOptions.silentReopen(session.flagResolver()));
@@ -75,25 +80,29 @@ public final class InventoryView implements ScreenView {
     }
 
     @Override
-    public void dismiss(Player viewer, GuiSession session) {
+    public void dismiss(Player viewer,
+                        GuiSession session) {
         if (viewer.getOpenInventory().getTopInventory().equals(session.inventory())) {
             viewer.closeInventory();
         }
     }
 
     @Override
-    public void closed(Player viewer, GuiSession session) {
+    public void closed(Player viewer,
+                       GuiSession session) {
         run(settings(session).closeActions(), viewer, session, "<close-actions>");
     }
 
     // Drawing
 
-    public void render(Player viewer, GuiSession session) {
+    public void render(Player viewer,
+                       GuiSession session) {
         manager.prepare(viewer, session);
         draw(viewer, session);
     }
 
-    private void draw(Player viewer, GuiSession session) {
+    private void draw(Player viewer,
+                      GuiSession session) {
         session.inventory().clear();
         session.clearDynamicSlots();
         session.clearClaims();
@@ -119,7 +128,9 @@ public final class InventoryView implements ScreenView {
         animate(viewer, session, animated, minInterval);
     }
 
-    private @Nullable Items.Resolved drawStatic(Player viewer, GuiSession session, ItemConfig item) {
+    private @Nullable Items.Resolved drawStatic(Player viewer,
+                                                GuiSession session,
+                                                ItemConfig item) {
         Items.Resolved resolved = items.resolve(
                 item.template(), viewer, session.placeholders(), session.flagResolver(), session.openTick(), null);
 
@@ -157,11 +168,17 @@ public final class InventoryView implements ScreenView {
         return slots;
     }
 
-    public void drawEntries(Player viewer, GuiSession session, List<RenderEntry> entries, Set<Integer> slots) {
+    public void drawEntries(Player viewer,
+                            GuiSession session,
+                            List<RenderEntry> entries,
+                            Set<Integer> slots) {
         drawEntries(viewer, session, entries, slots.iterator());
     }
 
-    private void drawEntry(Player viewer, GuiSession session, RenderEntry entry, int slot) {
+    private void drawEntry(Player viewer,
+                           GuiSession session,
+                           RenderEntry entry,
+                           int slot) {
         Items.Resolved resolved = items.resolve(
                 entry.template(), viewer, entry.placeholders(), entry.flags(), session.openTick(), entry.baseItem());
 
@@ -180,7 +197,10 @@ public final class InventoryView implements ScreenView {
 
     // Timers
 
-    private void animate(Player viewer, GuiSession session, List<ItemConfig> animated, int interval) {
+    private void animate(Player viewer,
+                         GuiSession session,
+                         List<ItemConfig> animated,
+                         int interval) {
         if (session.animationTask() != null) {
             session.animationTask().cancel();
             session.animationTask(null);
@@ -200,7 +220,8 @@ public final class InventoryView implements ScreenView {
         }, interval, interval).orElse(null));
     }
 
-    private void autoRefresh(Player viewer, GuiSession session) {
+    private void autoRefresh(Player viewer,
+                             GuiSession session) {
         int interval = settings(session).refreshInterval();
 
         // An open-action may have replaced the screen already: a timer started now would never be cancelled
@@ -217,7 +238,8 @@ public final class InventoryView implements ScreenView {
 
     // Helpers
 
-    private Inventory titled(Player viewer, GuiSession session) {
+    private Inventory titled(Player viewer,
+                             GuiSession session) {
         Inventory contents = session.inventory();
         Inventory window = Bukkit.createInventory(null, contents.getSize(),
                 messenger.renderLine(viewer, settings(session).title(), session.placeholders()));
@@ -228,7 +250,10 @@ public final class InventoryView implements ScreenView {
         return window;
     }
 
-    private void run(List<String> lines, Player viewer, GuiSession session, String key) {
+    private void run(List<String> lines,
+                     Player viewer,
+                     GuiSession session,
+                     String key) {
         if (!lines.isEmpty()) {
             manager.actions().run(lines,
                     manager.context(viewer, session, key, session.placeholders(), session.flagResolver()));
@@ -239,7 +264,8 @@ public final class InventoryView implements ScreenView {
         return session.definition().settings().inventory();
     }
 
-    private static String context(GuiSession session, String key) {
+    private static String context(GuiSession session,
+                                  String key) {
         return "GUI '" + session.definition().id() + "', item '" + key + "'";
     }
 }

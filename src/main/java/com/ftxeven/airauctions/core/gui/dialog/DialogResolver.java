@@ -128,7 +128,9 @@ public final class DialogResolver {
     }
 
     // what an input's own conditions see
-    private Scope tierScope(Scope base, DialogConfig config, Map<String, String> carried) {
+    private Scope tierScope(Scope base,
+                            DialogConfig config,
+                            Map<String, String> carried) {
         if (config.inputs().values().stream().noneMatch(input -> input.tiered().hasTiers())) {
             return base;
         }
@@ -215,7 +217,11 @@ public final class DialogResolver {
         };
     }
 
-    private Outcome readText(String key, Props props, boolean hidden, Scope scope, @Nullable String previous) {
+    private Outcome readText(String key,
+                             Props props,
+                             boolean hidden,
+                             Scope scope,
+                             @Nullable String previous) {
         DialogConfig.Multiline multiline = props.get(InputFields.MULTILINE);
         boolean multi = multiline != null;
         Integer maxLines = multi ? multiline.maxLines() : null;
@@ -247,7 +253,11 @@ public final class DialogResolver {
         );
     }
 
-    private Outcome readBoolean(String key, Props props, boolean hidden, Scope scope, @Nullable String previous) {
+    private Outcome readBoolean(String key,
+                                Props props,
+                                boolean hidden,
+                                Scope scope,
+                                @Nullable String previous) {
         String onTrue = props.get(InputFields.ON_TRUE, "true");
         String onFalse = props.get(InputFields.ON_FALSE, "false");
         String initial = props.get(InputFields.INITIAL);
@@ -266,7 +276,11 @@ public final class DialogResolver {
         return new Outcome(new ResolvedDialog.Input.Bool(key, label(props), checked, onTrue, onFalse), value);
     }
 
-    private Outcome readSelect(String key, Props props, boolean hidden, Scope scope, @Nullable String previous) {
+    private Outcome readSelect(String key,
+                               Props props,
+                               boolean hidden,
+                               Scope scope,
+                               @Nullable String previous) {
         Map<String, String> options = props.get(InputFields.OPTIONS, Map.of());
         String first = options.keySet().iterator().next();
         String initialText = props.get(InputFields.INITIAL);
@@ -354,7 +368,10 @@ public final class DialogResolver {
         );
     }
 
-    private @Nullable Double readStep(String key, @Nullable String raw, Scope scope, boolean report) {
+    private @Nullable Double readStep(String key,
+                                      @Nullable String raw,
+                                      Scope scope,
+                                      boolean report) {
         if (raw == null) {
             return null;
         }
@@ -469,7 +486,9 @@ public final class DialogResolver {
         private final Map<String, String> placeholders;
         private final Function<String, String> resolver;
 
-        private Scope(Player viewer, String guiId, Map<String, String> placeholders) {
+        private Scope(Player viewer,
+                      String guiId,
+                      Map<String, String> placeholders) {
             this.viewer = viewer;
             this.guiId = guiId;
             this.placeholders = placeholders;

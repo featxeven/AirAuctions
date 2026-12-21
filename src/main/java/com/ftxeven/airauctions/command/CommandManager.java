@@ -1,117 +1,131 @@
 package com.ftxeven.airauctions.command;
 
 import com.ftxeven.airauctions.AirAuctions;
-import com.ftxeven.airauctions.command.admin.AdminCommand;
-import com.ftxeven.airauctions.command.player.AuctionhouseCommand;
-import com.ftxeven.airauctions.core.command.*;
-import com.ftxeven.airauctions.core.command.Shortcuts.Shortcut;
+import com.ftxeven.airauctions.command.admin.*;
+import com.ftxeven.airauctions.command.player.*;
+import com.ftxeven.airauctions.config.ConfigManager;
+import com.ftxeven.airauctions.core.command.CommandDispatcher;
+import com.ftxeven.airauctions.core.command.CommandHandler;
+import com.ftxeven.airauctions.core.command.CommandRegistrar;
+import com.ftxeven.airauctions.core.command.argument.DurationUnits;
+import com.ftxeven.airauctions.core.command.argument.Targets;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabCompleteEngine;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabSourceRegistry;
+import com.ftxeven.airauctions.core.command.tabcomplete.TabSources;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
+import com.ftxeven.airauctions.gui.GuiIds;
+import com.ftxeven.airauctions.service.ServiceManager;
+import com.ftxeven.airauctions.util.Scheduler;
 
-import java.util.Map;
-import java.util.Optional;
+import java.util.List;
 
+// the one place the command tree is put together
 public final class CommandManager {
 
     private final AirAuctions plugin;
-
-    private final CommandDispatcher dispatcher;
-    private final DynamicCommandRegistry dynamicCommands;
-    private final CommandRegistry commands = new CommandRegistry();
-    private final BaseCommand.Context ctx;
-    private final DurationUnits durationUnits;
+    private final CommandRegistrar registrar;
+    private final List<CommandHandler> roots;
 
     public CommandManager(AirAuctions plugin) {
         this.plugin = plugin;
 
-        this.dispatcher = new CommandDispatcher(plugin.messenger(), plugin.configs());
-        this.dynamicCommands = new DynamicCommandRegistry(plugin);
-        this.durationUnits = new DurationUnits(() -> plugin.configs().commands().durationUnits());
-
-        Selectors selectors = new Selectors(() -> plugin.configs().commands().selectors());
-        Feedback feedback = new Feedback(plugin.configs(), plugin.messenger());
-        Scopes scopes = new Scopes(
-                plugin.configs(),
-                plugin.messenger(),
-                plugin.services(),
-                selectors,
+        ConfigManager configs = plugin.configs();
+        ServiceManager services = plugin.services();
+        Feedback feedback = new Feedback(configs, plugin.messenger());
+        DurationUnits durations = new DurationUnits(() -> configs.commands().durationUnits());
+        Targets targets = new Targets(
+                name -> services.players()
+                        .findByName(name)
+                        .map(data -> new Targets.Known(data.uuid(), data.name())),
+                () -> configs.commands().selectors(),
                 feedback
         );
 
-        this.ctx = new BaseCommand.Context(
-                plugin.configs(),
+        BaseCommand.Context ctx = new BaseCommand.Context(
+                configs,
                 plugin.messenger(),
-                plugin.services(),
-                buildTabCompleteEngine(selectors),
+                services,
+                plugin.guis(),
                 feedback,
-                scopes
+                targets,
+                completer(services, durations, targets),
+                durations
         );
+
+        CommandDispatcher dispatcher = new CommandDispatcher(
+                feedback,
+                () -> configs.main().general().strictArgs()
+        );
+
+        this.registrar = new CommandRegistrar(plugin, dispatcher);
+        this.roots = List.of(adminTree(feedback), auctionhouseTree(ctx));
     }
+
+    // Command tree
+
+    private CommandHandler adminTree(Feedback feedback) {
+        return new AdminCommand(feedback, List.of(
+                new ReloadCommand(plugin, feedback),
+                new VersionCommand(plugin, feedback),
+                new SimulateCommand(plugin, feedback),
+                new OpenCommand(plugin, feedback)
+        ));
+    }
+
+    private static CommandHandler auctionhouseTree(BaseCommand.Context ctx) {
+        return new AuctionhouseCommand(ctx, List.of(
+                new SlotsCommand(ctx),
+                new SellCommand(ctx),
+                new BidCommand(ctx),
+                new DeleteCommand(ctx),
+                ViewCommand.own(ctx, "listings", GuiIds.PLAYER_ACTIVE, GuiIds.TARGET_ACTIVE),
+                ViewCommand.own(ctx, "expired", GuiIds.PLAYER_EXPIRED, GuiIds.TARGET_EXPIRED),
+                ViewCommand.own(ctx, "storage", GuiIds.PLAYER_STORAGE, GuiIds.TARGET_STORAGE),
+                ViewCommand.own(ctx, "history", GuiIds.PLAYER_HISTORY, GuiIds.TARGET_HISTORY),
+                new SearchCommand(ctx),
+                ViewCommand.player(ctx, GuiIds.PLAYER_ACTIVE, GuiIds.TARGET_ACTIVE)
+        ));
+    }
+
+    private TabCompleteEngine completer(ServiceManager services,
+                                        DurationUnits durations,
+                                        Targets targets) {
+        TabSources sources = TabSources.builtins(durations, targets)
+                .register("ECONOMY_OPTIONS", (context, param) -> services.economy().economyKeys())
+                .register("LISTING_IDS", (context, param) -> TabSources.matching(
+                        services.listings().findRecentIds(500),
+                        context.partial(),
+                        TabSources.limit(param, 50)
+                ));
+
+        return new TabCompleteEngine(sources, new ConditionEvaluator(plugin.getLogger()::warning));
+    }
+
+    // Registration
 
     public void registerAll() {
-        registerAdminCommand();
-        registerPlayerCommands();
+        roots.stream()
+                .filter(CommandHandler::enabled)
+                .forEach(registrar::register);
         registerShortcuts();
-        registerAsyncTabComplete();
     }
 
-    private void registerAdminCommand() {
-        AdminCommand executor = new AdminCommand(plugin);
-        plugin.registerCommand("airauctions", "Plugin management command.", executor);
-    }
-
-    private void registerPlayerCommands() {
-        register(new AuctionhouseCommand(ctx, dispatcher, durationUnits, plugin.guis()));
-    }
-
-    private void register(CommandHandler command) {
-        if (!command.enabled()) {
-            return;
-        }
-
-        dynamicCommands.register(
-                command.name(),
-                command.aliases(),
-                command.permission(),
-                dispatcher.asExecutor(command)
-        );
-
-        commands.register(command);
+    // applies renamed, added and removed commands and shortcuts
+    public void reload() {
+        Scheduler.runGlobal(() -> {
+            registrar.unregisterAll();
+            registerAll();
+            registrar.refreshClients();
+        });
     }
 
     private void registerShortcuts() {
-        for (Map.Entry<String, Shortcut> entry : plugin.configs().commands().shortcuts().entrySet()) {
-            String shortcutKey = entry.getKey();
-            Shortcuts.Target target = Shortcuts.target(entry.getValue());
-
-            Optional<CommandHandler> targetCommand = commands.match(target.command());
-            if (targetCommand.isEmpty()) {
-                plugin.getLogger().warning(
-                        "Shortcut '" + shortcutKey + "' in " + plugin.configs().commands().fileName()
-                                + " points at '" + target.command() + "', which isn't a registered command - skipping it"
-                );
-                continue;
-            }
-
-            dynamicCommands.register(
-                    shortcutKey,
-                    entry.getValue().aliases(),
-                    targetCommand.get().permission(),
-                    dispatcher.asExecutor(targetCommand.get()),
-                    typedArgs -> Shortcuts.merge(target.args(), typedArgs)
-            );
-        }
-    }
-
-    private void registerAsyncTabComplete() {
-        new AsyncTabCompleteListener(plugin, dynamicCommands).register();
-    }
-
-    private TabCompleteEngine buildTabCompleteEngine(Selectors selectors) {
-        TabSourceRegistry sources = TabSources.build(plugin.services(), durationUnits, selectors);
-        ConditionEvaluator conditions = new ConditionEvaluator(plugin.getLogger()::warning);
-
-        return new TabCompleteEngine(sources, conditions);
+        plugin.configs().commands().shortcuts().forEach((name, shortcut) -> roots.stream()
+                .filter(root -> root.enabled() && root.matches(shortcut.command()))
+                .findFirst()
+                .ifPresentOrElse(
+                        root -> registrar.register(name, shortcut.aliases(), root, shortcut.args()),
+                        () -> plugin.getLogger().warning("Shortcut '" + name + "' points at '" + shortcut.command()
+                                + "', which isn't a registered command, skipping it")
+                ));
     }
 }

@@ -39,7 +39,10 @@ public final class DialogView implements ScreenView {
     // Lifecycle
 
     @Override
-    public boolean open(Player viewer, GuiSession session, @Nullable GuiSession previous, boolean entry) {
+    public boolean open(Player viewer,
+                        GuiSession session,
+                        @Nullable GuiSession previous,
+                        boolean entry) {
         // The client leaves a container for a dialog without the server hearing of it
         if (previous != null && viewer.getOpenInventory().getTopInventory().equals(previous.inventory())) {
             viewer.closeInventory();
@@ -50,7 +53,9 @@ public final class DialogView implements ScreenView {
     }
 
     @Override
-    public void redraw(Player viewer, GuiSession session, boolean resumed) {
+    public void redraw(Player viewer,
+                       GuiSession session,
+                       boolean resumed) {
         // Typed text survives only when a click asked for the dialog again or a prompt took the viewer away
         boolean keepTyped = resumed || session.dialog().answering();
 
@@ -124,7 +129,8 @@ public final class DialogView implements ScreenView {
     }
 
     // The session's dialog, with what its screen draws behind the body.
-    private @Nullable DialogSource source(Player viewer, GuiSession session) {
+    private @Nullable DialogSource source(Player viewer,
+                                          GuiSession session) {
         DynamicRenderer screen = manager.dynamicRenderer(session.definition().id());
 
         return DialogSource.of(session, screen != null
@@ -172,7 +178,8 @@ public final class DialogView implements ScreenView {
     }
 
     // 'button' is the position among the dialog's 'buttons', -1 for 'exit'.
-    public record ClickId(long generation, int button) {
+    public record ClickId(long generation,
+                          int button) {
 
         public boolean exit() {
             return button < 0;

@@ -2,7 +2,6 @@ package com.ftxeven.airauctions.service.listing;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.cache.WriteBehind;
-import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.database.DatabaseManager;
 import com.ftxeven.airauctions.database.cache.CacheManager;
 import com.ftxeven.airauctions.database.cache.ListingCache;
@@ -335,11 +334,17 @@ public final class ListingService {
 
     public boolean deletionFeedbackAllowed(CommandSender admin,
                                            UUID target) {
-        return CommandDispatch.targetFeedbackAllowed(admin, target, configs.main().general().consoleFeedback());
+        if (admin instanceof Player player) {
+            return !player.getUniqueId().equals(target);
+        }
+
+        return configs.main().general().consoleFeedback();
     }
 
     public String adminDisplayName(CommandSender admin) {
-        return CommandDispatch.senderName(admin, configs.lang().get("general.console-name").getFirst());
+        return admin instanceof Player player
+                ? player.getName()
+                : configs.lang().get("general.console-name").getFirst();
     }
 
     // Creation - finalize

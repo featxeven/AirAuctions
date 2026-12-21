@@ -29,7 +29,9 @@ public final class Sections {
     // Reading
 
     // the map at 'key', or null when it isn't written
-    public @Nullable ConfigurationSection map(ConfigurationSection sec, String key, String context) {
+    public @Nullable ConfigurationSection map(ConfigurationSection sec,
+                                              String key,
+                                              String context) {
         ConfigurationSection map = sec.getConfigurationSection(key);
 
         if (map == null && sec.isSet(key)) {
@@ -39,7 +41,9 @@ public final class Sections {
         return map;
     }
 
-    public void warnUnknown(@Nullable ConfigurationSection sec, Collection<String> allowed, String context) {
+    public void warnUnknown(@Nullable ConfigurationSection sec,
+                            Collection<String> allowed,
+                            String context) {
         warnUnknown(sec, allowed, context, key -> "");
     }
 
@@ -80,7 +84,8 @@ public final class Sections {
         return fallback;
     }
 
-    public static <E extends Enum<E>> @Nullable E enumValue(@Nullable String raw, Class<E> type) {
+    public static <E extends Enum<E>> @Nullable E enumValue(@Nullable String raw,
+                                                            Class<E> type) {
         if (raw == null) {
             return null;
         }
@@ -93,7 +98,8 @@ public final class Sections {
     }
 
     // A string or a list of lines. Null when 'key' isn't written
-    public static @Nullable List<String> lines(ConfigurationSection sec, String key) {
+    public static @Nullable List<String> lines(ConfigurationSection sec,
+                                               String key) {
         if (!sec.isSet(key)) {
             return null;
         }
@@ -157,7 +163,8 @@ public final class Sections {
     }
 
     // what 'entry' writes wins, key by key. The result no longer names a template
-    public static ConfigurationSection extend(ConfigurationSection entry, ConfigurationSection template) {
+    public static ConfigurationSection extend(ConfigurationSection entry,
+                                              ConfigurationSection template) {
         YamlConfiguration extended = new YamlConfiguration();
 
         overlay(extended, template);
@@ -168,19 +175,24 @@ public final class Sections {
     }
 
     // replaces the section at 'key' of 'target' with a copy of 'source'
-    public static void replace(ConfigurationSection target, String key, ConfigurationSection source) {
+    public static void replace(ConfigurationSection target,
+                               String key,
+                               ConfigurationSection source) {
         target.set(key, null);
         overlay(target.createSection(key), source);
     }
 
     // Laying onto an empty section is a deep copy.
-    private static void overlay(ConfigurationSection target, ConfigurationSection source) {
+    private static void overlay(ConfigurationSection target,
+                                ConfigurationSection source) {
         for (String key : source.getKeys(false)) {
             overlayKey(target, source, key);
         }
     }
 
-    private static void overlayKey(ConfigurationSection target, ConfigurationSection source, String key) {
+    private static void overlayKey(ConfigurationSection target,
+                                   ConfigurationSection source,
+                                   String key) {
         ConfigurationSection nested = source.getConfigurationSection(key);
 
         if (nested == null) {
@@ -194,7 +206,9 @@ public final class Sections {
 
     // Slots: a number, "1-4,7", or a list of either
 
-    public static Set<Integer> slots(@Nullable Object raw, String context, Logger logger) {
+    public static Set<Integer> slots(@Nullable Object raw,
+                                     String context,
+                                     Logger logger) {
         Set<Integer> slots = new LinkedHashSet<>();
 
         if (raw != null) {
@@ -207,7 +221,10 @@ public final class Sections {
     }
 
     // The same, without the slots an inventory of 'size' doesn't have
-    public static Set<Integer> slots(@Nullable Object raw, int size, String context, Logger logger) {
+    public static Set<Integer> slots(@Nullable Object raw,
+                                     int size,
+                                     String context,
+                                     Logger logger) {
         Set<Integer> slots = slots(raw, context, logger);
 
         slots.removeIf(slot -> {
@@ -222,7 +239,10 @@ public final class Sections {
         return slots;
     }
 
-    private static void addSlots(Set<Integer> slots, @Nullable Object entry, String context, Logger logger) {
+    private static void addSlots(Set<Integer> slots,
+                                 @Nullable Object entry,
+                                 String context,
+                                 Logger logger) {
         if (entry instanceof Number number) {
             slots.add(number.intValue());
             return;

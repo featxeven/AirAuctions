@@ -95,12 +95,15 @@ public final class Navigation {
 
     // Parsing
 
-    public static Params parse(@Nullable String raw, ActionContext context) {
+    public static Params parse(@Nullable String raw,
+                               ActionContext context) {
         return parse(raw, context, null);
     }
 
     // 'valueKey' is a key that carries the answer to a prompt inline
-    public static Params parse(@Nullable String raw, ActionContext context, @Nullable String valueKey) {
+    public static Params parse(@Nullable String raw,
+                               ActionContext context,
+                               @Nullable String valueKey) {
         String args = raw == null ? "" : raw;
         Draft draft = new Draft();
         Matcher restore = RESTORE_BLOCK.matcher(args);
@@ -124,7 +127,9 @@ public final class Navigation {
         return draft.build();
     }
 
-    private static void token(Draft draft, String token, @Nullable String valueKey, ActionContext context) {
+    private static void token(Draft draft, String token,
+                              @Nullable String valueKey,
+                              ActionContext context) {
         int sep = token.indexOf(':');
 
         if (sep <= 0) {
@@ -150,7 +155,9 @@ public final class Navigation {
         }
     }
 
-    private static void restoreToken(Draft draft, String entry, ActionContext context) {
+    private static void restoreToken(Draft draft,
+                                     String entry,
+                                     ActionContext context) {
         int sep = entry.indexOf(':');
 
         if (sep <= 0) {
@@ -168,7 +175,10 @@ public final class Navigation {
         }
     }
 
-    private static void dimension(Map<String, String> target, String kind, String rest, ActionContext context) {
+    private static void dimension(Map<String, String> target,
+                                  String kind,
+                                  String rest,
+                                  ActionContext context) {
         int sep = rest.indexOf(':');
 
         if (sep <= 0) {
@@ -192,7 +202,16 @@ public final class Navigation {
         final Map<String, String> restoreDimensions = new LinkedHashMap<>();
 
         Params build() {
-            return new Params(guiId, page, target, context, replace, value, dimensions, restoreSpecified, restorePage,
+            return new Params(
+                    guiId,
+                    page,
+                    target,
+                    context,
+                    replace,
+                    value,
+                    dimensions,
+                    restoreSpecified,
+                    restorePage,
                     restoreDimensions);
         }
     }
@@ -223,7 +242,8 @@ public final class Navigation {
     }
 
     // 'restore:<...>' pins ONLY the named fields into the current screen's own locked context
-    public static void restore(ActionContext context, Params params) {
+    public static void restore(ActionContext context,
+                               Params params) {
         restore(context, ScreenState.liveStateOf(context.session()), params);
     }
 
@@ -254,7 +274,10 @@ public final class Navigation {
     }
 
     // expands placeholders in the destination gui id and resolves its target
-    public static ScreenKey screen(ActionContext context, String guiId, ScreenKey current, Params params) {
+    public static ScreenKey screen(ActionContext context,
+                                   String guiId,
+                                   ScreenKey current,
+                                   Params params) {
         String resolved = Placeholders.apply(context.viewer(), guiId, context.placeholders());
         UUID target = params.target() != null ? target(params.target(), current.target(), context) : null;
 
@@ -262,7 +285,10 @@ public final class Navigation {
     }
 
     // Resolves the destination's state field by field.
-    public static ScreenState state(ActionContext context, ScreenKey destination, ScreenState sourceLive, Params params) {
+    public static ScreenState state(ActionContext context,
+                                    ScreenKey destination,
+                                    ScreenState sourceLive,
+                                    Params params) {
         UUID viewer = context.viewer().getUniqueId();
         ScreenMemory memory = context.manager().memory();
         ScreenMemory.Locked locked = memory.takeLocked(viewer, destination);
@@ -308,7 +334,9 @@ public final class Navigation {
         return lockedPage != null ? lockedPage : sourcePage;
     }
 
-    private static @Nullable Integer pageStep(int base, String step, ActionContext context) {
+    private static @Nullable Integer pageStep(int base,
+                                              String step,
+                                              ActionContext context) {
         return switch (step.toLowerCase(Locale.ROOT)) {
             case "first" -> 1;
             case "next" -> base + 1;
@@ -329,7 +357,9 @@ public final class Navigation {
         };
     }
 
-    private static @Nullable UUID target(String override, @Nullable UUID fallback, ActionContext context) {
+    private static @Nullable UUID target(String override,
+                                         @Nullable UUID fallback,
+                                         ActionContext context) {
         if (override.equalsIgnoreCase("current")) {
             return fallback;
         }

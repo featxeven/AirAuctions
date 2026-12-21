@@ -55,18 +55,35 @@ public record DialogConfig(Type type,
         }
     }
 
-    public enum Type {NOTICE, CONFIRMATION, MULTI_ACTION}
-
-    public enum BodyType {TEXT, ITEM}
-
-    public enum ControlType {TEXT, BOOLEAN, SELECT, SLIDER}
-
-    public enum NumberKind {INTEGER, DOUBLE}
-
-    public record Body(BodyType type, Tiered tiered) {
+    public enum Type {
+        NOTICE,
+        CONFIRMATION,
+        MULTI_ACTION
     }
 
-    public record Input(ControlType type, Tiered tiered) {
+    public enum BodyType {
+        TEXT,
+        ITEM
+    }
+
+    public enum ControlType {
+        TEXT,
+        BOOLEAN,
+        SELECT,
+        SLIDER
+    }
+
+    public enum NumberKind
+    {INTEGER,
+        DOUBLE
+    }
+
+    public record Body(BodyType type,
+                       Tiered tiered) {
+    }
+
+    public record Input(ControlType type,
+                        Tiered tiered) {
     }
 
     public record Description(@Nullable List<String> text,

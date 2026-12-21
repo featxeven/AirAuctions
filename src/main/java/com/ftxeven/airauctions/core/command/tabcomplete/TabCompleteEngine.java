@@ -1,225 +1,149 @@
 package com.ftxeven.airauctions.core.command.tabcomplete;
 
-import com.ftxeven.airauctions.core.command.DynamicCommand;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabPosition.CopyPosition;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabPosition.EntriesPosition;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabPosition.TabEntry;
+import com.ftxeven.airauctions.core.command.CommandSpec;
+import com.ftxeven.airauctions.core.command.CommandSpec.TabEntry;
+import com.ftxeven.airauctions.core.command.CommandSpec.TabPosition;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
+import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.command.CommandSender;
 
 import java.util.*;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 public final class TabCompleteEngine {
 
-    private final TabSourceRegistry sources;
+    private static final Pattern ARG_KEY = Pattern.compile("arg_(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ARG_TAG = Pattern.compile("%arg_(\\d+)%", Pattern.CASE_INSENSITIVE);
+    // one word of a token, keeping "<...>" and "{...}" whole
+    private static final Pattern WORD = Pattern.compile("(?:<[^>]*>|\\{[^}]*}|\\S)+");
+
+    private final TabSources sources;
     private final ConditionEvaluator conditions;
 
-    public TabCompleteEngine(TabSourceRegistry sources,
+    public TabCompleteEngine(TabSources sources,
                              ConditionEvaluator conditions) {
         this.sources = sources;
         this.conditions = conditions;
     }
 
     public List<String> complete(CommandSender sender,
-                                 DynamicCommand command,
+                                 CommandSpec spec,
                                  String[] args) {
         if (args.length == 0) {
             return List.of();
         }
 
-        List<TabEntry> entries = resolveEntries(args.length, command.tabComplete());
-
-        if (entries.isEmpty()) {
-            return List.of();
-        }
-
         String partial = args[args.length - 1];
-        TabSource.Context context = new TabSource.Context(sender, args, command.actions());
-
+        TabSources.Context context = new TabSources.Context(sender, args, spec.actions());
         Set<String> suggestions = new LinkedHashSet<>();
 
-        for (TabEntry entry : entries) {
-            if (!passes(sender, entry, args)) {
+        for (TabEntry entry : entries(args.length, spec.tabComplete())) {
+            if (!passes(entry, context)) {
                 continue;
             }
 
-            for (String value : resolveSources(entry.sources(), context)) {
-                suggestions.add(entry.suffixMode() ? partial + value : value);
-            }
-        }
-
-        if (suggestions.isEmpty()) {
-            return List.of();
-        }
-
-        String lowerPartial = partial.toLowerCase(Locale.ROOT);
-        List<String> matches = new ArrayList<>(suggestions.size());
-
-        for (String suggestion : suggestions) {
-            if (suggestion.toLowerCase(Locale.ROOT).startsWith(lowerPartial)) {
-                matches.add(suggestion);
-            }
-        }
-
-        return matches;
-    }
-
-    // Lets a command mirror one of its own tab-complete restrictions into real argument
-    // parsing instead of the two having to be kept in sync by hand.
-    public static Optional<String> sourceParam(Map<Integer, TabPosition> tabComplete,
-                                               int position,
-                                               String token) {
-        if (!(tabComplete.get(position) instanceof EntriesPosition entries)) {
-            return Optional.empty();
-        }
-
-        for (TabEntry entry : entries.entries()) {
-            for (String source : entry.sources()) {
-                int colon = source.indexOf(':');
-                String base = colon >= 0 ? source.substring(0, colon) : source;
-
-                if (base.equalsIgnoreCase(token)) {
-                    return Optional.of(colon >= 0 ? source.substring(colon + 1) : "");
+            for (String token : entry.sources()) {
+                for (String value : expand(fill(token, args), context)) {
+                    suggestions.add(entry.suffixMode() ? partial + value : value);
                 }
             }
         }
 
-        return Optional.empty();
+        return TabSources.matching(suggestions, partial);
     }
 
-    // Position resolution
+    // Entries
 
-    private List<TabEntry> resolveEntries(int position,
-                                          Map<Integer, TabPosition> positions) {
-        TabPosition tabPosition = positions.get(position);
+    private List<TabEntry> entries(int number,
+                                   Map<Integer, TabPosition> positions) {
+        TabPosition position = positions.get(number);
 
-        if (tabPosition instanceof EntriesPosition entries) {
-            return entries.entries();
+        if (position == null) {
+            return List.of();
         }
 
-        if (tabPosition instanceof CopyPosition copy) {
-            return resolveCopy(copy, positions);
+        TabPosition source = position.copies() ? positions.get(position.copyArg()) : null;
+
+        if (source == null || source.copies()) {
+            return position.entries();
         }
 
-        return List.of();
-    }
-
-    private List<TabEntry> resolveCopy(CopyPosition copy,
-                                       Map<Integer, TabPosition> positions) {
-        if (!(positions.get(copy.copyArg()) instanceof EntriesPosition source)) {
-            return copy.appendSources();
-        }
-
+        Set<String> excluded = position.excludeSources().stream()
+                .map(TabCompleteEngine::sourceName)
+                .collect(Collectors.toSet());
         List<TabEntry> merged = new ArrayList<>();
 
         for (TabEntry entry : source.entries()) {
-            List<String> remaining = entry.sources().stream()
-                    .filter(token -> !excluded(token, copy.excludeSources()))
+            List<String> kept = entry.sources().stream()
+                    .filter(token -> !excluded.contains(sourceName(token)))
                     .toList();
 
-            if (!remaining.isEmpty()) {
-                merged.add(new TabEntry(
-                        remaining,
-                        entry.requires(),
-                        entry.conditions(),
-                        entry.suffixMode()
-                ));
+            if (!kept.isEmpty()) {
+                merged.add(new TabEntry(kept, entry.requires(), entry.conditions(), entry.suffixMode()));
             }
         }
 
-        merged.addAll(copy.appendSources());
+        merged.addAll(position.entries());
         return merged;
     }
 
-    private boolean excluded(String token,
-                             List<String> excludeSources) {
-        String base = baseToken(token);
+    private boolean passes(TabEntry entry,
+                           TabSources.Context context) {
+        CommandSender sender = context.sender();
 
-        for (String exclude : excludeSources) {
-            if (base.equalsIgnoreCase(baseToken(exclude))) {
-                return true;
-            }
+        if (!entry.requires().isEmpty() && !sender.hasPermission(fill(entry.requires(), context.args()))) {
+            return false;
         }
 
-        return false;
-    }
-
-    private static String baseToken(String token) {
-        int colon = token.indexOf(':');
-        return colon >= 0 ? token.substring(0, colon) : token;
-    }
-
-    // Entry gating
-
-    private boolean passes(CommandSender sender,
-                           TabEntry entry,
-                           String[] args) {
-        if (!entry.requires().isEmpty()) {
-            String permission = CommandArgs.substitute(entry.requires(), args);
-
-            if (!sender.hasPermission(permission)) {
-                return false;
-            }
+        if (entry.conditions().isEmpty()) {
+            return true;
         }
 
-        return entry.conditions().isEmpty()
-                || conditions.evaluate(entry.conditions(), CommandArgs.resolver(sender, args));
+        Function<String, String> placeholders = Placeholders.resolver(sender, Map.of());
+
+        return conditions.evaluate(entry.conditions(), key -> {
+            Matcher matcher = ARG_KEY.matcher(key);
+            return matcher.matches() ? arg(context.args(), matcher.group(1)) : placeholders.apply(key);
+        });
     }
 
-    // Source resolution
-
-    private List<String> resolveSources(List<String> tokens,
-                                        TabSource.Context context) {
-        List<String> resolved = new ArrayList<>();
-
-        for (String token : tokens) {
-            String substituted = CommandArgs.substitute(token, context.args());
-
-            resolved.addAll(
-                    isComposite(substituted)
-                            ? resolveComposite(substituted, context)
-                            : resolveSingle(substituted, context)
-            );
-        }
-
-        return resolved;
-    }
-
-    private boolean isComposite(String token) {
-        return token.replaceAll("\\{[^}]*}", "")
-                .replaceAll("<[^>]*>", "")
-                .indexOf(' ') >= 0;
-    }
-
-    private List<String> resolveSingle(String token,
-                                       TabSource.Context context) {
-        int colon = token.indexOf(':');
-        String name = colon >= 0 ? token.substring(0, colon) : token;
-        String param = colon >= 0 ? token.substring(colon + 1) : null;
-
-        return sources.find(name)
-                .map(source -> source.resolve(context, param))
-                .orElseGet(() -> List.of(token));
-    }
-
-    private List<String> resolveComposite(String token,
-                                          TabSource.Context context) {
-        List<List<String>> parts = Arrays.stream(token.split(" "))
-                .map(part -> resolveSingle(part, context))
+    // "A B" zips two sources into one suggestion per pair
+    private List<String> expand(String token,
+                                TabSources.Context context) {
+        List<List<String>> parts = WORD.matcher(token).results()
+                .map(word -> sources.resolve(word.group(), context))
                 .toList();
 
-        int shortest = parts.stream().mapToInt(List::size).min().orElse(0);
-        List<String> combined = new ArrayList<>(shortest);
-
-        for (int i = 0; i < shortest; i++) {
-            int index = i;
-
-            combined.add(parts.stream()
-                    .map(part -> part.get(index))
-                    .collect(Collectors.joining(" ")));
+        if (parts.size() == 1) {
+            return parts.getFirst();
         }
 
-        return combined;
+        int size = parts.stream().mapToInt(List::size).min().orElse(0);
+
+        return IntStream.range(0, size)
+                .mapToObj(i -> parts.stream().map(part -> part.get(i)).collect(Collectors.joining(" ")))
+                .toList();
+    }
+
+    // Arguments
+
+    private static String sourceName(String token) {
+        return TabSources.name(token).toLowerCase(Locale.ROOT);
+    }
+
+    private static String fill(String text,
+                               String[] args) {
+        return ARG_TAG.matcher(text)
+                .replaceAll(match -> Matcher.quoteReplacement(arg(args, match.group(1))));
+    }
+
+    private static String arg(String[] args,
+                              String number) {
+        int index = Integer.parseInt(number) - 1;
+        return index >= 0 && index < args.length ? args[index] : "";
     }
 }

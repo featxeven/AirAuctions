@@ -2,7 +2,6 @@ package com.ftxeven.airauctions.service.discord;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.ExpansionsConfig;
-import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.player.PlayerService;
@@ -10,6 +9,7 @@ import com.ftxeven.airauctions.util.ItemDisplay;
 import com.ftxeven.airauctions.util.Messenger;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -158,7 +158,9 @@ public final class DiscordService {
         placeholders.put("target", players.name(info.seller()));
         placeholders.put(
                 "player",
-                CommandDispatch.senderName(admin, configs.lang().get("general.console-name").getFirst()));
+                admin instanceof Player
+                        ? admin.getName()
+                        : configs.lang().get("general.console-name").getFirst());
         economy.formatInto(placeholders, "price", info.economy(), price);
         fire(events().listingDeleted(), placeholders);
     }

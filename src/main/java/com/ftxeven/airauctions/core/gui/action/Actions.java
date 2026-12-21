@@ -42,13 +42,16 @@ public final class Actions {
 
     // Registration
 
-    public Actions register(String key, Action action) {
+    public Actions register(String key,
+                            Action action) {
         actions.put(key, action);
         return this;
     }
 
     // '[key]' runs 'action', '[confirm:key]' runs 'gate' (what asks for confirmation first)
-    public Actions registerConfirmable(String key, Action action, Action gate) {
+    public Actions registerConfirmable(String key,
+                                       Action action,
+                                       Action gate) {
         actions.put(key, action);
         gates.put(key, gate);
         return this;
@@ -61,7 +64,8 @@ public final class Actions {
     // Running
 
     // Runs 'lines', and redraws the screen once anything that had to be waited for is done
-    public void run(List<String> lines, ActionContext context) {
+    public void run(List<String> lines,
+                    ActionContext context) {
         CompletableFuture<Void> done = start(lines, context);
 
         if (!done.isDone()) {
@@ -70,7 +74,8 @@ public final class Actions {
     }
 
     // Runs 'lines' and leaves what is shown afterwards to the caller. Completes on the viewer's thread.
-    public CompletableFuture<Void> start(List<String> lines, ActionContext context) {
+    public CompletableFuture<Void> start(List<String> lines,
+                                         ActionContext context) {
         Function<String, String> flags = snapshot(context);
         List<Optional<String>> gated = lines.stream().map(line -> Lines.apply(line, flags)).toList();
         CompletableFuture<Void> done = new CompletableFuture<>();
@@ -80,7 +85,10 @@ public final class Actions {
         return done;
     }
 
-    private void runFrom(List<Optional<String>> gated, int from, ActionContext context, CompletableFuture<Void> done) {
+    private void runFrom(List<Optional<String>> gated,
+                         int from,
+                         ActionContext context,
+                         CompletableFuture<Void> done) {
         for (int i = from; i < gated.size(); i++) {
             CompletableFuture<Boolean> step = step(gated.get(i), context);
 
@@ -106,7 +114,8 @@ public final class Actions {
     }
 
     // Completes with whether the lines after this one should run
-    private CompletableFuture<Boolean> step(Optional<String> gated, ActionContext context) {
+    private CompletableFuture<Boolean> step(Optional<String> gated,
+                                            ActionContext context) {
         if (gated.isEmpty()) {
             return PROCEED;
         }
@@ -125,7 +134,8 @@ public final class Actions {
         };
     }
 
-    private CompletableFuture<Boolean> invoke(Line line, ActionContext context) {
+    private CompletableFuture<Boolean> invoke(Line line,
+                                              ActionContext context) {
         Action action = resolve(line.key());
 
         if (action == null) {
@@ -163,7 +173,8 @@ public final class Actions {
     }
 
     // [delay] ticks [action]
-    private void delay(String args, ActionContext context) {
+    private void delay(String args,
+                       ActionContext context) {
         int space = args.indexOf(' ');
         String ticks = space < 0 ? "" : args.substring(0, space).trim();
 
@@ -182,7 +193,9 @@ public final class Actions {
                 ), Math.max(1, Long.parseLong(ticks)));
     }
 
-    private void failed(Line line, ActionContext context, Throwable failure) {
+    private void failed(Line line,
+                        ActionContext context,
+                        Throwable failure) {
         logger.log(Level.WARNING, "Action '[" + line.key() + "]' failed " + where(context), failure);
     }
 

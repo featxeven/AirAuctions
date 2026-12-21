@@ -29,7 +29,8 @@ public final class ConfigReader {
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
     private final AtomicInteger errors = new AtomicInteger();
 
-    public ConfigReader(Logger logger, SharedConfig shared) {
+    public ConfigReader(Logger logger,
+                        SharedConfig shared) {
         this.logger = logger;
         this.aliases = new AliasExpander(shared.aliases(), logger);
         this.sections = new Sections(this::warn);
@@ -67,7 +68,11 @@ public final class ConfigReader {
 
     // Reading
 
-    public @Nullable Integer range(ConfigurationSection sec, String key, int min, int max, String label) {
+    public @Nullable Integer range(ConfigurationSection sec,
+                                   String key,
+                                   int min,
+                                   int max,
+                                   String label) {
         if (!sec.isSet(key)) {
             return null;
         }
@@ -82,7 +87,9 @@ public final class ConfigReader {
         return clamped;
     }
 
-    public ConfigurationSection extend(ConfigurationSection entry, TemplateKind kind, String label) {
+    public ConfigurationSection extend(ConfigurationSection entry,
+                                       TemplateKind kind,
+                                       String label) {
         return Sections.extend(entry, name -> templates.getOrDefault(kind, Map.of()).get(name), logger, label);
     }
 
@@ -104,11 +111,17 @@ public final class ConfigReader {
         return Props.of(values);
     }
 
-    public Tiered tiered(ConfigurationSection resolved, TemplateKind kind, Schema schema, String label) {
+    public Tiered tiered(ConfigurationSection resolved,
+                         TemplateKind kind,
+                         Schema schema,
+                         String label) {
         return new Tiered(props(resolved, schema, label), chains(resolved, kind, schema, label));
     }
 
-    private List<List<Tier>> chains(ConfigurationSection sec, TemplateKind kind, Schema schema, String label) {
+    private List<List<Tier>> chains(ConfigurationSection sec,
+                                    TemplateKind kind,
+                                    Schema schema,
+                                    String label) {
         if (sec.isList("priority")) {
             List<Tier> chain = chain(sec.getMapList("priority"), kind, schema, label);
             return chain.isEmpty() ? List.of() : List.of(chain);
@@ -142,7 +155,10 @@ public final class ConfigReader {
         return chains;
     }
 
-    private List<Tier> chain(List<Map<?, ?>> raw, TemplateKind kind, Schema schema, String label) {
+    private List<Tier> chain(List<Map<?, ?>> raw,
+                             TemplateKind kind,
+                             Schema schema,
+                             String label) {
         return YamlMaps.<Tier>parseAll(raw, (entry, index) -> {
             List<String> conditions = entry.getStringList("conditions");
 
@@ -160,11 +176,15 @@ public final class ConfigReader {
 
     // Items
 
-    public Tiered itemTemplate(ConfigurationSection sec, String label) {
+    public Tiered itemTemplate(ConfigurationSection sec,
+                               String label) {
         return tiered(extend(sec, TemplateKind.ITEM, label), TemplateKind.ITEM, ItemFields.SCHEMA, label);
     }
 
-    public @Nullable ItemConfig item(@Nullable ConfigurationSection sec, String key, String guiId, int rows) {
+    public @Nullable ItemConfig item(@Nullable ConfigurationSection sec,
+                                     String key,
+                                     String guiId,
+                                     int rows) {
         if (sec == null) {
             return null;
         }

@@ -79,7 +79,8 @@ public final class DialogReader {
         private final String context;
         private final int baseline = reader.errors();
 
-        private Load(GuiSettings.Dialog settings, String context) {
+        private Load(GuiSettings.Dialog settings,
+                     String context) {
             this.settings = settings;
             this.context = context;
         }
@@ -113,7 +114,9 @@ public final class DialogReader {
 
         // Shape
 
-        private <E extends Enum<E>> @Nullable E readType(ConfigurationSection sec, Class<E> type, String label) {
+        private <E extends Enum<E>> @Nullable E readType(ConfigurationSection sec,
+                                                         Class<E> type,
+                                                         String label) {
             String raw = sec.getString("type");
             E value = Sections.enumValue(raw, type);
 
@@ -176,7 +179,8 @@ public final class DialogReader {
 
         // Entries
 
-        private @Nullable Body readBody(ConfigurationSection entry, String name) {
+        private @Nullable Body readBody(ConfigurationSection entry,
+                                        String name) {
             String label = context + " body '" + name + "'";
             ConfigurationSection resolved = reader.extend(entry, TemplateKind.BODY, label);
             BodyType type = readType(resolved, BodyType.class, label);
@@ -204,7 +208,8 @@ public final class DialogReader {
             return new Body(type, tiered);
         }
 
-        private @Nullable Input readInput(ConfigurationSection entry, String name) {
+        private @Nullable Input readInput(ConfigurationSection entry,
+                                          String name) {
             String label = context + " input '" + name + "'";
             ConfigurationSection resolved = reader.extend(entry, TemplateKind.INPUT, label);
 
@@ -229,7 +234,9 @@ public final class DialogReader {
             return new Input(type, tiered);
         }
 
-        private Tiered readButton(ConfigurationSection entry, String label, boolean exit) {
+        private Tiered readButton(ConfigurationSection entry,
+                                  String label,
+                                  boolean exit) {
             ConfigurationSection resolved = reader.extend(entry, TemplateKind.BUTTON, label);
             Schema schema = exit ? ButtonFields.EXIT : ButtonFields.SCHEMA;
 
@@ -242,7 +249,8 @@ public final class DialogReader {
             return tiered;
         }
 
-        private @Nullable Tiered readExit(ConfigurationSection dialog, DialogConfig.Type type) {
+        private @Nullable Tiered readExit(ConfigurationSection dialog,
+                                          DialogConfig.Type type) {
             if (!dialog.isSet("exit")) {
                 return null;
             }
@@ -273,7 +281,8 @@ public final class DialogReader {
             }
         }
 
-        private void checkSelect(Props shape, String label) {
+        private void checkSelect(Props shape,
+                                 String label) {
             Map<String, String> options = shape.get(InputFields.OPTIONS);
 
             if (options == null || options.isEmpty()) {
@@ -317,7 +326,8 @@ public final class DialogReader {
             }
         }
 
-        private void checkButton(Tiered button, String label) {
+        private void checkButton(Tiered button,
+                                 String label) {
             if (button.base().get(ButtonFields.LABEL) == null) {
                 reader.fail(label + " has no 'label'");
             }
@@ -356,7 +366,8 @@ public final class DialogReader {
 
         // Whole dialog
 
-        private void checkButtonCount(DialogConfig.Type type, Map<String, Tiered> buttons) {
+        private void checkButtonCount(DialogConfig.Type type,
+                                      Map<String, Tiered> buttons) {
             long shown = buttons.values().stream().filter(button -> !button.base().is(ButtonFields.HIDDEN)).count();
 
             switch (type) {
@@ -418,7 +429,9 @@ public final class DialogReader {
 
         // Typed text is data, never configuration. The one place it needs care is a command run with elevated
         // rights, so it may only get there through an input and a button that both check it.
-        private void checkElevated(Map<String, Input> inputs, Map<String, Tiered> buttons, @Nullable Tiered exit) {
+        private void checkElevated(Map<String, Input> inputs,
+                                   Map<String, Tiered> buttons,
+                                   @Nullable Tiered exit) {
             buttons.forEach((name, button) -> checkElevated(button, inputs, context + " button '" + name + "'"));
 
             if (exit != null) {
@@ -426,7 +439,9 @@ public final class DialogReader {
             }
         }
 
-        private void checkElevated(Tiered button, Map<String, Input> inputs, String label) {
+        private void checkElevated(Tiered button,
+                                   Map<String, Input> inputs,
+                                   String label) {
             for (Props shape : button.variants()) {
                 for (String line : shape.get(ButtonFields.ACTIONS, List.<String>of())) {
                     if (!CONSOLE.matcher(line).find()) {

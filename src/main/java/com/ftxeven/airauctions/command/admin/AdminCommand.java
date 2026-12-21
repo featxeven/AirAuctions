@@ -1,60 +1,57 @@
 package com.ftxeven.airauctions.command.admin;
 
-import com.ftxeven.airauctions.AirAuctions;
-import com.ftxeven.airauctions.command.CommandDispatcher;
-import com.ftxeven.airauctions.core.command.CommandRegistry;
-import io.papermc.paper.command.brigadier.BasicCommand;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
+import com.ftxeven.airauctions.command.Feedback;
+import com.ftxeven.airauctions.core.command.CommandHandler;
+import com.ftxeven.airauctions.permission.Permissions;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
 
-public final class AdminCommand implements BasicCommand {
+public final class AdminCommand implements CommandHandler {
 
-    private final CommandRegistry registry;
-    private final CommandDispatcher dispatcher;
-    private final AirAuctions plugin;
+    private final Feedback feedback;
+    private final List<CommandHandler> children;
 
-    public AdminCommand(AirAuctions plugin) {
-        this.plugin = plugin;
-
-        this.registry = new CommandRegistry()
-                .register(new SubReload(plugin))
-                .register(new SubVersion(plugin))
-                .register(new SubSimulate(plugin))
-                .register(new SubOpen(plugin));
-
-        this.dispatcher = new CommandDispatcher(plugin.messenger(), plugin.configs());
+    public AdminCommand(Feedback feedback,
+                        List<CommandHandler> children) {
+        this.feedback = feedback;
+        this.children = children;
     }
 
     @Override
-    public void execute(CommandSourceStack commandSourceStack,
-                        String[] args) {
-        dispatcher.dispatch(
-                registry,
-                commandSourceStack.getSender(),
-                "airauctions",
-                args,
-                () -> sendUsage(commandSourceStack.getSender())
-        );
+    public String name() {
+        return "airauctions";
     }
 
     @Override
-    public List<String> suggest(CommandSourceStack commandSourceStack,
-                                String[] args) {
-        return dispatcher.tabComplete(
-                registry,
-                commandSourceStack.getSender(),
-                args
-        );
+    public String description() {
+        return "Plugin management command.";
     }
 
+    // covers every subcommand
     @Override
     public String permission() {
-        return "airauctions.admin";
+        return Permissions.ADMIN;
     }
 
-    private void sendUsage(CommandSender sender) {
-        plugin.messenger().send(sender, plugin.configs().lang().get("general.commands.usage"));
+    @Override
+    public Arity arity(CommandSender sender) {
+        return Arity.ANY;
+    }
+
+    @Override
+    public String usage(CommandSender sender) {
+        return "/%label% <subcommand>";
+    }
+
+    @Override
+    public List<CommandHandler> children() {
+        return children;
+    }
+
+    // only reached when no subcommand matched
+    @Override
+    public void execute(Invocation invocation) {
+        feedback.send(invocation.sender(), "general.commands.usage");
     }
 }

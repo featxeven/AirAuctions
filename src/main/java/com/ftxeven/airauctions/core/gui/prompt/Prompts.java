@@ -51,7 +51,8 @@ public final class Prompts {
     private final Map<UUID, PendingPrompt> pending = new ConcurrentHashMap<>();
     private volatile Map<PromptType, Map<String, ? extends PromptConfig>> prompts = Map.of();
 
-    public Prompts(JavaPlugin plugin, Messenger messenger) {
+    public Prompts(JavaPlugin plugin,
+                   Messenger messenger) {
         this.logger = plugin.getLogger();
         this.folder = plugin.getDataFolder().toPath().resolve("guis").resolve(".prompts");
         this.messenger = messenger;
@@ -82,7 +83,9 @@ public final class Prompts {
         return ok;
     }
 
-    public void request(ActionContext context, String name, Consumer<String> onSubmit) {
+    public void request(ActionContext context,
+                        String name,
+                        Consumer<String> onSubmit) {
         PromptType type = typeFor(context);
         PromptConfig prompt = prompts.getOrDefault(type, Map.of()).get(name);
 
@@ -198,7 +201,8 @@ public final class Prompts {
                 .orElse(PromptType.CHAT);
     }
 
-    private static boolean supports(PromptType type, ActionContext context) {
+    private static boolean supports(PromptType type,
+                                    ActionContext context) {
         return switch (type) {
             case CHAT -> true;
             case DIALOG -> context.manager().supportsDialogs(context.viewer());
@@ -221,7 +225,8 @@ public final class Prompts {
         }
     }
 
-    private void askSign(PendingPrompt request, PromptConfig.Sign prompt) {
+    private void askSign(PendingPrompt request,
+                         PromptConfig.Sign prompt) {
         Player viewer = request.viewer();
         Location location = request.signAt();
         BlockData data = Material.OAK_SIGN.createBlockData();

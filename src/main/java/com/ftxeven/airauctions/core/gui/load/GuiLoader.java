@@ -502,10 +502,9 @@ public final class GuiLoader {
         return layer != null ? layer : base;
     }
 
-    private @Nullable ConfigurationSection replaceFullReplaceKeys(
-            @Nullable ConfigurationSection base,
-            @Nullable ConfigurationSection override,
-            @Nullable ConfigurationSection merged) {
+    private @Nullable ConfigurationSection replaceFullReplaceKeys(@Nullable ConfigurationSection base,
+                                                                  @Nullable ConfigurationSection override,
+                                                                  @Nullable ConfigurationSection merged) {
         if (merged == null || base == null || override == null) {
             return merged;
         }

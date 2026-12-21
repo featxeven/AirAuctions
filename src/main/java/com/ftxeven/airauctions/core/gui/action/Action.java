@@ -7,27 +7,32 @@ import java.util.concurrent.CompletableFuture;
 @FunctionalInterface
 public interface Action {
 
-    void execute(ActionContext context, String args);
+    void execute(ActionContext context,
+                 String args);
 
-    default CompletableFuture<Void> start(ActionContext context, String args) {
+    default CompletableFuture<Void> start(ActionContext context,
+                                          String args) {
         execute(context, args);
         return CompletableFuture.completedFuture(null);
     }
 
     @FunctionalInterface
     interface Async {
-        CompletableFuture<Void> start(ActionContext context, String args);
+        CompletableFuture<Void> start(ActionContext context,
+                                      String args);
     }
 
     static Action awaited(Async async) {
         return new Action() {
             @Override
-            public void execute(ActionContext context, String args) {
+            public void execute(ActionContext context,
+                                String args) {
                 async.start(context, args);
             }
 
             @Override
-            public CompletableFuture<Void> start(ActionContext context, String args) {
+            public CompletableFuture<Void> start(ActionContext context,
+                                                 String args) {
                 return async.start(context, args);
             }
         };

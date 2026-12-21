@@ -16,10 +16,12 @@ public final class Lines {
 
     public static final Function<String, String> NO_FLAGS = key -> "false";
 
-    private record Flag(String key, boolean negated) {
+    private record Flag(String key,
+                        boolean negated) {
     }
 
-    private record Gated(List<Flag> flags, String remainder) {
+    private record Gated(List<Flag> flags,
+                         String remainder) {
     }
 
     private static final Map<String, Gated> CACHE = new ConcurrentHashMap<>();
@@ -28,7 +30,8 @@ public final class Lines {
     }
 
     // The line without its flags, or empty when one of them doesn't hold
-    public static Optional<String> apply(String raw, Function<String, String> flags) {
+    public static Optional<String> apply(String raw,
+                                         Function<String, String> flags) {
         if (raw.isEmpty() || (raw.charAt(0) != '=' && raw.charAt(0) != '!')) {
             return Optional.of(raw);
         }
@@ -49,12 +52,14 @@ public final class Lines {
         return parse(raw).remainder();
     }
 
-    public static boolean anyApplicable(List<String> lines, Function<String, String> flags) {
+    public static boolean anyApplicable(List<String> lines,
+                                        Function<String, String> flags) {
         return lines.stream().anyMatch(line -> apply(line, flags).isPresent());
     }
 
     // Drops the lines whose flags don't hold, and the flags from the ones that stay
-    public static List<String> gate(List<String> lines, Function<String, String> flags) {
+    public static List<String> gate(List<String> lines,
+                                    Function<String, String> flags) {
         List<String> result = new ArrayList<>(lines.size());
 
         for (String line : lines) {
@@ -65,7 +70,9 @@ public final class Lines {
     }
 
     // placeholders can hold several lines: each one becomes a line of its own, and empty ones are dropped
-    public static List<String> expand(Player viewer, List<String> lines, Map<String, String> placeholders) {
+    public static List<String> expand(Player viewer,
+                                      List<String> lines,
+                                      Map<String, String> placeholders) {
         List<String> expanded = new ArrayList<>(lines.size());
 
         for (String line : lines) {

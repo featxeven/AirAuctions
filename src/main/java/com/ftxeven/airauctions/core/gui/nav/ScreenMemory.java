@@ -39,7 +39,10 @@ public final class ScreenMemory {
         return state != null ? state : Locked.EMPTY;
     }
 
-    public void lock(UUID player, ScreenKey screen, @Nullable Integer page, Map<String, String> attributes) {
+    public void lock(UUID player,
+                     ScreenKey screen,
+                     @Nullable Integer page,
+                     Map<String, String> attributes) {
         Map<ScreenKey, Locked> byScreen = locked.computeIfAbsent(player, ignored -> new ConcurrentHashMap<>());
         Locked existing = byScreen.getOrDefault(screen, Locked.EMPTY);
 
@@ -53,7 +56,9 @@ public final class ScreenMemory {
         byScreen.put(screen, new Locked(page != null ? page : existing.page(), merged));
     }
 
-    public void recordLive(UUID player, ScreenKey screen, ScreenState state) {
+    public void recordLive(UUID player,
+                           ScreenKey screen,
+                           ScreenState state) {
         live.computeIfAbsent(player, ignored -> new ConcurrentHashMap<>()).put(screen, state);
 
         // a pinned page the screen turned out not to have is corrected to the one it has

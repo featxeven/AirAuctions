@@ -41,7 +41,8 @@ public final class InventoryClickHandler {
         this.staleClickHandler = handler;
     }
 
-    public void handle(InventoryClickEvent event, Player viewer) {
+    public void handle(InventoryClickEvent event,
+                       Player viewer) {
         GuiSession session = manager.session(viewer);
 
         if (session == null || !event.getInventory().equals(session.inventory())) {

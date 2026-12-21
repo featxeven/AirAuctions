@@ -30,10 +30,15 @@ public final class Props {
 
         @FunctionalInterface
         public interface Reading<R> {
-            @Nullable R read(ConfigReader reader, ConfigurationSection sec, String key, String label);
+            @Nullable R read(ConfigReader reader,
+                             ConfigurationSection sec,
+                             String key,
+                             String label);
         }
 
-        public @Nullable T read(ConfigReader reader, ConfigurationSection sec, String label) {
+        public @Nullable T read(ConfigReader reader,
+                                ConfigurationSection sec,
+                                String label) {
             return reading.read(reader, sec, key, label);
         }
 
@@ -64,7 +69,9 @@ public final class Props {
             return new Field<>(key, (r, sec, k, label) -> sec.getInt(k));
         }
 
-        public static Field<Integer> ranged(String key, int min, int max) {
+        public static Field<Integer> ranged(String key,
+                                            int min,
+                                            int max) {
             return new Field<>(key, (r, sec, k, label) -> r.range(sec, k, min, max, label));
         }
 
@@ -72,7 +79,8 @@ public final class Props {
             return new Field<>(key, (r, sec, k, label) -> sec.getDouble(k));
         }
 
-        public static <T> Field<T> custom(String key, Reading<T> reading) {
+        public static <T> Field<T> custom(String key,
+                                          Reading<T> reading) {
             return new Field<>(key, reading);
         }
     }
@@ -124,7 +132,8 @@ public final class Props {
         return (T) values.get(field.key());
     }
 
-    public <T> T get(Field<T> field, T fallback) {
+    public <T> T get(Field<T> field,
+                     T fallback) {
         T value = get(field);
         return value != null ? value : fallback;
     }

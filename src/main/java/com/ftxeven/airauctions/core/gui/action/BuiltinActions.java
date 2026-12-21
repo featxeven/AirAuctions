@@ -44,12 +44,14 @@ public final class BuiltinActions {
                 .register("bossbar", (ctx, args) -> send(ctx, timedTag("bossbar", args, 5)));
     }
 
-    private static void send(ActionContext ctx, String tag) {
+    private static void send(ActionContext ctx,
+                             String tag) {
         ctx.messenger().send(ctx.viewer(), List.of(tag), ctx.display());
     }
 
     // [page] to:previous|next|first|last|N
-    private static void page(ActionContext ctx, String args) {
+    private static void page(ActionContext ctx,
+                             String args) {
         GuiSession session = ctx.session();
 
         if (session.renderer() != GuiSettings.Renderer.INVENTORY) {
@@ -75,7 +77,8 @@ public final class BuiltinActions {
 
     // [open] gui:<id> <optional params>  -  forward navigation
     // [open] context:true                -  back navigation (same as [back])
-    private static void open(ActionContext ctx, String args) {
+    private static void open(ActionContext ctx,
+                             String args) {
         Navigation.Params params = Navigation.parse(args, ctx);
 
         if (params.context()) {
@@ -102,11 +105,14 @@ public final class BuiltinActions {
                 .open(ctx, Map.of());
     }
 
-    private static String simpleTag(String tagName, String message) {
+    private static String simpleTag(String tagName,
+                                    String message) {
         return "<" + tagName + ":'" + ActionArgs.escape(message) + "'>";
     }
 
-    private static String timedTag(String tagName, String args, int expectedParams) {
+    private static String timedTag(String tagName,
+                                   String args,
+                                   int expectedParams) {
         String trimmed = args.trim();
         String message = trimmed;
         String paramBlock = "";

@@ -205,8 +205,22 @@ public final class Schemas {
         public static final Field<Boolean> HIDDEN = Field.bool("hidden");
 
         public static final Schema SCHEMA = Schema.of(
-                LABEL, LABEL_VISIBLE, WIDTH, INITIAL, MAX_LENGTH, MULTILINE, VALIDATE, ON_TRUE, ON_FALSE, OPTIONS,
-                MIN, MAX, STEP, LABEL_FORMAT, HIDDEN).typed();
+                LABEL,
+                LABEL_VISIBLE,
+                WIDTH,
+                INITIAL,
+                MAX_LENGTH,
+                MULTILINE,
+                VALIDATE,
+                ON_TRUE,
+                ON_FALSE,
+                OPTIONS,
+                MIN,
+                MAX,
+                STEP,
+                LABEL_FORMAT,
+                HIDDEN
+        ).typed();
 
         private InputFields() {
         }
@@ -313,7 +327,18 @@ public final class Schemas {
         public static final Field<Boolean> HIDDEN = Field.bool("hidden");
 
         public static final Schema SCHEMA = Schema.of(
-                LABEL, TOOLTIP, WIDTH, ACTIONS, URL, COPY, SUGGEST, VALIDATE, COOLDOWN, COOLDOWN_MESSAGE, HIDDEN);
+                LABEL,
+                TOOLTIP,
+                WIDTH,
+                ACTIONS,
+                URL,
+                COPY,
+                SUGGEST,
+                VALIDATE,
+                COOLDOWN,
+                COOLDOWN_MESSAGE,
+                HIDDEN
+        );
 
         // the footer button only leaves the dialog: the client carries out nothing for it, and it has no cooldown
         public static final Schema EXIT = SCHEMA.minus("cooldown", "cooldown-message", "url", "copy", "suggest");

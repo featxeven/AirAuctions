@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.command;
 
 import com.ftxeven.airauctions.config.ConfigManager;
-import com.ftxeven.airauctions.core.command.CommandDispatch;
+import com.ftxeven.airauctions.core.command.CommandDispatcher;
 import com.ftxeven.airauctions.util.Messenger;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.Bukkit;
@@ -11,11 +11,11 @@ import org.bukkit.entity.Player;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
-public final class Feedback {
+// every lang message commands send
+public final class Feedback implements CommandDispatcher.Messages {
 
     private final ConfigManager configs;
     private final Messenger messenger;
@@ -26,75 +26,82 @@ public final class Feedback {
         this.messenger = messenger;
     }
 
-    // Guards
+    // Sending
 
-    public boolean requirePermission(CommandSender sender,
-                                     String permission) {
-        if (sender.hasPermission(permission)) {
-            return true;
-        }
-
-        messenger.send(
-                sender,
-                configs.lang().get("errors.access.no-permission"),
-                Map.of("permission", permission)
-        );
-
-        return false;
+    public void send(CommandSender sender,
+                     String key) {
+        messenger.send(sender, configs.lang().get(key));
     }
 
-    public Optional<Player> requirePlayer(CommandSender sender) {
-        if (sender instanceof Player player) {
-            return Optional.of(player);
-        }
-
-        messenger.send(sender, configs.lang().get("errors.access.player-only"));
-        return Optional.empty();
+    public void send(CommandSender sender,
+                     String key,
+                     Map<String, String> placeholders) {
+        messenger.send(sender, configs.lang().get(key), placeholders);
     }
 
-    public <T> Optional<T> requireFound(Optional<T> resolved,
-                                        CommandSender sender,
-                                        String typed) {
-        if (resolved.isEmpty()) {
-            messenger.send(
-                    sender,
-                    configs.lang().get("errors.access.player-not-found"),
-                    Map.of("player", typed)
-            );
-        }
+    // Errors
 
-        return resolved;
+    @Override
+    public void noPermission(CommandSender sender,
+                             String permission) {
+        send(sender, "errors.access.no-permission", Map.of("permission", permission));
+    }
+
+    @Override
+    public void playerOnly(CommandSender sender) {
+        send(sender, "errors.access.player-only");
+    }
+
+    @Override
+    public void incorrectUsage(CommandSender sender,
+                               String usage) {
+        send(sender, "errors.access.incorrect-usage", Map.of("usage", usage));
+    }
+
+    @Override
+    public void tooManyArguments(CommandSender sender,
+                                 String usage) {
+        send(sender, "errors.access.too-many-arguments", Map.of("usage", usage));
+    }
+
+    @Override
+    public void unknownPlayer(CommandSender sender,
+                              String name) {
+        send(sender, "errors.access.player-never-joined", Map.of("player", name));
+    }
+
+    public void playerNotOnline(CommandSender sender,
+                                String name) {
+        send(sender, "errors.access.player-not-found", Map.of("player", name));
     }
 
     // Target feedback
 
+    // tells an online player what someone else did to them
     public void notifyTarget(CommandSender sender,
-                             UUID targetUuid,
+                             UUID target,
                              List<String> template,
                              Function<Player, Map<String, String>> placeholders) {
-        if (!CommandDispatch.targetFeedbackAllowed(
-                sender,
-                targetUuid,
-                configs.main().general().consoleFeedback()
-        )) {
+        boolean self = sender instanceof Player player && player.getUniqueId().equals(target);
+
+        if (self || !(sender instanceof Player) && !configs.main().general().consoleFeedback()) {
             return;
         }
 
-        Player recipient = Bukkit.getPlayer(targetUuid);
+        Player recipient = Bukkit.getPlayer(target);
+
         if (recipient == null) {
             return;
         }
 
-        String senderName = CommandDispatch.senderName(
-                sender,
-                configs.lang().get("general.console-name").getFirst()
-        );
+        String senderName = sender instanceof Player player
+                ? player.getName()
+                : configs.lang().get("general.console-name").getFirst();
 
         Scheduler.runEntity(recipient, () -> {
-            Map<String, String> withPlayer = new LinkedHashMap<>(placeholders.apply(recipient));
-            withPlayer.put("player", senderName);
-
-            messenger.send(recipient, template, withPlayer);
+            Map<String, String> filled = new LinkedHashMap<>(placeholders.apply(recipient));
+            filled.put("player", senderName);
+            messenger.send(recipient, template, filled);
         });
     }
 }

@@ -1,142 +1,120 @@
 package com.ftxeven.airauctions.command;
 
-import com.ftxeven.airauctions.command.Scopes.Scope;
-import com.ftxeven.airauctions.command.Scopes.ScopeAccess;
 import com.ftxeven.airauctions.config.ConfigManager;
-import com.ftxeven.airauctions.core.command.CommandDispatch;
-import com.ftxeven.airauctions.core.command.CommandHandler;
-import com.ftxeven.airauctions.core.command.DynamicCommand;
+import com.ftxeven.airauctions.core.command.ConfiguredCommand;
+import com.ftxeven.airauctions.core.command.argument.DurationUnits;
+import com.ftxeven.airauctions.core.command.argument.Targets;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabCompleteEngine;
-import com.ftxeven.airauctions.model.PlayerData;
+import com.ftxeven.airauctions.core.gui.GuiManager;
+import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.jetbrains.annotations.Nullable;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
-public abstract class BaseCommand implements CommandHandler {
+// the base of every player command
+public abstract class BaseCommand extends ConfiguredCommand {
 
-    public record Context(ConfigManager configs,
-                          Messenger messenger,
-                          ServiceManager services,
-                          TabCompleteEngine tabCompleteEngine,
-                          Feedback feedback,
-                          Scopes scopes
-    ) {}
-
-    protected final Context ctx;
+    private final Context ctx;
     private final String key;
 
-    protected BaseCommand(Context ctx, String key) {
+    protected BaseCommand(Context ctx,
+                          String key) {
+        super(() -> ctx.configs().commands().spec(key), ctx.completer());
         this.ctx = ctx;
         this.key = key;
     }
 
-    // Config-driven
-
     @Override
-    public String name() { return config().name(); }
-
-    @Override
-    public List<String> aliases() { return config().aliases(); }
-
-    @Override
-    public boolean enabled() { return config().enabled(); }
-
-    @Override
-    public String usage() { return config().usage(); }
-
-    @Override
-    public String permission() { return Permissions.command(key); }
-
-    @Override
-    public List<String> tabComplete(CommandSender sender,
-                                    String[] args) {
-        return tabCompleteEngine().complete(sender, config(), args);
-    }
-
-    protected final DynamicCommand config() {
-        return configs().commands().findCommandOrDisabled(key);
-    }
-
-    protected final Optional<String> resolveAction(String typed) {
-        for (Map.Entry<String, String> entry : config().actions().entrySet()) {
-            if (entry.getValue().equalsIgnoreCase(typed)) {
-                return Optional.of(entry.getKey());
-            }
-        }
-
-        return Optional.empty();
+    public String permission() {
+        return Permissions.command(key);
     }
 
     // Shared dependencies
 
-    protected final ConfigManager configs() { return ctx.configs(); }
-
-    protected final Messenger messenger() { return ctx.messenger(); }
-
-    protected final ServiceManager services() { return ctx.services(); }
-
-    protected final TabCompleteEngine tabCompleteEngine() { return ctx.tabCompleteEngine(); }
-
-    protected final Feedback feedback() { return ctx.feedback(); }
-
-    protected final Scopes scopes() { return ctx.scopes(); }
-
-    // Guards
-
-    protected final <T> Optional<T> requireFound(Optional<T> resolved,
-                                                 CommandSender sender,
-                                                 String typed) {
-        return feedback().requireFound(resolved, sender, typed);
+    protected final String key() {
+        return key;
     }
 
-    protected final boolean isSelf(CommandSender sender,
-                                   UUID targetUuid) {
-        return sender instanceof Player player && player.getUniqueId().equals(targetUuid);
+    protected final ConfigManager configs() {
+        return ctx.configs();
     }
 
-    // Target feedback
-
-    protected final void notifyTarget(CommandSender sender,
-                                      UUID targetUuid,
-                                      List<String> template,
-                                      Function<Player, Map<String, String>> placeholders) {
-        feedback().notifyTarget(sender, targetUuid, template, placeholders);
+    protected final Messenger messenger() {
+        return ctx.messenger();
     }
 
-    protected final void sendUsageError(CommandSender sender,
-                                        String label,
-                                        String subLabel) {
-        String usage = CommandDispatch.format(usage(sender), label, subLabel);
-
-        messenger().send(
-                sender,
-                configs().lang().get("errors.access.incorrect-usage"),
-                Map.of("usage", usage)
-        );
+    protected final ServiceManager services() {
+        return ctx.services();
     }
 
-    // Targets and scopes
-
-    protected final void resolveTarget(CommandSender sender,
-                                       String typed,
-                                       Consumer<PlayerData> onFound) {
-        scopes().resolveTarget(sender, typed, onFound);
+    protected final GuiManager guis() {
+        return ctx.guis();
     }
 
-    protected final void resolveScope(CommandSender sender,
-                                      @Nullable String typed,
-                                      ScopeAccess access,
-                                      Consumer<Scope> onResolved) {
-        scopes().resolve(sender, typed, access, onResolved);
+    protected final Feedback feedback() {
+        return ctx.feedback();
     }
+
+    protected final Targets targets() {
+        return ctx.targets();
+    }
+
+    protected final DurationUnits durations() {
+        return ctx.durations();
+    }
+
+    // GUIs
+
+    protected final boolean guiEnabled(String guiId) {
+        return guis().definition(guiId)
+                .map(gui -> gui.settings().enabled())
+                .orElse(false);
+    }
+
+    protected final void openGui(Player viewer,
+                                 String guiId,
+                                 Map<String, Object> attributes) {
+        openGui(viewer, guiId, Map.of(), attributes);
+    }
+
+    protected final void openGui(Player viewer,
+                                 String guiId,
+                                 Map<String, String> placeholders,
+                                 Map<String, Object> attributes) {
+        guis().open(viewer, guiId, placeholders, OpenOptions.entry(attributes, List.of()));
+    }
+
+    // Messaging
+
+    protected final void sendUsage(Invocation invocation) {
+        CommandSender sender = invocation.sender();
+        feedback().incorrectUsage(sender, invocation.format(usage(sender)));
+    }
+
+    protected final String formatSeconds(int seconds) {
+        return TimeFormatter.duration(Duration.ofSeconds(seconds), configs().main().formatting(), configs().lang());
+    }
+
+    // a negative timeout never expires
+    protected final String formatTimeout(int seconds) {
+        return seconds < 0 ? configs().lang().get("placeholders.never").getFirst() : formatSeconds(seconds);
+    }
+
+    // Types
+
+    public record Context(ConfigManager configs,
+                          Messenger messenger,
+                          ServiceManager services,
+                          GuiManager guis,
+                          Feedback feedback,
+                          Targets targets,
+                          TabCompleteEngine completer,
+                          DurationUnits durations) {}
 }

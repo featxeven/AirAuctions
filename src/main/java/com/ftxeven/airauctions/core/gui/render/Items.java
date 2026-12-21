@@ -250,7 +250,9 @@ public final class Items {
         }
     }
 
-    private void applyEnchants(ItemMeta meta, List<String> entries, String context) {
+    private void applyEnchants(ItemMeta meta,
+                               List<String> entries,
+                               String context) {
         for (String entry : entries) {
             int sep = entry.indexOf(':');
             String id = (sep < 0 ? entry : entry.substring(0, sep)).trim().toLowerCase(Locale.ROOT);
@@ -277,7 +279,9 @@ public final class Items {
         }
     }
 
-    private void applyColor(String hex, String context, Consumer<Color> setter) {
+    private void applyColor(String hex,
+                            String context,
+                            Consumer<Color> setter) {
         try {
             setter.accept(Color.fromRGB(Integer.parseInt(hex.startsWith("#") ? hex.substring(1) : hex, 16)));
         } catch (Exception e) {
@@ -285,7 +289,8 @@ public final class Items {
         }
     }
 
-    private Props frame(ItemConfig.Animation animation, long openTick) {
+    private Props frame(ItemConfig.Animation animation,
+                        long openTick) {
         long step = Math.max(0, animations.currentTick() - openTick) / animation.interval();
         List<Props> frames = animation.frames();
         int index = animation.loop()
@@ -310,7 +315,8 @@ public final class Items {
         return smallest;
     }
 
-    private static int merge(int current, int candidate) {
+    private static int merge(int current,
+                             int candidate) {
         if (candidate < 0) {
             return current;
         }

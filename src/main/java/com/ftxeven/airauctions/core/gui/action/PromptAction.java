@@ -31,7 +31,8 @@ public final class PromptAction implements Action {
     }
 
     @Override
-    public void execute(ActionContext context, String args) {
+    public void execute(ActionContext context,
+                        String args) {
         Navigation.Params params = Navigation.parse(args, context, valueKey);
         String current = context.guiId();
         String given = params.guiId();
