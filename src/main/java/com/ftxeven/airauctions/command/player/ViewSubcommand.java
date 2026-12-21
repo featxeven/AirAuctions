@@ -7,11 +7,9 @@ import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
-import com.ftxeven.airauctions.core.gui.flag.FlagGate;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -56,38 +54,27 @@ public final class ViewSubcommand extends BaseCommand {
         String typed = args.length > 0 ? args[0] : null;
 
         resolveScope(sender, typed, access, scope -> {
-            if (!(scope instanceof Scope.Single target)) {
-                return;
+            if (scope instanceof Scope.Single target) {
+                openScope(guis, player, target, selfId, targetId);
             }
-
-            if (target.self()) {
-                guis.open(player, selfId, new HashMap<>(), OpenOptions.DEFAULT);
-                return;
-            }
-
-            Map<String, String> placeholders = new HashMap<>();
-            placeholders.put(
-                    "seller",
-                    target.name()
-            );
-
-            Map<String, Object> attributes = new HashMap<>();
-            attributes.put(
-                    GuiSession.ATTR_TARGET,
-                    target.uuid()
-            );
-
-            guis.open(
-                    player,
-                    targetId,
-                    placeholders,
-                    new OpenOptions(
-                            FlagGate.NO_FLAGS,
-                            attributes,
-                            OpenOptions.Kind.ENTRY,
-                            List.of()
-                    )
-            );
         });
+    }
+
+    // player's own screen, or someone else's
+    static void openScope(GuiManager guis,
+                          Player viewer,
+                          Scope.Single target,
+                          String selfId,
+                          String targetId) {
+        if (target.self()) {
+            guis.open(viewer, selfId, Map.of());
+            return;
+        }
+
+        guis.open(
+                viewer,
+                targetId,
+                Map.of("seller", target.name()),
+                OpenOptions.entry(Map.of(GuiSession.ATTR_TARGET, target.uuid()), List.of()));
     }
 }

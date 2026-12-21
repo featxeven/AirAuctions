@@ -9,7 +9,8 @@ settings:
   # If disabled, it will fallback to confirm/buy instead
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Purchase</bold></gradient>"
-  rows: 5
+  inventory:
+    rows: 5
 
 # --------------------------------------------------
 # LAYOUT

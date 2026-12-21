@@ -6,10 +6,12 @@
 #   Key = the GUI id that triggered the search (e.g. target/active).
 
 settings:
+  renderer: DIALOG
   # If disabled, it will fallback to confirm/buy instead
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Purchase</bold></gradient>"
-  rows: 5
+  inventory:
+    rows: 5
 
 # --------------------------------------------------
 # LAYOUT
@@ -34,6 +36,52 @@ layout:
       - " <dark_gray>- <gray>Category: <white>%category%"
     item-flags:
       - HIDE_ATTRIBUTES
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-listing
+  body:
+    info:
+      text:
+        - "<gray>Seller: <white>%seller%"
+        - "<gray>Buying: <white>x%buy_amount% <dark_gray>/ <white>x%max_amount%"
+        - "<gray>Your price: <gold>%buy_price%</gold> (%economy%)"
+  inputs:
+    amount:
+      type: SLIDER
+      label: "<white>Amount"
+      min: 1
+      max: "%max_amount%"
+      step: 1
+      initial: "%buy_amount%"
+  buttons:
+    confirm:
+      actions:
+        - "[buy]"
+        - "=can:buy =is:valid [sound] $success"
+        - "[open] context:true"
+      priority:
+        # The slider moved: show the new price first, nothing is bought on this click.
+        - conditions:
+            - "%input_amount% != %buy_amount%"
+          actions:
+            - "[amount] to:%input_amount%"
+            - "!=is:valid [open] context:true"
+        # These keep an action so a click after moving the slider still reaches the server.
+        - conditions:
+            - "%valid_price% == false"
+          label: "<red><bold>Invalid Price"
+          tooltip: "<gray>Minimum: %min_price%"
+          actions:
+            - "[amount] to:%input_amount%"
+        - conditions:
+            - "%can_afford_price% == false"
+          label: "<red><bold>Not Enough Funds"
+          tooltip: "<gray>You cannot afford <red>%buy_price_plain%</red>."
+          actions:
+            - "[amount] to:%input_amount%"
 
 # --------------------------------------------------
 # ITEMS (base - used when no context overrides items)

@@ -2,10 +2,53 @@
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
+  renderer: DIALOG
   # When disabled, /ah skips this GUI and opens 'browsing/global' GUI directly.
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Categories</bold></gradient>"
-  rows: 5
+  inventory:
+    rows: 5
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  type: MULTI_ACTION
+  columns: 2
+  body:
+    intro:
+      type: TEXT
+      text: "<gray>Pick a category to browse."
+  buttons:
+    all:
+      label: "<aqua><bold>All Listings"
+      tooltip: "<gray>View every active listing across all categories."
+      actions:
+        - "[open] gui:browsing/global filter:category:all"
+    gear:
+      label: "<aqua><bold>Gear"
+      tooltip: "<gray>Swords, bows, armor and related gear."
+      actions:
+        - "[open] gui:browsing/global filter:category:gear"
+    foods:
+      label: "<aqua><bold>Foods"
+      tooltip: "<gray>Food, potions and other consumables."
+      actions:
+        - "[open] gui:browsing/global filter:category:foods"
+    blocks:
+      label: "<aqua><bold>Blocks"
+      tooltip: "<gray>Bricks, concrete, planks and building materials."
+      actions:
+        - "[open] gui:browsing/global filter:category:blocks"
+    misc:
+      label: "<aqua><bold>Miscellaneous"
+      tooltip: "<gray>Spawn eggs, utilities and farming supplies."
+      actions:
+        - "[open] gui:browsing/global filter:category:misc"
+  exit:
+    label: "<red><bold>Close"
+    actions:
+      - "[close]"
 
 # --------------------------------------------------
 # ITEMS

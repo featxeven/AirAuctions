@@ -3,35 +3,69 @@
 #
 # Shared resources applied across all GUIs.
 # Individual GUIs can override any value defined here.
+#
+# Text prompts live in .prompts/.
+# Templates live in .templates/ (any file name, any folder depth).
 
 # ---------------------------------------------------------------
 # DEFAULTS
-# These values apply to every GUI unless that GUI overrides them.
+# These values apply to any GUI unless that GUI overrides them.
 # ---------------------------------------------------------------
 defaults:
-  # Trim consecutive empty lore lines.
+  # INVENTORY | DIALOG
+  # A GUI without a 'dialog' section is drawn as an inventory when DIALOG
+  # only comes from here, so DIALOG is safe for existing GUIs.
+  # Bedrock and Java clients older than 1.21.6 always use the inventory side.
+  renderer: INVENTORY
+
+  # --- Shared by both renderers ---
+
+  # Trim consecutive empty lore lines (inventory lore and dialog tooltips).
   trim-lore: true
 
-  # Re-open the GUI instead of refreshing in place.
-  # Recommended when the title contains placeholders (e.g. %page%).
-  force-reopen: true
+  # --- Inventory only ---
+  inventory:
+    # Re-open the GUI instead of refreshing in place.
+    # Recommended when the title contains placeholders (e.g. %page%).
+    force-reopen: true
 
-  # How often the GUI auto-refreshes. -1 = disabled.
-  # Value is in ticks (20 ticks = 1 second).
-  refresh-interval: -1
+    # How often the inventory auto-refreshes. -1 = disabled.
+    # Value is in ticks (20 ticks = 1 second).
+    refresh-interval: -1
 
-  # Input method used when a player types a value (price, amount, search query).
-  # CHAT    - player types in chat
-  # SIGN    - player writes on a sign (1.20+)
-  # DIALOG  - players writes on a dialog box (1.21.6+) < recommended
-  input-type: DIALOG
+    # Actions fired when any inventory opens.
+    # Dialogs have no open-actions: put them in the action that opens the dialog.
+    open-actions:
+      - "[sound] ui.toast.in 1 2"
+      # - "[message] <rainbow>GUI opened!"
 
-  # Actions fired when any GUI opens or closes.
-  open-actions:
-    - "[sound] ui.toast.in 1 2"
-    # - "[message] <rainbow>GUI opened!"
-  close-actions:
-    - "[sound] ui.toast.out 1 2"
+    # Actions fired when any inventory closes.
+    # Dialogs have no close-actions: use an 'exit' button instead.
+    close-actions:
+      - "[sound] ui.toast.out 1 2"
+
+  # --- Dialog only ---
+  dialog:
+    # Whether Esc closes the dialog.
+    can-close: true
+
+    # NONE              = the dialog stays open until an action closes it or opens another GUI
+    # CLOSE             = the dialog closes on every click, before actions run
+    # WAIT_FOR_RESPONSE = the client shows a waiting screen until the server answers
+    after-action: NONE
+
+    # Longest an action chain may run after a dialog click.
+    # Value is in ticks (20 ticks = 1 second).
+    action-timeout: 200
+
+    # --- Text prompts ---
+  prompt:
+    # CHAT    - player types in chat
+    # SIGN    - player writes on a sign
+    # DIALOG  - player writes in a dialog box (1.21.6+) < recommended
+    type: DIALOG
+    # Method for clients that cannot show dialogs (only used when prompt.type is DIALOG). CHAT or SIGN.
+    fallback: CHAT
 
 # --------------------------------------------------
 # ALIASES
@@ -43,642 +77,3 @@ aliases:
   deny: "entity.villager.no 1 1"
   page: "item.book.page_turn 1 0.8"
   # message: "<rainbow>Hello!"
-
-# --------------------------------------------------
-# TEMPLATES
-# Reusable item definitions. Reference in any GUI
-# item via: template: <name>
-# --------------------------------------------------
-
-#   row-*   Interactive grid card. One per row in a paginated list, carries
-#           its own click actions (buy/bid/cancel/claim/collect/delete/...).
-#
-#   card-*  Read-only preview card, no actions of its own. Used inside confirm
-#           GUIs and the shulker/history preview. The SAME template renders the
-#           viewer's own listing or someone else's (e.g. confirm/buy.yml uses
-#           card-active to preview a listing that is never the viewer's).
-#
-#   view-bid-card   A read-only card that also keeps a live "click to bid" action.
-#                   Only used in browsing/view_bid.yml.
-
-templates:
-
-  # ---------------------------------------------------
-  # Structural / filler
-  # ---------------------------------------------------
-
-  filler:
-    material: BLACK_STAINED_GLASS_PANE
-    hide-tooltip: true
-
-  no-listings:
-    priority:
-      - conditions:
-          - "%current% == 0"
-        material: BARRIER
-        display-name: "<red><bold>Empty"
-        lore:
-          - "<gray>No listings in this GUI yet."
-
-  switch-listings:
-    material: CHEST_MINECART
-    display-name: "<white><bold>Your Listings</bold>"
-    actions:
-      left:
-        - "[sound] $click"
-        - "[open] gui:player/active page:resume"
-      right:
-        - "[sound] $click"
-        - "[open] gui:player/expired page:resume"
-      left-shift:
-        - "[sound] $click"
-        - "[open] gui:player/storage page:resume"
-      right-shift:
-        - "[sound] $click"
-        - "[open] gui:player/history page:resume"
-
-  info-button:
-    display-name: "<aqua><bold>Listings</bold>"
-    lore:
-      - "<dark_gray>Information"
-      - " "
-      - " <dark_gray>- <gray>Listings: <white>%current% <gray>out of <white>%total%"
-      - " <dark_gray>- <gray>Page: <white>%page%<dark_gray>/<white>%pages%"
-      - " "
-      - "<aqua>Click <gray>to refresh"
-    actions:
-      any:
-        - "[sound] $click"
-        - "[refresh]"
-    cooldown: 3
-    cooldown-message: "<ref:prefix> <red>Wait <white>%timeout%</white> before refreshing this GUI again!"
-
-  search-button:
-    material: SPYGLASS
-    display-name: "<white><bold>Search</bold>"
-    lore:
-      - "<dark_gray>Query"
-      - " "
-      - "<gray>Search within this GUI."
-      - " "
-      - "<white>Click <gray>to search"
-    actions:
-      any:
-        - "[sound] $click"
-        - "[search] page:1 target:current page:resume"
-
-  # --- Pagination ---
-  previous-page:
-    material: ARROW
-    display-name: "<dark_gray>Previous Page"
-    lore:
-      - "<red>First page reached."
-    priority:
-      - conditions:
-          - "%has_previous_page% == true"
-        material: SPECTRAL_ARROW
-        display-name: "<aqua>Previous Page"
-        lore:
-          - "<gray>Return to the previous page."
-        actions:
-          any:
-            - "[sound] $page"
-            - "[page] to:previous"
-        cooldown: 0.2
-
-  next-page:
-    material: ARROW
-    display-name: "<dark_gray>Next Page"
-    lore:
-      - "<red>Last page reached."
-    priority:
-      - conditions:
-          - "%has_next_page% == true"
-        material: SPECTRAL_ARROW
-        display-name: "<aqua>Next Page"
-        lore:
-          - "<gray>Navigate to the next page."
-        actions:
-          any:
-            - "[sound] $page"
-            - "[page] to:next"
-        cooldown: 0.2
-
-  # --- Sort ---
-  sort-active:
-    material: COMPARATOR
-    display-name: "<aqua><bold>Sort</bold>"
-    lore:
-      - "<dark_gray>Order"
-      - " "
-      - "<gray>Sorting: <white>%sort_ACTIVE%"
-      - " "
-      - "%sort_ACTIVE_list%"
-      - " "
-      - "<aqua>Click <gray>to cycle"
-    actions:
-      left:
-        - "[sound] $click"
-        - "[sort] by:active to:next"
-      right:
-        - "[sound] $click"
-        - "[sort] by:active to:previous"
-    cooldown: 0.2
-
-  sort-unclaimed:
-    material: COMPARATOR
-    display-name: "<aqua><bold>Sort</bold>"
-    lore:
-      - "<dark_gray>Order"
-      - " "
-      - "<gray>Sorting: <white>%sort_UNCLAIMED%"
-      - " "
-      - "%sort_UNCLAIMED_list%"
-      - " "
-      - "<aqua>Click <gray>to cycle"
-    actions:
-      left:
-        - "[sound] $click"
-        - "[sort] by:unclaimed to:next"
-      right:
-        - "[sound] $click"
-        - "[sort] by:unclaimed to:previous"
-    cooldown: 0.2
-
-  sort-history:
-    material: COMPARATOR
-    display-name: "<aqua><bold>Sort</bold>"
-    lore:
-      - "<dark_gray>Order"
-      - " "
-      - "<gray>Sorting: <white>%sort_HISTORY%"
-      - " "
-      - "%sort_HISTORY_list%"
-      - " "
-      - "<aqua>Click <gray>to cycle"
-    actions:
-      left:
-        - "[sound] $click"
-        - "[sort] by:history to:next"
-      right:
-        - "[sound] $click"
-        - "[sort] by:history to:previous"
-    cooldown: 0.2
-
-  # --- Filters ---
-  filter-category:
-    material: SPRUCE_HANGING_SIGN
-    display-name: "<aqua><bold>Category</bold>"
-    lore:
-      - "<dark_gray>Filter by Category"
-      - " "
-      - "<gray>Showing: <white>%filter_CATEGORY%"
-      - " "
-      - "%filter_CATEGORY_list%"
-      - " "
-      - "<aqua>Click <gray>to cycle"
-    actions:
-      left:
-        - "[sound] $click"
-        - "[filter] by:category to:next"
-      right:
-        - "[sound] $click"
-        - "[filter] by:category to:previous"
-    cooldown: 0.2
-
-  filter-type:
-    material: JUNGLE_HANGING_SIGN
-    display-name: "<aqua><bold>Listing Type</bold>"
-    lore:
-      - "<dark_gray>Filter by Listing Type"
-      - " "
-      - "<gray>Showing: <white>%filter_TYPE%"
-      - " "
-      - "%filter_TYPE_list%"
-      - " "
-      - "<aqua>Click <gray>to cycle"
-    actions:
-      left:
-        - "[sound] $click"
-        - "[filter] by:type to:next"
-      right:
-        - "[sound] $click"
-        - "[filter] by:type to:previous"
-    cooldown: 0.2
-
-  filter-economy:
-    material: ACACIA_HANGING_SIGN
-    display-name: "<aqua><bold>Economy</bold>"
-    lore:
-      - "<dark_gray>Filter by Economy"
-      - " "
-      - "<gray>Showing: <white>%filter_ECONOMY%"
-      - " "
-      - "%filter_ECONOMY_list%"
-      - " "
-      - "<aqua>Click <gray>to cycle"
-    actions:
-      left:
-        - "[sound] $click"
-        - "[filter] by:economy to:next"
-      right:
-        - "[sound] $click"
-        - "[filter] by:economy to:previous"
-    cooldown: 0.2
-
-  # ---------------------------------------------------
-  # ROW TEMPLATES
-  # ---------------------------------------------------
-
-  # Used by: browsing/global.yml, browsing/search.yml (default / browsing/global context)
-  row-market:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "=is:auction <dark_gray> - <gray>Price: %price% (%economy%)%per_price%"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "=is:auction <dark_gray> - <gray>Expires: <white>%expires%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "=is:bid <dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "=is:bid <dark_gray> - <gray>Current offer: <white>%highest_offer%"
-      - "=is:bid <dark_gray> - <gray>Duration: <white>%duration%"
-      - " "
-      - "=is:owned =can:cancel <aqua>Drop-Button <gray>to quick cancel"
-      - "=is:auction =can:buy !=is:owned <green>Left-Click <gray>to purchase"
-      - "=is:bid =can:bid !=is:owned <green>Left-Click <gray>to bid"
-      - "=is:bid <green>Shift-Left <gray>to view bid"
-      - "!=is:owned <gold>Right-Click <gray>to view %seller%'s listings"
-      - "=is:shulker <yellow>Shift-Right <gray>to preview contents"
-      - "=has:airauctions.command.delete <red>CTRL+Drop-Button <gray>to delete listing"
-    item-flags:
-      - HIDE_ATTRIBUTES
-    actions:
-      drop:
-        - "=is:owned =can:cancel =is:valid [sound] $click"
-        - "=is:owned =can:cancel [confirm:cancel]"
-      left:
-        - "=is:auction =can:buy !=is:owned =is:valid [sound] $click"
-        - "=is:auction =can:buy !=is:owned [confirm:buy]"
-        - "=is:bid =can:bid !=is:owned =is:valid [sound] $click"
-        - "=is:bid =can:bid !=is:owned [place_bid]"
-      left-shift:
-        - "=is:bid =is:valid [sound] $click"
-        - "=is:bid [view_bid] page:1"
-      right:
-        - "!=is:owned [sound] $click"
-        - "!=is:owned [open] gui:target/active page:1 target:%seller%"
-      right-shift:
-        - "=is:shulker =is:valid [sound] $click"
-        - "=is:shulker [view_shulker]"
-      control-drop:
-        - "=has:airauctions.command.delete =is:valid [sound] $click"
-        - "=has:airauctions.command.delete [confirm:delete]"
-
-  # Used by: player/active.yml, target/active.yml, browsing/search.yml (player/active & target/active contexts)
-  row-active:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "=is:auction <dark_gray> - <gray>Price: %price% (%economy%)%per_price%"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "=is:auction <dark_gray> - <gray>Expires: <white>%expires%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "=is:bid <dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "=is:bid <dark_gray> - <gray>Current offer: <white>%highest_offer%"
-      - "=is:bid <dark_gray> - <gray>Duration: <white>%duration%"
-      - " "
-      - "=is:owned =can:cancel <aqua>Drop-Button <gray>to quick cancel"
-      - "=is:auction =can:buy !=is:owned <green>Left-Click <gray>to purchase"
-      - "=is:bid =can:bid !=is:owned <green>Left-Click <gray>to bid"
-      - "=is:bid <green>Shift-Left <gray>to view bid"
-      - "=is:shulker <yellow>Shift-Right <gray>to preview contents"
-      - "=has:airauctions.command.delete <red>CTRL+Drop-Button <gray>to delete listing"
-    item-flags:
-      - HIDE_ATTRIBUTES
-    actions:
-      drop:
-        - "=is:owned =can:cancel =is:valid [sound] $click"
-        - "=is:owned =can:cancel [confirm:cancel]"
-      left:
-        - "=is:auction =can:buy !=is:owned =is:valid [sound] $click"
-        - "=is:auction =can:buy !=is:owned [confirm:buy]"
-        - "=is:bid =can:bid !=is:owned =is:valid [sound] $click"
-        - "=is:bid =can:bid !=is:owned [place_bid]"
-      left-shift:
-        - "=is:bid =is:valid [sound] $click"
-        - "=is:bid [view_bid] page:1"
-      right-shift:
-        - "=is:shulker =is:valid [sound] $click"
-        - "=is:shulker [view_shulker]"
-      control-drop:
-        - "=has:airauctions.command.delete =is:valid [sound] $click"
-        - "=has:airauctions.command.delete [confirm:delete]"
-
-  # Used by: player/expired.yml, target/expired.yml, browsing/search.yml (player/expired & target/expired contexts)
-  #          Also draws the expired listings in player/active.yml and its search (listings.expired-in-active)
-  row-expired:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "=is:auction <dark_gray> - <gray>Price was worth: %price% (%economy%)%per_price%"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid "
-      - "=is:bid <dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <red>Purges in: <dark_red>%purges%"
-      - " "
-      - "=is:owned =can:claim <aqua>Drop-Button <gray>to claim"
-      - "=is:bid <green>Shift-Left <gray>to view bid"
-      - "=is:shulker <yellow>Shift-Right <gray>to preview contents"
-      - "=has:airauctions.command.delete <red>CTRL+Drop-Button <gray>to delete listing"
-    item-flags:
-      - HIDE_ATTRIBUTES
-    actions:
-      drop:
-        - "=is:owned =can:claim =is:valid [sound] $click"
-        - "=is:owned =can:claim [confirm:claim]"
-      left-shift:
-        - "=is:bid =is:valid [sound] $click"
-        - "=is:bid [view_bid] page:1"
-      right-shift:
-        - "=is:shulker =is:valid [sound] $click"
-        - "=is:shulker [view_shulker]"
-      control-drop:
-        - "=has:airauctions.command.delete =is:valid [sound] $click"
-        - "=has:airauctions.command.delete [confirm:delete]"
-
-  # Used by: player/storage.yml, target/storage.yml, browsing/search.yml (player/storage & target/storage contexts)
-  row-storage:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "<dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "<dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - " "
-      - "<dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "<dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "<dark_gray> - <gray>Final offer: <white>%highest_offer%"
-      - "<dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <red>Purges in: <dark_red>%purges%"
-      - " "
-      - "=is:owned =can:collect <aqua>Drop-Button <gray>to collect"
-      - "<green>Shift-Left <gray>to view bid"
-      - "=is:shulker <yellow>Shift-Right <gray>to preview contents"
-      - "=has:airauctions.command.delete <red>CTRL+Drop-Button <gray>to delete listing"
-    item-flags:
-      - HIDE_ATTRIBUTES
-    actions:
-      drop:
-        - "=is:owned =can:collect =is:valid [sound] $click"
-        - "=is:owned =can:collect [confirm:collect]"
-      left-shift:
-        - "=is:valid [sound] $click"
-        - "[view_bid] page:1"
-      right-shift:
-        - "=is:shulker =is:valid [sound] $click"
-        - "=is:shulker [view_shulker]"
-      control-drop:
-        - "=has:airauctions.command.delete =is:valid [sound] $click"
-        - "=has:airauctions.command.delete [confirm:delete]"
-
-  # Used by: player/history.yml, target/history.yml, browsing/search.yml (player/history & target/history contexts)
-  row-history-purchase:
-    lore:
-      - "%item_lore%"
-      - "<dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Bought from: <white>%seller%"
-      - "=is:auction <dark_gray> - <gray>Price was worth: %price% (%economy%)"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "=is:bid <dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "=is:bid <dark_gray> - <gray>Final offer: <white>%highest_offer%"
-      - "=is:bid <dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <gray>Transaction date: <white>%transaction_date% %transaction_time%"
-      - " "
-      - "=is:bid <green>Shift-Left <gray>to view bid"
-      - "=is:shulker <yellow>Shift-Right <gray>to preview contents"
-    item-flags:
-      - HIDE_ATTRIBUTES
-    actions:
-      left-shift:
-        - "=is:bid [sound] $click"
-        - "=is:bid [view_bid] page:1"
-      right-shift:
-        - "=is:shulker [sound] $click"
-        - "=is:shulker [view_shulker]"
-
-  # Used by: player/history.yml, target/history.yml, browsing/search.yml (player/history & target/history contexts)
-  row-history-sale:
-    lore:
-      - "%item_lore%"
-      - "<dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Sold to: <white>%buyer%"
-      - "=is:auction <dark_gray> - <gray>Price was worth: %price% (%economy%)"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "=is:bid <dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "=is:bid <dark_gray> - <gray>Final offer: <white>%highest_offer%"
-      - "=is:bid <dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <gray>Transaction date: <white>%transaction_date% %transaction_time%"
-      - " "
-      - "=is:bid <green>Shift-Left <gray>to view bid"
-      - "=is:shulker <yellow>Shift-Right <gray>to preview contents"
-    item-flags:
-      - HIDE_ATTRIBUTES
-    actions:
-      left-shift:
-        - "=is:bid [sound] $click"
-        - "=is:bid [view_bid] page:1"
-      right-shift:
-        - "=is:shulker [sound] $click"
-        - "=is:shulker [view_shulker]"
-
-  # ---------------------------------------------------
-  # CARD TEMPLATES
-  # ---------------------------------------------------
-
-  # Used by: confirm/buy.yml, confirm/buy_shulker.yml, confirm/cancel.yml,
-  #          confirm/delete.yml (base + player/active & target/active contexts),
-  #          browsing/view_shulker.yml (base + player/active & target/active contexts)
-  card-active:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "=is:auction <dark_gray> - <gray>Price: %price% (%economy%)"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "=is:auction <dark_gray> - <gray>Expires: <white>%expires%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "=is:bid <dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "=is:bid <dark_gray> - <gray>Current offer: <white>%highest_offer%"
-      - "=is:bid <dark_gray> - <gray>Duration: <white>%duration%"
-    item-flags:
-      - HIDE_ATTRIBUTES
-
-  # Used by: confirm/claim.yml, confirm/delete.yml (player/expired & target/expired contexts),
-  #          browsing/view_shulker.yml (player/expired & target/expired contexts),
-  #          browsing/view_bid.yml (player/expired & target/expired contexts)
-  #          Also used for expired listings opened from player/active (listings.expired-in-active)
-  card-expired:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "=is:auction <dark_gray> - <gray>Price was worth: %price% (%economy%)"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <red>Purges in: <dark_red>%purges%"
-    item-flags:
-      - HIDE_ATTRIBUTES
-
-  # Used by: confirm/collect.yml, confirm/delete.yml (player/storage & target/storage contexts),
-  #          browsing/view_shulker.yml (player/storage & target/storage contexts),
-  #          browsing/view_bid.yml (player/storage & target/storage contexts)
-  card-storage:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "<dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "<dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - " "
-      - "<dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "<dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "<dark_gray> - <gray>Final offer: <white>%highest_offer%"
-      - "<dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <red>Purges in: <dark_red>%purges%"
-    item-flags:
-      - HIDE_ATTRIBUTES
-
-  # Used by: browsing/view_shulker.yml (player/history & target/history contexts),
-  #          browsing/view_bid.yml (player/history & target/history contexts)
-  card-history-purchase:
-    lore:
-      - "%item_lore%"
-      - "<dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Bought from: <white>%seller%"
-      - "=is:auction <dark_gray> - <gray>Price was worth: %price% (%economy%)"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "=is:bid <dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "=is:bid <dark_gray> - <gray>Final offer: <white>%highest_offer%"
-      - "=is:bid <dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <gray>Transaction date: <white>%transaction_date% %transaction_time%"
-    item-flags:
-      - HIDE_ATTRIBUTES
-
-  # Used by: browsing/view_shulker.yml (player/history & target/history contexts),
-  #          browsing/view_bid.yml (player/history & target/history contexts)
-  card-history-sale:
-    lore:
-      - "%item_lore%"
-      - "<dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "=is:auction <dark_gray>Auction Information"
-      - "=is:bid <dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Sold to: <white>%buyer%"
-      - "=is:auction <dark_gray> - <gray>Price was worth: %price% (%economy%)"
-      - "=is:bid <dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - "=is:bid  "
-      - "=is:bid <dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "=is:bid <dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "=is:bid <dark_gray> - <gray>Final offer: <white>%highest_offer%"
-      - "=is:bid <dark_gray> - <gray>Total duration: <white>%duration%"
-      - " "
-      - "<dark_gray> - <gray>Transaction date: <white>%transaction_date% %transaction_time%"
-    item-flags:
-      - HIDE_ATTRIBUTES
-
-  # ---------------------------------------------------
-  # VIEW-BID CARD
-  # ---------------------------------------------------
-
-  # Used by: browsing/view_bid.yml (base template - covers the default, player/active & target/active contexts)
-  view-bid-card:
-    lore:
-      - "%item_lore%"
-      - "=has:airauctions.command.delete <dark_gray>#%id% (Listed @ %date% %time%)"
-      - " "
-      - "<dark_gray>Bid Information"
-      - "<dark_gray> - <gray>Seller: <white>%seller%"
-      - "<dark_gray> - <gray>Starting price: %price% (%economy%)"
-      - "<dark_gray> - <gray>Amount: <white>x%amount%"
-      - "<dark_gray> - <gray>Category: <white>%category%"
-      - " "
-      - "<dark_gray> - <gray>Total bidders: <white>%total_bidders%"
-      - "<dark_gray> - <gray>Highest bidder: <white>%highest_bidder%"
-      - "<dark_gray> - <gray>Current offer: <white>%highest_offer%"
-      - "<dark_gray> - <gray>Duration: <white>%duration%"
-      - " "
-      - "=can:bid !=is:owned <green>Left-Click <gray>to bid"
-    item-flags:
-      - HIDE_ATTRIBUTES
-    actions:
-      left:
-        - "=can:bid !=is:owned =is:valid [sound] $click"
-        - "=can:bid !=is:owned [place_bid]"

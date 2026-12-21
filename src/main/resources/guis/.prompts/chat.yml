@@ -1,0 +1,43 @@
+# AirAuctions - prompts/chat.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+# -----------------------------------------------
+# DEFAULTS
+# Applies to all prompts unless overridden.
+# -----------------------------------------------
+defaults:
+  on-cancel: BACK
+  cancel-key: cancel   # BACK = reopen previous GUI | CLOSE = do nothing
+
+# -----------------------------------------------
+# CONTEXTS
+# Each action that opens a chat prompt names a context.
+# cancel-key and on-cancel can be overridden per context.
+# -----------------------------------------------
+prompts:
+  search:
+    # cancel-key: "exit"
+    # on-cancel: CLOSE
+    prompt:
+      - "<ref:prefix> <gray>Type the name of the item you are looking for."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+
+  quantity:
+    prompt:
+      - "<ref:prefix> <gray>Type the quantity you wish to purchase."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+
+  bid:
+    prompt:
+      - "<ref:prefix> <gray>Type your bid amount."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+
+  price:
+    prompt:
+      - "<ref:prefix> <gray>Type a price for your listing."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."
+
+  initial-price:
+    prompt:
+      - "<ref:prefix> <gray>Type an initial price for your listing."
+      - "<ref:prefix> <gray>Type <white>%cancel_key%</white> to cancel."

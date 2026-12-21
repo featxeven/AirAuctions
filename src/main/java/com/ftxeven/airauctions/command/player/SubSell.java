@@ -3,7 +3,7 @@ package com.ftxeven.airauctions.command.player;
 import com.ftxeven.airauctions.config.MainConfig;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.impl.ListingDraft;
+import com.ftxeven.airauctions.gui.ListingDraft;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;

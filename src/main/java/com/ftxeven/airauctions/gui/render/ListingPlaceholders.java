@@ -3,7 +3,7 @@ package com.ftxeven.airauctions.gui.render;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.FilterConfig;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.impl.ListingDraft;
+import com.ftxeven.airauctions.gui.ListingDraft;
 import com.ftxeven.airauctions.model.*;
 import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.economy.EconomyService;

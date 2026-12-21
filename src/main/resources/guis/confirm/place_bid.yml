@@ -6,10 +6,12 @@
 #   Key = the GUI id that triggered the confirmation (e.g. target/active).
 
 settings:
+  renderer: DIALOG
   # If disabled, it will fallback to INPUT instead of opening this GUI.
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Place Bid</bold></gradient>"
-  rows: 5
+  inventory:
+    rows: 5
 
 # --------------------------------------------------
 # LAYOUT
@@ -39,6 +41,61 @@ layout:
       - "!=is:owned <dark_gray> - <gray>Your offer: %your_offer%"
     item-flags:
       - HIDE_ATTRIBUTES
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  type: MULTI_ACTION
+  columns: 2
+  body:
+    listing:
+      template: listing
+    info:
+      template: details
+      text:
+        - "<gray>Seller: <white>%seller%"
+        - "<gray>Current offer: <white>%highest_offer%"
+        - "<gray>Duration: <white>%duration%"
+        - "!=is:owned <gray>Your offer: %your_offer%"
+  inputs:
+    offer:
+      template: price
+      label: "<white>New offer"
+      validate:
+        error: "<red>Enter a valid amount."
+  buttons:
+    confirm:
+      template: confirm
+      label: "<green><bold>Bid %offer_plain%"
+      actions:
+        - "[bid]"
+        - "=can:bid =is:valid [sound] $success"
+        - "[open] context:true"
+      priority:
+        - conditions:
+            - "%valid_min_offer% == false"
+          label: "<red><bold>Bid Too Low"
+          tooltip: "<gray>Your bid must be at least %min_offer%."
+          actions: []
+        - conditions:
+            - "%can_afford_offer% == false"
+          label: "<red><bold>Not Enough Funds"
+          tooltip: "<gray>You cannot afford to bid <red>%offer_plain%</red>."
+          actions: []
+        - conditions:
+            - "%valid_max_offer% == false"
+          label: "<red><bold>Bid Too High"
+          tooltip: "<gray>Your bid cannot exceed %max_offer%."
+          actions: []
+    set-offer:
+      label: "<aqua><bold>Set Offer"
+      validate: true
+      actions:
+        - "[amount] to:%input_offer%"
+        - "!=is:valid [open] context:true"
+  exit:
+    template: cancel
 
 # --------------------------------------------------
 # ITEMS (base - used when no context overrides items)

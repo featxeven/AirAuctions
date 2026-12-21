@@ -1,9 +1,9 @@
 package com.ftxeven.airauctions.core.gui;
 
-import com.ftxeven.airauctions.core.gui.flag.FlagGate;
-import com.ftxeven.airauctions.core.gui.nav.GuiContext;
+import com.ftxeven.airauctions.core.gui.nav.BackLink;
 import com.ftxeven.airauctions.core.gui.nav.ScreenKey;
 import com.ftxeven.airauctions.core.gui.nav.ScreenState;
+import com.ftxeven.airauctions.core.gui.render.Lines;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -18,7 +18,7 @@ public record OpenOptions(Function<String, String> flagResolver,
 ) {
 
     public static final OpenOptions DEFAULT = new OpenOptions(
-            FlagGate.NO_FLAGS,
+            Lines.NO_FLAGS,
             Map.of(),
             Kind.ENTRY,
             List.of()
@@ -37,13 +37,13 @@ public record OpenOptions(Function<String, String> flagResolver,
     // GUI has context: overrides, an ancestor chain to resolve them against.
     public static OpenOptions entry(Map<String, Object> attributes,
                                     List<String> ancestorChain) {
-        return new OpenOptions(FlagGate.NO_FLAGS, attributes, Kind.ENTRY, ancestorChain);
+        return new OpenOptions(Lines.NO_FLAGS, attributes, Kind.ENTRY, ancestorChain);
     }
 
     public static OpenOptions forScreen(Function<String, String> flagResolver,
                                         ScreenKey screen,
                                         ScreenState state,
-                                        @Nullable GuiContext navBack,
+                                        @Nullable BackLink navBack,
                                         List<String> ancestorChain,
                                         Map<String, Object> extra) {
         Map<String, Object> attrs = new LinkedHashMap<>();
@@ -67,7 +67,7 @@ public record OpenOptions(Function<String, String> flagResolver,
     public static OpenOptions forScreen(Function<String, String> flagResolver,
                                         ScreenKey screen,
                                         ScreenState state,
-                                        @Nullable GuiContext navBack,
+                                        @Nullable BackLink navBack,
                                         List<String> ancestorChain) {
         return forScreen(flagResolver, screen, state, navBack, ancestorChain, Map.of());
     }

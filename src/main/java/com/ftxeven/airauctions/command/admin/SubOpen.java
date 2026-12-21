@@ -6,8 +6,8 @@ import com.ftxeven.airauctions.core.command.CommandHandler;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
-import com.ftxeven.airauctions.core.gui.flag.FlagGate;
-import com.ftxeven.airauctions.gui.BaseGui;
+import com.ftxeven.airauctions.gui.SessionKeys;
+import com.ftxeven.airauctions.gui.render.ListingOptions;
 import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.permission.Permissions;
 import org.bukkit.Bukkit;
@@ -89,17 +89,14 @@ public final class SubOpen implements CommandHandler {
 
         Map<String, Object> attributes = new HashMap<>();
 
-        putIfPresent(attributes, BaseGui.ATTR_FILTER_CATEGORY, args, 2);
-        putIfPresent(attributes, BaseGui.ATTR_FILTER_TYPE, args, 3);
-        putIfPresent(attributes, BaseGui.ATTR_FILTER_ECONOMY, args, 4);
+        putIfPresent(attributes, SessionKeys.filter("category"), args, 2);
+        putIfPresent(attributes, SessionKeys.filter("type"), args, 3);
+        putIfPresent(attributes, SessionKeys.filter("economy"), args, 4);
 
-        if (args.length > 5) {
-            String sort = args[5];
-
-            attributes.put(BaseGui.sortAttribute("active"), sort);
-            attributes.put(BaseGui.sortAttribute("unclaimed"), sort);
-            attributes.put(BaseGui.sortAttribute("history"), sort);
-        }
+        // One sort argument, applied to whichever dimension the GUI sorts by
+        putIfPresent(attributes, SessionKeys.sort("active"), args, 5);
+        putIfPresent(attributes, SessionKeys.sort("unclaimed"), args, 5);
+        putIfPresent(attributes, SessionKeys.sort("history"), args, 5);
 
         Map<String, String> placeholders = new HashMap<>();
 
@@ -118,17 +115,7 @@ public final class SubOpen implements CommandHandler {
             placeholders.put("seller", target.get().name());
         }
 
-        guis.open(
-                viewer,
-                guiId,
-                placeholders,
-                new OpenOptions(
-                        FlagGate.NO_FLAGS,
-                        attributes,
-                        OpenOptions.Kind.ENTRY,
-                        List.of()
-                )
-        );
+        guis.open(viewer, guiId, placeholders, OpenOptions.entry(attributes, List.of()));
     }
 
     @Override
@@ -137,9 +124,9 @@ public final class SubOpen implements CommandHandler {
         List<String> candidates = switch (args.length) {
             case 1 -> List.copyOf(plugin.guis().ids());
             case 2, 7 -> onlinePlayerNames();
-            case 3 -> List.copyOf(plugin.configs().filter().categories().keySet());
-            case 4 -> List.copyOf(plugin.configs().main().listings().filterTypes().keySet());
-            case 5 -> enabledEconomyKeys();
+            case 3 -> filterKeys("category");
+            case 4 -> filterKeys("type");
+            case 5 -> filterKeys("economy");
             case 6 -> allSortKeys();
             default -> List.of();
         };
@@ -164,16 +151,8 @@ public final class SubOpen implements CommandHandler {
         return names;
     }
 
-    private List<String> enabledEconomyKeys() {
-        List<String> keys = new ArrayList<>();
-
-        plugin.configs().expansions().economy().providers().forEach((key, provider) -> {
-            if (provider.enabled()) {
-                keys.add(key);
-            }
-        });
-
-        return keys;
+    private List<String> filterKeys(String dimension) {
+        return List.copyOf(ListingOptions.filters(plugin.configs(), dimension).keySet());
     }
 
     private List<String> allSortKeys() {

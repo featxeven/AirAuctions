@@ -5,7 +5,7 @@ import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.core.command.DurationUnits;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.impl.ListingDraft;
+import com.ftxeven.airauctions.gui.ListingDraft;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.service.listing.workflow.BidService;
 import com.ftxeven.airauctions.util.TimeFormatter;

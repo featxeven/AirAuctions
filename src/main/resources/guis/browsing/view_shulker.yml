@@ -7,7 +7,8 @@
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Shulker Contents</bold></gradient>"
-  rows: 5
+  inventory:
+    rows: 5
 
 # --------------------------------------------------
 # LAYOUT

@@ -6,7 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 
-public abstract class CyclerAction implements ActionRegistry.Handler {
+public abstract class CyclerAction implements Action {
 
     private final String name;
 
@@ -17,7 +17,7 @@ public abstract class CyclerAction implements ActionRegistry.Handler {
     @Override
     public final void execute(ActionContext context,
                               String args) {
-        Map<String, String> parsed = ActionTokens.parse(args);
+        Map<String, String> parsed = ActionArgs.parse(args);
         String dimension = parsed.get("by");
         String to = parsed.get("to");
 
@@ -39,7 +39,7 @@ public abstract class CyclerAction implements ActionRegistry.Handler {
         }
 
         String current = session.attribute(attribute, String.class);
-        String next = Cycle.resolve(keys, current, to, context.logger(), "[" + name + "] action (by:" + dimension + ")");
+        String next = ActionArgs.resolve(keys, current, to, context.logger(), "[" + name + "] action (by:" + dimension + ")");
         if (next == null) {
             return;
         }

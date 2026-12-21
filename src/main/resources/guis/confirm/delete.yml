@@ -6,10 +6,12 @@
 #   Key = the GUI id that triggered the confirmation (e.g. target/active).
 
 settings:
+  renderer: DIALOG
   # If disabled, it will fallback to chat confirmation
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Delete</bold></gradient>"
-  rows: 3
+  inventory:
+    rows: 3
 
 # --------------------------------------------------
 # LAYOUT
@@ -34,6 +36,37 @@ layout:
       - "<dark_gray> - <gray>Category: <white>%category%"
     item-flags:
       - HIDE_ATTRIBUTES
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-listing
+  body:
+    info:
+      text:
+        - "<gray>Seller: <white>%seller%"
+        - "<gray>Amount: <white>x%amount%"
+  buttons:
+    confirm:
+      actions:
+        - "[delete]"
+        - "=is:valid [sound] $success"
+        - "[open] context:true"
+      priority:
+        # No screen to return to when this GUI was opened directly (e.g. /ah delete)
+        - conditions:
+            - "%previous_gui% == null"
+          actions:
+            - "[delete]"
+            - "=is:valid [sound] $success"
+            - "[close]"
+    cancel:
+      priority:
+        - conditions:
+            - "%previous_gui% == null"
+          actions:
+            - "[close]"
 
 # --------------------------------------------------
 # ITEMS (base - used when no context overrides items)

@@ -6,8 +6,9 @@ import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.impl.DraftGui;
-import com.ftxeven.airauctions.gui.impl.ListingDraft;
+import com.ftxeven.airauctions.gui.GuiIds;
+import com.ftxeven.airauctions.gui.ListingDraft;
+import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.model.ListingType;
 import com.ftxeven.airauctions.service.Eligibility;
 import com.ftxeven.airauctions.service.economy.EconomyService;
@@ -331,17 +332,17 @@ public abstract class DraftSubcommand<E> extends BaseCommand {
                                 ListingDraft draft) {
         guis.open(
                 player,
-                DraftGui.guiIdFor(draft.type()),
-                new HashMap<>(),
+                GuiIds.draft(draft.type()),
+                Map.of(),
                 OpenOptions.entry(
-                        Map.of(DraftGui.ATTR_DRAFT, draft),
+                        Map.of(SessionKeys.DRAFT, draft),
                         List.of()
                 )
         );
     }
 
     private boolean guiConfirmationEnabled(ListingType type) {
-        return guis.definition(DraftGui.guiIdFor(type))
+        return guis.definition(GuiIds.draft(type))
                 .map(gui -> gui.settings().enabled())
                 .orElse(false);
     }

@@ -6,8 +6,26 @@
 #   Key = the GUI id that triggered the confirmation (e.g. target/active).
 
 settings:
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Collect All</bold></gradient>"
-  rows: 3
+  inventory:
+    rows: 3
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm
+  body:
+    info:
+      template: details
+      text: "<gray>Collect all of your won items?"
+  buttons:
+    confirm:
+      actions:
+        - "[collect_all]"
+        - "=can:collect [sound] $success"
+        - "[open] context:true"
 
 # --------------------------------------------------
 # ITEMS (base - used when no context overrides items)

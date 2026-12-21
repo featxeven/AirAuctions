@@ -498,7 +498,7 @@ blocks:
       - slime_block
       - honey_block
       - tnt
-      # Power & input
+      # Power & prompt
       - lever
       - oak_button
       - stone_button

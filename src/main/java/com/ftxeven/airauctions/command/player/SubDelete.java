@@ -3,7 +3,8 @@ package com.ftxeven.airauctions.command.player;
 import com.ftxeven.airauctions.command.BaseCommand;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
-import com.ftxeven.airauctions.gui.impl.ConfirmGui;
+import com.ftxeven.airauctions.gui.GuiIds;
+import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.util.ItemDisplay;
 import com.ftxeven.airauctions.util.TimeFormatter;
@@ -62,11 +63,7 @@ public final class SubDelete extends BaseCommand {
         Optional<Listing> listing = services().listings().find(id);
 
         if (listing.isEmpty()) {
-            messenger().send(
-                    sender,
-                    configs().lang().get("listings.delete.errors.not-found"),
-                    Map.of("id", id)
-            );
+            sendNotFound(sender, id);
             return;
         }
 
@@ -86,14 +83,14 @@ public final class SubDelete extends BaseCommand {
     private void openConfirmGui(Player player,
                                 Listing listing) {
         Map<String, Object> attributes = Map.of(
-                ConfirmGui.ATTR_LISTING_ID,
+                SessionKeys.LISTING_ID,
                 listing.info().id()
         );
 
         guis.open(
                 player,
-                ConfirmGui.DELETE,
-                new HashMap<>(),
+                GuiIds.DELETE,
+                Map.of(),
                 OpenOptions.entry(attributes, List.of())
         );
     }
@@ -131,11 +128,7 @@ public final class SubDelete extends BaseCommand {
         Optional<Listing> current = services().listings().find(id);
 
         if (current.isEmpty()) {
-            messenger().send(
-                    player,
-                    configs().lang().get("listings.delete.errors.not-found"),
-                    Map.of("id", id)
-            );
+            sendNotFound(player, id);
             return;
         }
 
@@ -143,6 +136,15 @@ public final class SubDelete extends BaseCommand {
     }
 
     // Messaging
+
+    private void sendNotFound(CommandSender sender,
+                              String id) {
+        messenger().send(
+                sender,
+                configs().lang().get("listings.delete.errors.not-found"),
+                Map.of("id", id)
+        );
+    }
 
     private void sendConfirmationRequest(Player player,
                                          PendingDelete context) {
@@ -216,7 +218,7 @@ public final class SubDelete extends BaseCommand {
     }
 
     private boolean guiConfirmationEnabled() {
-        return guis.definition(ConfirmGui.DELETE)
+        return guis.definition(GuiIds.DELETE)
                 .map(gui -> gui.settings().enabled())
                 .orElse(false);
     }

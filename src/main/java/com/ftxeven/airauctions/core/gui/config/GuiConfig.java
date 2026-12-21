@@ -8,10 +8,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+// 'dialog' is only set for a layer shown as a dialog
 public record GuiConfig(String id,
                         GuiSettings settings,
                         Map<String, ItemConfig> items,
                         @Nullable ConfigurationSection layout,
+                        @Nullable DialogConfig dialog,
                         Map<String, ContextOverride> contexts,
                         Map<Integer, PageOverride> pages
 ) {
@@ -24,6 +26,7 @@ public record GuiConfig(String id,
     public record ContextOverride(GuiSettings settings,
                                   Map<String, ItemConfig> items,
                                   @Nullable ConfigurationSection layout,
+                                  @Nullable DialogConfig dialog,
                                   Map<Integer, PageOverride> pages
     ) {
         public ContextOverride {
@@ -32,6 +35,7 @@ public record GuiConfig(String id,
         }
     }
 
+    // pages only exist for inventories
     public record PageOverride(GuiSettings settings,
                                Map<String, ItemConfig> items,
                                @Nullable ConfigurationSection layout
@@ -46,7 +50,7 @@ public record GuiConfig(String id,
         return override == null
                 ? this
                 : new GuiConfig(id, override.settings(), override.items(),
-                override.layout(), Map.of(), Map.of());
+                override.layout(), dialog, Map.of(), Map.of());
     }
 
     public GuiConfig effective(List<String> ancestorChain) {
@@ -65,7 +69,7 @@ public record GuiConfig(String id,
         return best == null
                 ? this
                 : new GuiConfig(id, best.settings(), best.items(),
-                best.layout(), Map.of(), best.pages());
+                best.layout(), best.dialog(), Map.of(), best.pages());
     }
 
     private static String[] parseContextPath(String key) {

@@ -5,15 +5,12 @@ import com.ftxeven.airauctions.command.CommandDispatcher;
 import com.ftxeven.airauctions.core.command.CommandRegistry;
 import com.ftxeven.airauctions.core.command.DurationUnits;
 import com.ftxeven.airauctions.core.gui.GuiManager;
-import com.ftxeven.airauctions.gui.impl.ActiveGui;
-import com.ftxeven.airauctions.gui.impl.ExpiredGui;
-import com.ftxeven.airauctions.gui.impl.HistoryGui;
-import com.ftxeven.airauctions.gui.impl.StorageGui;
+import com.ftxeven.airauctions.gui.GuiIds;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class AuctionhouseCommand extends BaseCommand {
 
@@ -34,11 +31,10 @@ public final class AuctionhouseCommand extends BaseCommand {
                 .register(new SubSell(ctx, guis))
                 .register(new SubBid(ctx, durationUnits, guis))
                 .register(new SubDelete(ctx, guis))
-                .register(new SubOpen(ctx, guis))
-                .register(new ViewSubcommand(ctx, "listings", ActiveGui.SELF_ID, ActiveGui.TARGET_ID, guis))
-                .register(new ViewSubcommand(ctx, "expired", ExpiredGui.SELF_ID, ExpiredGui.TARGET_ID, guis))
-                .register(new ViewSubcommand(ctx, "storage", StorageGui.SELF_ID, StorageGui.TARGET_ID, guis))
-                .register(new ViewSubcommand(ctx, "history", HistoryGui.SELF_ID, HistoryGui.TARGET_ID, guis))
+                .register(new ViewSubcommand(ctx, "listings", GuiIds.PLAYER_ACTIVE, GuiIds.TARGET_ACTIVE, guis))
+                .register(new ViewSubcommand(ctx, "expired", GuiIds.PLAYER_EXPIRED, GuiIds.TARGET_EXPIRED, guis))
+                .register(new ViewSubcommand(ctx, "storage", GuiIds.PLAYER_STORAGE, GuiIds.TARGET_STORAGE, guis))
+                .register(new ViewSubcommand(ctx, "history", GuiIds.PLAYER_HISTORY, GuiIds.TARGET_HISTORY, guis))
                 .register(new SubSearch(ctx, guis))
                 .register(new SubPlayer(ctx, guis));
     }
@@ -94,15 +90,11 @@ public final class AuctionhouseCommand extends BaseCommand {
     }
 
     private void openGui(Player player) {
-        boolean categoriesEnabled = guis.definition("browsing/categories")
+        boolean categoriesEnabled = guis.definition(GuiIds.CATEGORIES)
                 .map(definition -> definition.settings().enabled())
                 .orElse(false);
 
-        guis.open(
-                player,
-                categoriesEnabled ? "browsing/categories" : "browsing/global",
-                new HashMap<>()
-        );
+        guis.open(player, categoriesEnabled ? GuiIds.CATEGORIES : GuiIds.MARKET, Map.of());
     }
 
     // True when invoked through a shortcut (e.g. /auction) instead of the command's own name or aliases

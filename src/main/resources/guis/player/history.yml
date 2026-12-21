@@ -3,7 +3,8 @@
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>History</bold></gradient> <dark_gray>- Page %page%/%pages%"
-  rows: 5
+  inventory:
+    rows: 5
 
 # --------------------------------------------------
 # LAYOUT

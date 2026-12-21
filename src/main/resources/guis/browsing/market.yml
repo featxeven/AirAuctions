@@ -1,0 +1,115 @@
+# AirAuctions - browsing/marker.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+settings:
+  title: "<gradient:#5AD1F2:#736EFE><bold>Marketplace</bold></gradient> <dark_gray>- Page %page%/%pages%"
+  inventory:
+    rows: 5
+
+# --------------------------------------------------
+# LAYOUT
+# Controls how listings are displayed.
+# --------------------------------------------------
+layout:
+  filters:
+    # Filters excluded from this GUI.
+    excluded: [] # category, type, economy
+
+    format:
+      category: # %filter_CATEGORY_list%
+        selected: "<aqua>> <white>%name% <gray>(%count%)"
+        unselected: "<dark_gray>  %name% <gray>(%count%)"
+      type: # %filter_TYPE_list%
+        selected: "<aqua>> <white>%name% <gray>(%count%)"
+        unselected: "<dark_gray>  %name% <gray>(%count%)"
+      economy: # %filter_ECONOMY_list%
+        selected: "<aqua>> <white>%name% <gray>(%count%)"
+        unselected: "<dark_gray>  %name% <gray>(%count%)"
+
+  sorts:
+    # Sort options excluded from this GUI.
+    excluded: [] # active
+
+    format:
+      active: # %sort_ACTIVE_list%
+        selected: "<aqua>> <white>%name%"
+        unselected: "<dark_gray>  %name%"
+
+  # Slots where listings are rendered.
+  listing-slots: [9-35]
+
+  # How each listing is rendered inside listing-slots.
+  listing:
+    template: row-market
+
+# --------------------------------------------------
+# ITEMS
+# Static items rendered in this GUI.
+# --------------------------------------------------
+items:
+  filler:
+    template: filler
+    slots: [1-2, 6-7, 37-38, 42-43]
+
+  no-listings:
+    template: no-listings
+    slots: 22
+
+  # --- Header ---
+  back:
+    slots: 0
+    material: OAK_DOOR
+    display-name: "<white><bold>Back</bold>"
+    lore:
+      - "<gray>Return to Categories."
+    actions:
+      any:
+        - "[open] gui:browsing/categories"
+        - "[sound] $click"
+
+  switch-listings:
+    template: switch-listings
+    slots: 8
+    lore:
+      - "<dark_gray>Management"
+      - " "
+      - "<gray>View and manage your listings."
+      - " "
+      - "  <gray>Left-Click <dark_gray>- Active Listings"
+      - "  <gray>Right-Click <dark_gray>- Expired Listings"
+      - "  <gray>Shift-Left <dark_gray>- Storage"
+      - "  <gray>Shift-Right <dark_gray>- Transactions"
+
+  filter-category:
+    template: filter-category
+    slots: 3
+
+  filter-type:
+    template: filter-type
+    slots: 4
+
+  filter-economy:
+    template: filter-economy
+    slots: 5
+
+  # --- Footer ---
+  next-page:
+    template: next-page
+    slots: 44
+
+  previous-page:
+    template: previous-page
+    slots: 36
+
+  info:
+    template: info-button
+    slots: 40
+    material: BOOK
+
+  search:
+    template: search-button
+    slots: 39
+
+  sort:
+    template: sort-active
+    slots: 41

@@ -1,0 +1,128 @@
+# AirAuctions - .prompts/dialog.yml
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+# -----------------------------------------------
+# DEFAULTS
+# Applies to all prompts unless overridden.
+# -----------------------------------------------
+defaults:
+  # BACK  = reopen the previous GUI
+  # CLOSE = just close the dialog
+  on-cancel: BACK
+
+  # Whether Esc cancels the prompt.
+  # false = Esc does nothing and the player must click a button.
+  can-close: true
+
+  input:
+    label-visible: true
+    width: 150
+    max-length: 32
+
+  buttons:
+    submit:
+      label: "<green>Submit"
+      width: 100
+    cancel:
+      label: "<red>Cancel"
+      width: 100
+
+# -----------------------------------------------
+# PROMPTS
+# -----------------------------------------------
+prompts:
+  search:
+    # on-cancel: CLOSE
+    title: "Search"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Enter the name of the item you are looking for."
+      # preview:
+      #   type: ITEM
+      #   material: COMPASS
+      #   description:
+      #     text: "<gray>Searching the browse"
+      #     width: 150
+      #   width: 16
+      #   height: 16
+    input:
+      label: "Item name"
+      # initial: ""
+      # An empty search is allowed: the action that asked decides what it means.
+    buttons:
+      submit:
+        label: "<green>Search"
+
+  quantity:
+    title: "Quantity"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Enter the quantity you wish to purchase."
+    input:
+      label: "Quantity"
+      validate:
+        required: true
+        number: INTEGER
+        min: 1
+        error: "<red>Enter a whole number of at least %min%."
+    buttons:
+      submit:
+        label: "<green>Confirm"
+
+  bid:
+    title: "Bid"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Enter your bid amount."
+    input:
+      label: "Bid amount"
+      validate:
+        required: true
+        number: DOUBLE
+        min: 0
+        error: "<red>Enter a valid amount."
+    buttons:
+      submit:
+        label: "<green>Place Bid"
+
+  price:
+    title: "Price"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Enter a price for your listing."
+    input:
+      label: "Listing price"
+      validate:
+        required: true
+        number: DOUBLE
+        min: 0
+        error: "<red>Enter a valid price."
+    buttons:
+      submit:
+        label: "<green>Set Price"
+
+  initial-price:
+    title: "Initial Price"
+    body:
+      info:
+        type: TEXT
+        text:
+          - "Enter an initial price for your listing."
+    input:
+      label: "Listing initial price"
+      validate:
+        required: true
+        number: DOUBLE
+        min: 0
+        error: "<red>Enter a valid price."
+    buttons:
+      submit:
+        label: "<green>Set Price"

@@ -1,0 +1,102 @@
+# --------------------------------------------------
+# DIALOG TEMPLATES
+# Reusable dialog parts. Reference them with template: <name>
+# on a dialog, body entry, input or button.
+# --------------------------------------------------
+
+body-templates:
+  # The listing the screen is about, drawn the way 'layout.listing' draws it.
+  listing:
+    type: ITEM
+    source: listing
+
+  details:
+    type: TEXT
+    width: 250
+
+input-templates:
+  price:
+    type: TEXT
+    label: "<white>New price"
+    validate:
+      required: true
+      number: DOUBLE
+      min: 0
+      error: "<red>Enter a valid price."
+
+button-templates:
+  confirm:
+    label: "<green><bold>Confirm"
+
+  cancel:
+    label: "<red><bold>Cancel"
+    actions:
+      - "[open] context:true"
+
+dialog-templates:
+  # Used by: confirm/claim_all.yml, confirm/collect_all.yml
+  confirm:
+    type: CONFIRMATION
+    buttons:
+      confirm:
+        template: confirm
+      cancel:
+        template: cancel
+
+  # Used by: confirm/buy.yml, buy_amount.yml, cancel.yml, claim.yml, collect.yml, delete.yml
+  confirm-listing:
+    template: confirm
+    body:
+      listing:
+        template: listing
+      info:
+        template: details
+
+  # Used by: confirm/auction.yml, confirm/bid.yml
+  create-listing:
+    type: MULTI_ACTION
+    columns: 2
+    body:
+      listing:
+        template: listing
+      info:
+        template: details
+    inputs:
+      price:
+        template: price
+    buttons:
+      confirm:
+        template: confirm
+        actions:
+          - "[list]"
+          - "=can:list [sound] $success"
+          - "[close]"
+        priority:
+          - conditions:
+              - "%valid_min_price% == false"
+            label: "<red><bold>Price Too Low"
+            tooltip: "<gray>Minimum price is %min_price%."
+            actions: []
+          - conditions:
+              - "%can_afford_fee% == false"
+            label: "<red><bold>Cannot Afford Fee"
+            tooltip: "<gray>You cannot afford the <red>%fee_plain%</red> listing fee."
+            actions: []
+          - conditions:
+              - "%valid_max_price% == false"
+            label: "<red><bold>Price Too High"
+            tooltip: "<gray>Maximum price is %max_price%."
+            actions: []
+      set-price:
+        label: "<aqua><bold>Set Price"
+        validate: true
+        actions:
+          - "[amount] to:%input_price%"
+      economy:
+        label: "<aqua>Economy: <white>%filter_ECONOMY%"
+        actions:
+          - "[filter] by:economy to:next"
+    exit:
+      template: cancel
+      actions:
+        - "[close]"

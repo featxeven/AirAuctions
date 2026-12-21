@@ -3,14 +3,12 @@ package com.ftxeven.airauctions.command.player;
 import com.ftxeven.airauctions.command.BaseCommand;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
-import com.ftxeven.airauctions.core.gui.flag.FlagGate;
-import com.ftxeven.airauctions.gui.BaseGui;
-import com.ftxeven.airauctions.gui.impl.SearchGui;
+import com.ftxeven.airauctions.gui.GuiIds;
+import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.service.listing.ValidationResult;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -57,21 +55,10 @@ public final class SubSearch extends BaseCommand {
             return;
         }
 
-        Map<String, Object> attributes = new HashMap<>();
-        if (normalized != null) {
-            attributes.put(BaseGui.ATTR_SEARCH_QUERY, normalized);
-        }
+        Map<String, Object> attributes = normalized != null
+                ? Map.of(SessionKeys.SEARCH_QUERY, normalized)
+                : Map.of();
 
-        guis.open(
-                player,
-                SearchGui.ID,
-                new HashMap<>(),
-                new OpenOptions(
-                        FlagGate.NO_FLAGS,
-                        attributes,
-                        OpenOptions.Kind.ENTRY,
-                        List.of()
-                )
-        );
+        guis.open(player, GuiIds.SEARCH, Map.of(), OpenOptions.entry(attributes, List.of()));
     }
 }

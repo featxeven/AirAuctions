@@ -1,10 +1,12 @@
 package com.ftxeven.airauctions.core.gui;
 
 import com.ftxeven.airauctions.core.gui.config.GuiConfig;
+import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig;
-import com.ftxeven.airauctions.core.gui.nav.GuiContext;
+import com.ftxeven.airauctions.core.gui.dialog.DialogState;
+import com.ftxeven.airauctions.core.gui.nav.BackLink;
 import com.ftxeven.airauctions.core.gui.nav.ScreenKey;
-import com.ftxeven.airauctions.core.gui.render.ItemResolver;
+import com.ftxeven.airauctions.core.gui.render.Items;
 import com.ftxeven.airauctions.util.Cooldowns;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.inventory.Inventory;
@@ -34,9 +36,11 @@ public final class GuiSession {
 
     private final UUID viewer;
     private final GuiConfig baseDefinition;
+    private final GuiSettings.Renderer renderer;
     private GuiConfig shown;
     private int shownPage = -1;
     private Inventory inventory;
+    private final DialogState dialog = new DialogState();
     private final Map<String, String> placeholders;
     private Function<String, String> flagResolver;
     private Map<Integer, ItemConfig> slotIndex = Map.of();
@@ -51,12 +55,13 @@ public final class GuiSession {
     private final Set<Integer> claimedSlots = new HashSet<>();
 
     private volatile boolean active = true;
-    private volatile boolean awaitingInput = false;
+    private volatile boolean awaitingPrompt = false;
     private @Nullable ScheduledTask refreshTask;
     private @Nullable ScheduledTask animationTask;
 
     public GuiSession(UUID viewer,
                       GuiConfig definition,
+                      GuiSettings.Renderer renderer,
                       Map<String, String> placeholders,
                       Function<String, String> flagResolver,
                       long openTick,
@@ -64,6 +69,7 @@ public final class GuiSession {
     ) {
         this.viewer = viewer;
         this.baseDefinition = definition;
+        this.renderer = renderer;
         this.shown = definition;
         this.placeholders = placeholders;
         this.flagResolver = flagResolver;
@@ -71,14 +77,22 @@ public final class GuiSession {
         this.originChain = List.copyOf(originChain);
     }
 
+    public GuiSettings.Renderer renderer() {
+        return renderer;
+    }
+
     public void attachInventory(Inventory inventory) {
         this.inventory = inventory;
+    }
+
+    public DialogState dialog() {
+        return dialog;
     }
 
     public void dynamicSlot(int slot,
                             String key,
                             Map<String, String> placeholders,
-                            ItemResolver.ResolvedFields resolved,
+                            Items.Resolved resolved,
                             @Nullable String entryId,
                             @Nullable String kind
     ) {
@@ -101,9 +115,14 @@ public final class GuiSession {
         claimedSlots.clear();
     }
 
+    // slots a dynamic entry or a claim has taken over from the configured item
+    public boolean covered(int slot) {
+        return dynamicSlots.containsKey(slot) || claimedSlots.contains(slot);
+    }
+
     public record DynamicSlot(String key,
                               Map<String, String> placeholders,
-                              ItemResolver.ResolvedFields resolved,
+                              Items.Resolved resolved,
                               @Nullable String entryId,
                               @Nullable String kind
     ) {
@@ -230,13 +249,13 @@ public final class GuiSession {
         }
     }
 
-    // True while this session's inventory is closed to make room for a chat/dialog/sign input prompt.
-    public boolean awaitingInput() {
-        return awaitingInput;
+    // true while this session's screen is closed to make room for a chat/dialog/sign prompt
+    public boolean awaitingPrompt() {
+        return awaitingPrompt;
     }
 
-    public void awaitingInput(boolean awaitingInput) {
-        this.awaitingInput = awaitingInput;
+    public void awaitingPrompt(boolean awaitingPrompt) {
+        this.awaitingPrompt = awaitingPrompt;
     }
 
     // Generic attribute bag
@@ -253,7 +272,7 @@ public final class GuiSession {
         return type.isInstance(value) ? (T) value : null;
     }
 
-    // Every currently-set String-valued attribute.
+    // Every currently-set String-valued attribute
     public Map<String, String> stringAttributes() {
         Map<String, String> strings = new LinkedHashMap<>();
 
@@ -266,7 +285,7 @@ public final class GuiSession {
         return strings;
     }
 
-    public GuiContext backLink() {
+    public BackLink backLink() {
         Map<String, Object> arguments = new LinkedHashMap<>();
 
         attributes.forEach((key, value) -> {
@@ -275,7 +294,7 @@ public final class GuiSession {
             }
         });
 
-        return new GuiContext(screenKey(), originChain, flagResolver, arguments, navBack());
+        return new BackLink(screenKey(), originChain, flagResolver, arguments, navBack());
     }
 
     // Pagination
@@ -305,8 +324,8 @@ public final class GuiSession {
         return attribute(ATTR_TARGET, UUID.class);
     }
 
-    public @Nullable GuiContext navBack() {
-        return attribute(ATTR_NAV_BACK, GuiContext.class);
+    public @Nullable BackLink navBack() {
+        return attribute(ATTR_NAV_BACK, BackLink.class);
     }
 
     public ScreenKey screenKey() {

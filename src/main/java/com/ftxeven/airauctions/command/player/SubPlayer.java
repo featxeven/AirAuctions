@@ -4,16 +4,9 @@ import com.ftxeven.airauctions.command.BaseCommand;
 import com.ftxeven.airauctions.command.Scopes.Scope;
 import com.ftxeven.airauctions.command.Scopes.ScopeAccess;
 import com.ftxeven.airauctions.core.gui.GuiManager;
-import com.ftxeven.airauctions.core.gui.GuiSession;
-import com.ftxeven.airauctions.core.gui.OpenOptions;
-import com.ftxeven.airauctions.core.gui.flag.FlagGate;
-import com.ftxeven.airauctions.gui.impl.ActiveGui;
+import com.ftxeven.airauctions.gui.GuiIds;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 public final class SubPlayer extends BaseCommand {
 
@@ -45,38 +38,9 @@ public final class SubPlayer extends BaseCommand {
         Player player = (Player) sender;
 
         resolveScope(sender, args[0], ACCESS, scope -> {
-            if (!(scope instanceof Scope.Single target)) {
-                return;
+            if (scope instanceof Scope.Single target) {
+                ViewSubcommand.openScope(guis, player, target, GuiIds.PLAYER_ACTIVE, GuiIds.TARGET_ACTIVE);
             }
-
-            if (target.self()) {
-                guis.open(player, ActiveGui.SELF_ID, new HashMap<>(), OpenOptions.DEFAULT);
-                return;
-            }
-
-            Map<String, String> placeholders = new HashMap<>();
-            placeholders.put(
-                    "seller",
-                    target.name()
-            );
-
-            Map<String, Object> attributes = new HashMap<>();
-            attributes.put(
-                    GuiSession.ATTR_TARGET,
-                    target.uuid()
-            );
-
-            guis.open(
-                    player,
-                    ActiveGui.TARGET_ID,
-                    placeholders,
-                    new OpenOptions(
-                            FlagGate.NO_FLAGS,
-                            attributes,
-                            OpenOptions.Kind.ENTRY,
-                            List.of()
-                    )
-            );
         });
     }
 }

@@ -1,22 +1,89 @@
 package com.ftxeven.airauctions.core.gui.config;
 
-import com.ftxeven.airauctions.core.gui.input.InputType;
+import com.ftxeven.airauctions.core.gui.prompt.PromptType;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public record GuiSettings(String title,
-                          boolean enabled,
-                          int rows,
-                          int pages,
-                          boolean trimLore,
-                          boolean forceReopen,
-                          int refreshInterval,
-                          InputType inputType,
-                          List<String> openActions,
-                          List<String> closeActions
+// A GUI's settings, grouped the way they are written: what applies to the inventory renderer,
+// what applies to the dialog renderer, and how text prompts are asked
+public record GuiSettings(Renderer renderer,
+                          @Nullable String fallback,
+                          Inventory inventory,
+                          Dialog dialog,
+                          Prompt prompt
 ) {
-    public GuiSettings {
-        openActions = List.copyOf(openActions);
-        closeActions = List.copyOf(closeActions);
+
+    // what every value resolves to when nothing sets it. shared.yml 'defaults' layer on top of this
+    public static final GuiSettings DEFAULT = new GuiSettings(
+            Renderer.INVENTORY,
+            null,
+            new Inventory(
+                    "",
+                    true,
+                    true,
+                    0,
+                    1,
+                    false,
+                    -1,
+                    List.of(),
+                    List.of()),
+            new Dialog(
+                    "",
+                    true,
+                    true,
+                    true,
+                    Dialog.AfterAction.NONE,
+                    200),
+            new Prompt(
+                    PromptType.DIALOG,
+                    PromptType.CHAT)
+    );
+
+    // Whether the GUI is on, for the renderer it is set to use
+    public boolean enabled() {
+        return renderer == Renderer.DIALOG ? dialog.enabled() : inventory.enabled();
+    }
+
+    public enum Renderer {
+        INVENTORY,
+        DIALOG
+    }
+
+    // 'rows' is 0 for a GUI that has no inventory side
+    public record Inventory(String title,
+                            boolean enabled,
+                            boolean trimLore,
+                            int rows,
+                            int pages,
+                            boolean forceReopen,
+                            int refreshInterval,
+                            List<String> openActions,
+                            List<String> closeActions
+    ) {
+        public Inventory {
+            openActions = List.copyOf(openActions);
+            closeActions = List.copyOf(closeActions);
+        }
+    }
+
+    public record Dialog(String title,
+                         boolean enabled,
+                         boolean trimLore,
+                         boolean canClose,
+                         AfterAction afterAction,
+                         int actionTimeout
+    ) {
+        public enum AfterAction {
+            NONE,
+            CLOSE,
+            WAIT_FOR_RESPONSE
+        }
+    }
+
+    // 'fallback' is the method used by clients that can't show dialogs (CHAT or SIGN)
+    public record Prompt(PromptType type,
+                         PromptType fallback
+    ) {
     }
 }

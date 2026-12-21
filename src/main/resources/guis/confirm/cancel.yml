@@ -6,8 +6,10 @@
 #   Key = the GUI id that triggered the confirmation (e.g. target/active).
 
 settings:
+  renderer: DIALOG
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Cancel</bold></gradient>"
-  rows: 3
+  inventory:
+    rows: 3
 
 # --------------------------------------------------
 # LAYOUT
@@ -20,6 +22,24 @@ layout:
   # How the targeted listing is rendered inside listing-slots.
   listing:
     template: card-active
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: confirm-listing
+  body:
+    info:
+      text:
+        - "=is:auction <gray>Price: %price% (%economy%)"
+        - "=is:bid <gray>Starting price: %price% (%economy%)"
+        - "<gray>Amount: <white>x%amount%"
+  buttons:
+    confirm:
+      actions:
+        - "[cancel]"
+        - "=can:cancel =is:valid [sound] $success"
+        - "[open] context:true"
 
 # --------------------------------------------------
 # ITEMS (base - used when no context overrides items)

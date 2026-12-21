@@ -2,10 +2,12 @@
 # Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
+  renderer: DIALOG
   # If disabled, it will fallback to chat confirmation
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Bid Listing</bold></gradient>"
-  rows: 5
+  inventory:
+    rows: 5
 
 # --------------------------------------------------
 # LAYOUT
@@ -33,6 +35,22 @@ layout:
       - " <dark_gray>- <gray>Duration: <white>%duration%"
     item-flags:
       - HIDE_ATTRIBUTES
+
+# --------------------------------------------------
+# DIALOG
+# --------------------------------------------------
+dialog:
+  template: create-listing
+  body:
+    info:
+      text:
+        - "<gray>Starting price: %price% (%economy%)"
+        - "<gray>Amount: <white>x%amount%"
+        - "<gray>Duration: <white>%duration%"
+        - "=is:fee <gray>Fee: <red>%fee_plain%"
+  buttons:
+    confirm:
+      label: "<green><bold>Start at %price_plain%"
 
 # --------------------------------------------------
 # ITEMS

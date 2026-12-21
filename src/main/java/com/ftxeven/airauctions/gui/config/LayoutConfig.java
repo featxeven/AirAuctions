@@ -1,6 +1,6 @@
 package com.ftxeven.airauctions.gui.config;
 
-import com.ftxeven.airauctions.core.gui.config.ItemConfig;
+import com.ftxeven.airauctions.core.gui.config.Tiered;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
@@ -14,36 +14,22 @@ public record LayoutConfig(@Nullable Cycler filters,
                            @Nullable Set<Integer> listingSlots,
                            @Nullable ListingRender listing,
                            @Nullable Set<Integer> bidderSlots,
-                           @Nullable ItemConfig.Template bidder,
+                           @Nullable Tiered bidder,
                            @Nullable Set<Integer> shulkerSlots,
                            @Nullable AvailableSlots availableSlots
 ) {
-    public static final LayoutConfig EMPTY = new LayoutConfig(
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null);
+    public static final LayoutConfig EMPTY = new LayoutConfig(null, null, null, null, null, null, null, null);
 
     public static final Set<String> TEMPLATE_BLOCKS = Set.of("listing", "bidder");
 
     public LayoutConfig {
-        listingSlots = listingSlots != null
-                ? orderedCopy(listingSlots)
-                : null;
-        bidderSlots = bidderSlots != null
-                ? orderedCopy(bidderSlots)
-                : null;
-        shulkerSlots = shulkerSlots != null
-                ? orderedCopy(shulkerSlots)
-                : null;
+        listingSlots = orderedCopy(listingSlots);
+        bidderSlots = orderedCopy(bidderSlots);
+        shulkerSlots = orderedCopy(shulkerSlots);
     }
 
-    private static Set<Integer> orderedCopy(Set<Integer> slots) {
-        return Collections.unmodifiableSet(new LinkedHashSet<>(slots));
+    private static @Nullable Set<Integer> orderedCopy(@Nullable Set<Integer> slots) {
+        return slots != null ? Collections.unmodifiableSet(new LinkedHashSet<>(slots)) : null;
     }
 
     public Cycler filters() {
@@ -100,21 +86,18 @@ public record LayoutConfig(@Nullable Cycler filters,
         }
     }
 
-    public record AvailableSlots(boolean enabled, ItemConfig.Template template) {
-        public static final AvailableSlots DISABLED = new AvailableSlots(
-                false,
-                new ItemConfig.Template(ItemConfig.Fields.EMPTY,
-                        List.of()));
+    public record AvailableSlots(boolean enabled, Tiered template) {
+        public static final AvailableSlots DISABLED = new AvailableSlots(false, Tiered.EMPTY);
     }
 
-    public record ListingRender(@Nullable ItemConfig.Template shared,
-                                Map<String, ItemConfig.Template> variants) {
+    public record ListingRender(@Nullable Tiered shared,
+                                Map<String, Tiered> variants) {
 
         public ListingRender {
             variants = Map.copyOf(variants);
         }
 
-        public @Nullable ItemConfig.Template forType(@Nullable String type) {
+        public @Nullable Tiered forType(@Nullable String type) {
             if (type != null && !variants.isEmpty()) {
                 return variants.get(type);
             }
