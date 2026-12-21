@@ -6,8 +6,8 @@ import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.model.Listing;
-import com.ftxeven.airauctions.service.ActionResult;
-import com.ftxeven.airauctions.service.listing.workflow.BidService;
+import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Notices;
 import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -50,7 +50,7 @@ public final class AmountAction implements Action {
                         if (parsed.isPresent()) {
                             apply.accept(parsed.getAsDouble());
                         } else {
-                            guis.messenger().send(viewer, guis.configs().lang().get("errors.economy.invalid-price"));
+                            guis.services().notices().send(viewer, Denial.INVALID_PRICE);
                         }
                     });
         }
@@ -71,7 +71,7 @@ public final class AmountAction implements Action {
                         try {
                             set.accept(Integer.parseInt(raw.trim()));
                         } catch (NumberFormatException e) {
-                            guis.messenger().send(viewer, guis.configs().lang().get("errors.economy.invalid-amount"));
+                            guis.services().notices().send(viewer, Denial.INVALID_AMOUNT);
                         }
                     });
         }
@@ -102,16 +102,13 @@ public final class AmountAction implements Action {
             OptionalDouble parsed = guis.services().economy().parsePrice(raw, provider);
 
             if (parsed.isEmpty()) {
-                guis.messenger().send(viewer, guis.configs().lang().get("errors.economy.invalid-price"));
+                guis.services().notices().send(viewer, Denial.INVALID_PRICE);
                 return;
             }
 
-            ActionResult<BidService.PlaceBidSuccess> result =
-                    guis.services().bids().placeBid(viewer, bid, parsed.getAsDouble());
-
-            if (result instanceof ActionResult.Denied<BidService.PlaceBidSuccess> denied) {
-                guis.messenger().send(viewer, guis.configs().lang().get(denied.langKey()), denied.placeholders());
-            }
+            guis.services().notices().report(
+                    viewer,
+                    guis.services().bids().placeBid(viewer, bid, parsed.getAsDouble()));
         }
     }
 
@@ -132,7 +129,7 @@ public final class AmountAction implements Action {
         }
 
         if (!editor.valid().getAsBoolean()) {
-            notices.unavailable(context);
+            notices.send(context.viewer(), Denial.UNAVAILABLE, context.display());
             return;
         }
 

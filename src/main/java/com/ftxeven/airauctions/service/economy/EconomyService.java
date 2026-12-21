@@ -5,7 +5,7 @@ import com.ftxeven.airauctions.config.ExpansionsConfig;
 import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.economy.EconomyRegistry;
 import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.service.Eligibility;
+import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.util.MiniText;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
@@ -211,10 +211,10 @@ public final class EconomyService {
         return prices.isInRange(price);
     }
 
-    public Eligibility eligibleForPrice(double price,
-                                        EconomyProvider provider) {
+    public Outcome<Void> eligibleForPrice(double price,
+                                          EconomyProvider provider) {
         if (isPriceInRange(price)) {
-            return Eligibility.eligible();
+            return Outcome.success();
         }
 
         boolean belowMin = !meetsMinPrice(price);
@@ -224,7 +224,7 @@ public final class EconomyService {
                 belowMin ? "min" : "max",
                 provider.id(),
                 belowMin ? minPrice() : maxPrice());
-        return Eligibility.denied(
+        return Outcome.denied(
                 belowMin ? "errors.economy.price-too-low" : "errors.economy.price-too-high",
                 placeholders);
     }
@@ -249,23 +249,30 @@ public final class EconomyService {
         return charge.waived() || provider.withdraw(seller, charge.amount());
     }
 
-    public double missing(Player player,
-                          EconomyProvider provider,
-                          double required) {
-        return Math.max(0, required - provider.balance(player));
+    // %amount% is what the payer is short of 'required'. Mutable, for the caller to add to
+    public Map<String, String> shortfall(Player payer,
+                                         EconomyProvider provider,
+                                         double required) {
+        Map<String, String> placeholders = new HashMap<>();
+        formatInto(placeholders, "amount", provider.id(), Math.max(0, required - provider.balance(payer)));
+        return placeholders;
     }
 
-    public Eligibility eligibleForFee(Player seller,
-                                      EconomyProvider provider,
-                                      ChargeResult fee) {
-        if (fee.waived() || provider.has(seller, fee.amount())) {
-            return Eligibility.eligible();
-        }
-
-        Map<String, String> placeholders = new HashMap<>();
+    // the same for a listing fee, along with %fee%
+    public Map<String, String> feeShortfall(Player payer,
+                                            EconomyProvider provider,
+                                            ChargeResult fee) {
+        Map<String, String> placeholders = shortfall(payer, provider, fee.amount());
         formatInto(placeholders, "fee", provider.id(), fee);
-        formatInto(placeholders, "amount", provider.id(), missing(seller, provider, fee.amount()));
-        return Eligibility.denied("errors.economy.insufficient-funds-fee", placeholders);
+        return placeholders;
+    }
+
+    public Outcome<Void> eligibleForFee(Player seller,
+                                        EconomyProvider provider,
+                                        ChargeResult fee) {
+        return fee.waived() || provider.has(seller, fee.amount())
+                ? Outcome.success()
+                : Outcome.denied("errors.economy.insufficient-funds-fee", feeShortfall(seller, provider, fee));
     }
 
     public double finalizeTax(EconomyProvider provider,

@@ -15,11 +15,10 @@ import com.ftxeven.airauctions.gui.render.ListingOptions;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingType;
-import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.service.Eligibility;
+import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Notices;
+import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.service.economy.EconomyService;
-import com.ftxeven.airauctions.service.listing.ValidationResult;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
 import org.bukkit.Tag;
 import org.bukkit.entity.Player;
@@ -40,7 +39,7 @@ public final class ListingActions {
     private ListingActions(ListingGuiManager guis) {
         this.guis = guis;
         this.services = guis.services();
-        this.notices = new Notices(guis.configs());
+        this.notices = services.notices();
     }
 
     public static void register(ListingGuiManager guis) {
@@ -68,7 +67,7 @@ public final class ListingActions {
                 .registerConfirmable("cancel", onListing(this::cancel), gates.single(GuiIds.CANCEL,
                         (viewer, listing) -> services.listings().eligibleToCancel(viewer, listing)))
                 .registerConfirmable("delete", onListing(this::delete), gates.single(GuiIds.DELETE,
-                        (viewer, listing) -> eligibleToDelete(viewer)));
+                        (viewer, listing) -> services.listings().eligibleToDelete(viewer)));
 
         reclaim(actions, gates, "claim", ReclaimService.ReclaimKind.CLAIM);
         reclaim(actions, gates, "collect", ReclaimService.ReclaimKind.COLLECT);
@@ -81,8 +80,8 @@ public final class ListingActions {
         actions.registerConfirmable(
                 key,
                 onListing((context, listing) ->
-                        notices.report(context, services.reclaims().reclaim(kind, context.viewer(), listing))),
-                gates.single(kind.confirmGuiId(),
+                        report(context, services.reclaims().reclaim(kind, context.viewer(), listing))),
+                gates.single(GuiIds.confirm(kind),
                         (viewer, listing) -> services.reclaims().eligibleToReclaim(kind, viewer, listing)));
 
         actions.registerConfirmable(key + "_all", reclaimAll(kind), gates.bulk(kind));
@@ -107,16 +106,18 @@ public final class ListingActions {
                 .open(context, attributes);
     }
 
-    public static Eligibility eligibleToDelete(Player admin) {
-        return admin.hasPermission(Permissions.command("delete"))
-                ? Eligibility.eligible()
-                : Eligibility.denied("errors.item.unavailable");
+    private boolean report(ActionContext context, Outcome<?> outcome) {
+        return notices.report(context.viewer(), outcome, context.display());
+    }
+
+    private void unavailable(ActionContext context) {
+        notices.send(context.viewer(), Denial.UNAVAILABLE, context.display());
     }
 
     private Action onListing(BiConsumer<ActionContext, Listing> handler) {
         return (context, args) -> find(services, context).ifPresentOrElse(
                 listing -> handler.accept(context, listing),
-                () -> notices.unavailable(context));
+                () -> unavailable(context));
     }
 
     private static boolean isShulker(ItemStack item) {
@@ -135,7 +136,7 @@ public final class ListingActions {
                 ? Math.min(selected, auction.remainingAmount())
                 : auction.remainingAmount();
 
-        notices.report(context, services.auctions().purchase(context.viewer(), auction, amount));
+        report(context, services.auctions().purchase(context.viewer(), auction, amount));
     }
 
     private void bid(ActionContext context, Listing listing) {
@@ -146,16 +147,16 @@ public final class ListingActions {
         Double selected = context.session().attribute(SessionKeys.BID_OFFER, Double.class);
         double offer = selected != null ? selected : services.bids().nextOfferBounds(bid).min();
 
-        notices.report(context, services.bids().placeBid(context.viewer(), bid, offer));
+        report(context, services.bids().placeBid(context.viewer(), bid, offer));
     }
 
     private void placeBid(ActionContext context, Listing listing) {
         if (!(listing instanceof Listing.Bid bid) || services.listings().resolveScope(listing).isEmpty()) {
-            notices.unavailable(context);
+            unavailable(context);
             return;
         }
 
-        if (notices.denied(context, services.bids().eligibleToBid(context.viewer(), bid))) {
+        if (report(context, services.bids().eligibleToBid(context.viewer(), bid))) {
             return;
         }
 
@@ -167,13 +168,13 @@ public final class ListingActions {
     }
 
     private void cancel(ActionContext context, Listing listing) {
-        notices.report(context, services.listings().cancel(context.viewer(), listing));
+        report(context, services.listings().cancel(context.viewer(), listing));
     }
 
     private void delete(ActionContext context, Listing listing) {
         Player admin = context.viewer();
 
-        if (notices.denied(context, eligibleToDelete(admin))) {
+        if (report(context, services.listings().eligibleToDelete(admin))) {
             return;
         }
 
@@ -195,9 +196,18 @@ public final class ListingActions {
 
     // [search] <navigation params, query:<answer>>
     private Action search() {
-        return new PromptAction("search", GuiIds.SEARCH, "query", answer -> {
+        return new PromptAction("search", GuiIds.SEARCH, "query", (context, answer) -> {
             String query = services.search().normalize(answer);
-            return query != null ? Map.of(SessionKeys.SEARCH_QUERY, query) : Map.of();
+
+            if (report(context, services.search().validate(query))) {
+                return Optional.empty();
+            }
+
+            Map<String, Object> attributes = query != null
+                    ? Map.of(SessionKeys.SEARCH_QUERY, query)
+                    : Map.of();
+
+            return Optional.of(attributes);
         });
     }
 
@@ -208,7 +218,7 @@ public final class ListingActions {
                            Predicate<HistoryEntry> records) {
         return (context, args) -> previewed(context, listings, records).ifPresentOrElse(
                 attributes -> open(context, guiId, args, attributes),
-                () -> notices.unavailable(context));
+                () -> unavailable(context));
     }
 
     // The listing the clicked entry stands for, or its history record.
@@ -255,57 +265,50 @@ public final class ListingActions {
             return;
         }
 
-        EconomyService economy = services.economy();
-        EconomyProvider provider = economy.get(draft.economyId()).orElse(null);
+        EconomyProvider provider = services.economy().get(draft.economyId()).orElse(null);
 
         if (provider == null) {
-            notices.unavailable(context);
+            unavailable(context);
             return;
         }
 
-        ValidationResult structural = services.validator().validate(seller, draft.itemSnapshot(), draft.amount());
+        double price = draft.price(); // the price that was checked is the one listed
 
-        if (!structural.ok()) {
-            structural.send(seller, guis.configs(), context.messenger());
-            return;
-        }
-
-        if (notices.denied(context, economy.eligibleForPrice(draft.price(), provider))) {
-            return;
-        }
-
-        EconomyService.ChargeResult fee = economy.fee(seller, provider, draft.price());
-
-        if (notices.denied(context, economy.eligibleForFee(seller, provider, fee))) {
-            return;
-        }
-
-        services.validator().checkListingLimits(
+        if (report(context, services.validator().eligibleToList(
                 seller,
-                context.messenger(),
-                () -> create(context, seller, draft, provider, fee));
+                draft.itemSnapshot(),
+                draft.amount(),
+                price,
+                provider,
+                draft.type() == ListingType.BID ? draft.bidDurationSeconds() : null))) {
+            return;
+        }
+
+        services.validator().checkListingLimits(seller, limits -> {
+            if (!report(context, limits)) {
+                create(seller, draft, provider, price);
+            }
+        });
     }
 
-    private void create(ActionContext context,
-                        Player seller,
+    private void create(Player seller,
                         ListingDraft draft,
                         EconomyProvider provider,
-                        EconomyService.ChargeResult fee) {
+                        double price) {
         services.listings().finalizeCreation(
                 seller,
                 draft.itemSnapshot(),
                 draft.amount(),
                 draft.slot(),
                 provider,
-                fee,
-                context.placeholders(),
+                services.economy().fee(seller, provider, price),
                 item -> draft.type() == ListingType.AUCTION
-                        ? services.auctions().prepare(seller, item, draft.amount(), draft.price(), provider)
+                        ? services.auctions().prepare(seller, item, draft.amount(), price, provider)
                         : services.bids().prepare(
                         seller,
                         item,
                         draft.amount(),
-                        draft.price(),
+                        price,
                         draft.bidDurationSeconds(),
                         provider
                 ),

@@ -5,6 +5,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.HashMap;
 import java.util.Map;
 
 public final class ItemDisplay {
@@ -18,6 +19,16 @@ public final class ItemDisplay {
         return displayName != null
                 ? MiniText.fragment(displayName)
                 : lang.item(item.getType().getKey().getKey());
+    }
+
+    // %amount%, %item% and %item_no_tooltip%: what a message about a listing starts from. Mutable
+    public static Map<String, String> placeholders(ItemStack item,
+                                                   int amount,
+                                                   LangConfig lang) {
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("amount", String.valueOf(amount));
+        formatInto(placeholders, "item", item, lang);
+        return placeholders;
     }
 
     // Writes %key% (with tooltip) and %key_no_tooltip%

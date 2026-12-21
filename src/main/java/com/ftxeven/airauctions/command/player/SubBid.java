@@ -7,13 +7,17 @@ import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.gui.ListingDraft;
 import com.ftxeven.airauctions.service.listing.ListingService;
-import com.ftxeven.airauctions.service.listing.workflow.BidService;
+import com.ftxeven.airauctions.service.listing.ListingValidator;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
-import java.util.*;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 
 public final class SubBid extends DraftSubcommand<Integer> {
 
@@ -37,49 +41,23 @@ public final class SubBid extends DraftSubcommand<Integer> {
     }
 
     @Override
+    protected @Nullable Integer bidDuration(Integer durationSeconds) {
+        return durationSeconds;
+    }
+
+    @Override
     protected Optional<Integer> parseLeadingExtra(Player seller, Optional<String> token) {
-        BidService.DurationBounds bounds = services().bids().resolveDurationBounds(seller);
+        ListingValidator validator = services().validator();
 
         if (token.isEmpty()) {
-            return Optional.of(clamp(configs().main().bids().defaultDuration(), bounds));
+            return Optional.of(validator.durationBounds(seller).clamp(configs().main().bids().defaultDuration()));
         }
 
         Integer seconds = parseSeconds(token.get());
-        boolean valid = seconds != null
-                && seconds >= bounds.min()
-                && (bounds.max() < 0 || seconds <= bounds.max());
 
-        if (!valid) {
-            Map<String, String> placeholders = new HashMap<>();
-
-            placeholders.put(
-                    "min",
-                    TimeFormatter.duration(
-                            Duration.ofSeconds(bounds.min()),
-                            configs().main().formatting(),
-                            configs().lang()
-                    )
-            );
-
-            placeholders.put(
-                    "max",
-                    TimeFormatter.durationOrUnlimited(
-                            bounds.max(),
-                            configs().main().formatting(),
-                            configs().lang()
-                    )
-            );
-
-            messenger().send(
-                    seller,
-                    configs().lang().get("bids.create.errors.invalid-duration"),
-                    placeholders
-            );
-
-            return Optional.empty();
-        }
-
-        return Optional.of(seconds);
+        return services().notices().report(seller, validator.validateDuration(seller, seconds))
+                ? Optional.empty()
+                : Optional.of(seconds);
     }
 
     @Override
@@ -145,13 +123,6 @@ public final class SubBid extends DraftSubcommand<Integer> {
 
         OptionalInt seconds = DurationUnits.wholeSeconds(parsedTicks.getAsLong());
         return seconds.isPresent() ? seconds.getAsInt() : null;
-    }
-
-    private static int clamp(int seconds,
-                             BidService.DurationBounds bounds) {
-        return bounds.max() < 0
-                ? Math.max(seconds, bounds.min())
-                : Math.clamp(seconds, bounds.min(), bounds.max());
     }
 
     private String durationFilter() {

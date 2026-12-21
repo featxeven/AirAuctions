@@ -9,7 +9,9 @@ import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.render.ListingOptions;
 import com.ftxeven.airauctions.model.Listing;
-import com.ftxeven.airauctions.service.Eligibility;
+import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Notices;
+import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
 import org.bukkit.Tag;
 import org.bukkit.entity.Player;
@@ -22,7 +24,7 @@ import java.util.function.BiFunction;
 final class ConfirmGates {
 
     private record Request(String guiId,
-                           Eligibility eligibility,
+                           Outcome<Void> eligibility,
                            Map<String, Object> attributes) {
     }
 
@@ -35,7 +37,7 @@ final class ConfirmGates {
     }
 
     // cancel, delete, claim, collect
-    Action single(String guiId, BiFunction<Player, Listing, Eligibility> check) {
+    Action single(String guiId, BiFunction<Player, Listing, Outcome<Void>> check) {
         return gate((context, args) -> found(context).map(listing -> request(context, guiId, check, listing)));
     }
 
@@ -57,12 +59,12 @@ final class ConfirmGates {
                     : null;
 
             ListingQuery query = ListingOptions.reclaimQuery(context.viewer().getUniqueId(), kind, search);
-            Eligibility eligibility = guis.services().reclaims()
+            Outcome<Void> eligibility = guis.services().reclaims()
                     .availability(kind, context.viewer(), query)
-                    .toEligibility(kind);
+                    .outcome(kind);
 
             return Optional.of(new Request(
-                    kind.confirmAllGuiId(),
+                    GuiIds.confirmAll(kind),
                     eligibility,
                     Map.of(SessionKeys.RECLAIM_QUERY, query, SessionKeys.RECLAIM_KIND, kind)));
         });
@@ -73,8 +75,8 @@ final class ConfirmGates {
             Request request = resolver.apply(context, args).orElse(null);
 
             if (request == null) {
-                notices.unavailable(context);
-            } else if (!notices.denied(context, request.eligibility())) {
+                notices.send(context.viewer(), Denial.UNAVAILABLE, context.display());
+            } else if (!notices.report(context.viewer(), request.eligibility(), context.display())) {
                 ListingActions.open(context, request.guiId(), "", request.attributes());
             }
         };
@@ -87,7 +89,7 @@ final class ConfirmGates {
 
     private static Request request(ActionContext context,
                                    String guiId,
-                                   BiFunction<Player, Listing, Eligibility> check,
+                                   BiFunction<Player, Listing, Outcome<Void>> check,
                                    Listing listing) {
         return new Request(
                 guiId,
@@ -95,9 +97,9 @@ final class ConfirmGates {
                 Map.of(SessionKeys.LISTING_ID, listing.info().id()));
     }
 
-    private Eligibility eligibleToBuy(Player viewer, Listing listing, String guiId) {
+    private Outcome<Void> eligibleToBuy(Player viewer, Listing listing, String guiId) {
         if (!(listing instanceof Listing.Auction auction)) {
-            return Eligibility.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
         return guiId.equals(GuiIds.BUY_AMOUNT)

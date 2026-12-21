@@ -1,6 +1,7 @@
 package com.ftxeven.airauctions.gui;
 
 import com.ftxeven.airauctions.model.ListingType;
+import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
 
 public final class GuiIds {
 
@@ -34,5 +35,16 @@ public final class GuiIds {
 
     public static String draft(ListingType type) {
         return type == ListingType.AUCTION ? AUCTION_DRAFT : BID_DRAFT;
+    }
+
+    public static String confirm(ReclaimService.ReclaimKind kind) {
+        return switch (kind) {
+            case CLAIM -> "confirm/claim";
+            case COLLECT -> "confirm/collect";
+        };
+    }
+
+    public static String confirmAll(ReclaimService.ReclaimKind kind) {
+        return confirm(kind) + "_all";
     }
 }

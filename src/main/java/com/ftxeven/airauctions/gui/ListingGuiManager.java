@@ -17,6 +17,7 @@ import com.ftxeven.airauctions.gui.screen.ConfirmScreen;
 import com.ftxeven.airauctions.gui.screen.DraftScreen;
 import com.ftxeven.airauctions.gui.screen.PreviewScreen;
 import com.ftxeven.airauctions.model.PlayerData;
+import com.ftxeven.airauctions.service.Denial;
 import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
 import com.ftxeven.airauctions.util.Messenger;
@@ -71,7 +72,7 @@ public final class ListingGuiManager {
         }
 
         guis.onStaleClick((viewer, session) ->
-                messenger.send(viewer, configs.lang().get("errors.item.unavailable"), session.placeholders()));
+                services.notices().send(viewer, Denial.UNAVAILABLE, session.placeholders()));
 
         ListingGuiManager manager = new ListingGuiManager(guis, services, configs, messenger);
 
@@ -97,15 +98,12 @@ public final class ListingGuiManager {
         screen(new AmountScreen.Buy(this), GuiIds.BUY_AMOUNT);
         screen(new AmountScreen.Offer(this), GuiIds.PLACE_BID);
 
-        screen(new ConfirmScreen(this),
-                GuiIds.BUY,
-                GuiIds.BUY_SHULKER,
-                GuiIds.CANCEL,
-                GuiIds.DELETE,
-                ReclaimService.ReclaimKind.CLAIM.confirmGuiId(),
-                ReclaimService.ReclaimKind.COLLECT.confirmGuiId(),
-                ReclaimService.ReclaimKind.CLAIM.confirmAllGuiId(),
-                ReclaimService.ReclaimKind.COLLECT.confirmAllGuiId());
+        ConfirmScreen confirm = new ConfirmScreen(this);
+        screen(confirm, GuiIds.BUY, GuiIds.BUY_SHULKER, GuiIds.CANCEL, GuiIds.DELETE);
+
+        for (ReclaimService.ReclaimKind kind : ReclaimService.ReclaimKind.values()) {
+            screen(confirm, GuiIds.confirm(kind), GuiIds.confirmAll(kind));
+        }
     }
 
     private void screen(DynamicRenderer renderer, String... ids) {

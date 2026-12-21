@@ -4,16 +4,17 @@ import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
-import com.ftxeven.airauctions.service.ActionResult;
-import com.ftxeven.airauctions.service.Eligibility;
+import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.util.ItemDelivery;
 import com.ftxeven.airauctions.util.ItemDisplay;
 import com.ftxeven.airauctions.util.Messenger;
 import org.bukkit.entity.Player;
 
-import java.util.*;
-
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 // item-handoff a player triggers for themselves: claiming an expired/canceled listing back
 // from the seller side, and collecting a won bid out of storage from the bidder side
@@ -33,19 +34,19 @@ public final class ReclaimService {
 
     // Eligibility
 
-    public Eligibility eligibleToReclaim(ReclaimKind kind,
-                                         Player player,
-                                         Listing listing) {
+    public Outcome<Void> eligibleToReclaim(ReclaimKind kind,
+                                           Player player,
+                                           Listing listing) {
         if (!ownsAndActive(kind, player, listing)) {
-            return Eligibility.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
         boolean dropOnFull = configs.main().listings().dropOnFullInventory();
         if (ItemDelivery.rejects(player, listing.info().item(), listing.deliverableAmount(), dropOnFull)) {
-            return Eligibility.denied(kind.key("errors.inventory-full"));
+            return Outcome.denied(kind.key("errors.inventory-full"));
         }
 
-        return Eligibility.eligible();
+        return Outcome.success();
     }
 
     private boolean ownsAndActive(ReclaimKind kind,
@@ -56,12 +57,11 @@ public final class ReclaimService {
 
     // Single
 
-    public ActionResult<ReclaimSuccess> reclaim(ReclaimKind kind,
-                                                Player player,
-                                                Listing listing) {
-        Eligibility eligibility = eligibleToReclaim(kind, player, listing);
-        if (eligibility instanceof Eligibility.Denied denied) {
-            return ActionResult.denied(denied);
+    public Outcome<ReclaimSuccess> reclaim(ReclaimKind kind,
+                                           Player player,
+                                           Listing listing) {
+        if (eligibleToReclaim(kind, player, listing) instanceof Outcome.Denied<Void> denied) {
+            return denied.as();
         }
 
         Listing.Info info = listing.info();
@@ -69,18 +69,18 @@ public final class ReclaimService {
         ItemDelivery.Result delivery = listings.deliver(player, listing);
         if (delivery == ItemDelivery.Result.REJECTED) {
             // eligibleToReclaim already confirmed this fits
-            return ActionResult.denied(kind.key("errors.inventory-full"));
+            return Outcome.denied(kind.key("errors.inventory-full"));
         }
 
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("amount", String.valueOf(amount));
-        ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
-        messenger.send(player, configs.lang().get(kind.key("success")), placeholders);
+        messenger.send(
+                player,
+                configs.lang().get(kind.key("success")),
+                ItemDisplay.placeholders(info.item(), amount, configs.lang()));
         if (delivery == ItemDelivery.Result.DROPPED) {
             messenger.send(player, configs.lang().get(kind.key("dropped")));
         }
 
-        return ActionResult.success(new ReclaimSuccess(amount, delivery));
+        return Outcome.success(new ReclaimSuccess(amount, delivery));
     }
 
     // Bulk
@@ -172,36 +172,19 @@ public final class ReclaimService {
 
     public enum ReclaimKind {
 
-        CLAIM(
-                ListingScope.EXPIRED,
-                "listings.claim",
-                "errors.nothing-to-claim",
-                "confirm/claim",
-                "confirm/claim_all"),
-
-        COLLECT(
-                ListingScope.STORAGE,
-                "bids.collect",
-                "errors.nothing-to-collect",
-                "confirm/collect",
-                "confirm/collect_all");
+        CLAIM(ListingScope.EXPIRED, "listings.claim", "errors.nothing-to-claim"),
+        COLLECT(ListingScope.STORAGE, "bids.collect", "errors.nothing-to-collect");
 
         private final ListingScope scope;
         private final String langPrefix;
         private final String nothingSuffix;
-        private final String confirmGuiId;
-        private final String confirmAllGuiId;
 
         ReclaimKind(ListingScope scope,
                     String langPrefix,
-                    String nothingSuffix,
-                    String confirmGuiId,
-                    String confirmAllGuiId) {
+                    String nothingSuffix) {
             this.scope = scope;
             this.langPrefix = langPrefix;
             this.nothingSuffix = nothingSuffix;
-            this.confirmGuiId = confirmGuiId;
-            this.confirmAllGuiId = confirmAllGuiId;
         }
 
         public ListingScope scope() { return scope; }
@@ -211,10 +194,6 @@ public final class ReclaimService {
         public String nothingKey() { return key(nothingSuffix); }
 
         public String flagName() { return name().toLowerCase(Locale.ROOT); }
-
-        public String confirmGuiId() { return confirmGuiId; }
-
-        public String confirmAllGuiId() { return confirmAllGuiId; }
     }
 
     // Result
@@ -231,16 +210,16 @@ public final class ReclaimService {
     public record ReclaimAvailability(boolean anyValid,
                                       boolean anyReclaimable) {
 
-        public Eligibility toEligibility(ReclaimKind kind) {
+        public Outcome<Void> outcome(ReclaimKind kind) {
             if (!anyValid) {
-                return Eligibility.denied(kind.nothingKey());
+                return Outcome.denied(kind.nothingKey());
             }
 
             if (!anyReclaimable) {
-                return Eligibility.denied(kind.key("errors.inventory-full"));
+                return Outcome.denied(kind.key("errors.inventory-full"));
             }
 
-            return Eligibility.eligible();
+            return Outcome.success();
         }
     }
 }

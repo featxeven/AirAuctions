@@ -21,6 +21,7 @@ import com.ftxeven.airauctions.util.Scheduler;
 
 public final class ServiceManager {
 
+    private final Notices notices;
     private final EconomyService economy;
 
     private final PlayerService players;
@@ -45,6 +46,10 @@ public final class ServiceManager {
     private final SimulationService simulation;
 
     public ServiceManager(AirAuctions plugin) {
+        notices = new Notices(
+                plugin.configs(),
+                plugin.messenger());
+
         economy = new EconomyService(
                 plugin.economy(),
                 plugin.configs());
@@ -79,7 +84,8 @@ public final class ServiceManager {
                 plugin.configs(),
                 players,
                 matcher,
-                listings);
+                listings,
+                economy);
 
         search = new SearchService(
                 plugin.configs());
@@ -121,6 +127,7 @@ public final class ServiceManager {
                 listings,
                 bids,
                 plugin.messenger());
+
         confirmations = new ConfirmationService();
 
         expiry = new ExpiryTask(
@@ -151,6 +158,8 @@ public final class ServiceManager {
             onComplete.run();
         });
     }
+
+    public Notices notices() { return notices; }
 
     public EconomyService economy() { return economy; }
 

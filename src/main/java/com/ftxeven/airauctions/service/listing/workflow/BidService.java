@@ -10,10 +10,8 @@ import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.model.ListingStatus;
-import com.ftxeven.airauctions.permission.PermissionTiers;
-import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.service.ActionResult;
-import com.ftxeven.airauctions.service.Eligibility;
+import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.discord.DiscordService;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.HistoryService;
@@ -122,29 +120,6 @@ public final class BidService {
         discord.bidCreated((Listing.Bid) prepared.listing(), prepared.placeholders());
     }
 
-    // Duration bounds
-
-    public DurationBounds resolveDurationBounds(Player seller) {
-        MainConfig.Bids bidsConfig = configs.main().bids();
-        int max = (int) PermissionTiers.resolveUnlimitedTier(
-                seller,
-                Permissions.Bypass.DURATION_TIME,
-                bidsConfig.maxDuration());
-        return new DurationBounds(bidsConfig.minDuration(), max);
-    }
-
-    public com.ftxeven.airauctions.service.listing.ValidationResult validateDuration(Player seller,
-                                                                                     int durationSeconds) {
-        DurationBounds bounds = resolveDurationBounds(seller);
-        if (durationSeconds < bounds.min() || (bounds.max() >= 0 && durationSeconds > bounds.max())) {
-            return new com.ftxeven.airauctions.service.listing.ValidationResult.InvalidDuration(
-                    bounds.min(),
-                    bounds.max());
-        }
-
-        return new com.ftxeven.airauctions.service.listing.ValidationResult.Ok();
-    }
-
     // Eligibility
 
     public NextOffer nextOfferBounds(Listing.Bid bid) {
@@ -156,146 +131,126 @@ public final class BidService {
         return new NextOffer(min, max);
     }
 
-    // status/ownership/highest-bidder
-    private Eligibility eligiblePrelim(Player bidder,
+    // whether the viewer could bid at all, at the lowest offer the listing takes
+    public Outcome<Void> eligibleToBid(Player bidder,
                                        Listing.Bid bid) {
+        return eligiblePrelim(bidder, bid)
+                .then(() -> eligibleToPay(bidder, bid, nextOfferBounds(bid).min()));
+    }
+
+    public Outcome<Void> eligibleToBid(Player bidder,
+                                       Listing.Bid bid,
+                                       double offer) {
+        return eligibleOffer(bidder, bid, offer)
+                .then(() -> eligibleToPay(bidder, bid, offer));
+    }
+
+    // status/ownership/highest-bidder
+    private Outcome<Void> eligiblePrelim(Player bidder,
+                                         Listing.Bid bid) {
         Listing.Info info = bid.info();
         if (info.status() != ListingStatus.ACTIVE) {
-            return Eligibility.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
         if (!configs.main().bids().allowSelfBidding() && info.seller().equals(bidder.getUniqueId())) {
-            return Eligibility.denied("bids.place.errors.self-bid");
+            return Outcome.denied("bids.place.errors.self-bid");
         }
 
         if (bidder.getUniqueId().equals(bid.currentBidder())) {
-            return Eligibility.denied("bids.place.errors.already-highest");
+            return Outcome.denied("bids.place.errors.already-highest");
         }
 
-        return Eligibility.eligible();
+        return Outcome.success();
     }
 
     // the offer itself against this listing state (status, ownership, increment bounds) - no
     // wallet and no storage room, so it can be re-run after the payment has already been taken
-    private Eligibility eligibleOffer(Player bidder,
-                                      Listing.Bid bid,
-                                      double offer) {
-        Eligibility prelim = eligiblePrelim(bidder, bid);
+    private Outcome<Void> eligibleOffer(Player bidder,
+                                        Listing.Bid bid,
+                                        double offer) {
+        Outcome<Void> prelim = eligiblePrelim(bidder, bid);
         if (!prelim.ok()) {
             return prelim;
         }
 
-        Listing.Info info = bid.info();
         NextOffer bounds = nextOfferBounds(bid);
         if (offer < bounds.min()) {
-            Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(placeholders, "min_offer", info.economy(), bounds.min());
-            return Eligibility.denied("bids.place.errors.below-minimum", placeholders);
+            return outOfBounds("bids.place.errors.below-minimum", "min_offer", bid, bounds.min());
         }
 
         if (bounds.max() >= 0 && offer > bounds.max()) {
-            Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(placeholders, "max_offer", info.economy(), bounds.max());
-            return Eligibility.denied("bids.place.errors.above-maximum", placeholders);
+            return outOfBounds("bids.place.errors.above-maximum", "max_offer", bid, bounds.max());
         }
 
-        return Eligibility.eligible();
+        return Outcome.success();
     }
 
-    public Eligibility eligibleToBid(Player bidder,
-                                     Listing.Bid bid,
-                                     double offer) {
-        Eligibility offerCheck = eligibleOffer(bidder, bid, offer);
-        if (!offerCheck.ok()) {
-            return offerCheck;
+    private Outcome<Void> outOfBounds(String langKey,
+                                      String placeholder,
+                                      Listing.Bid bid,
+                                      double bound) {
+        Map<String, String> placeholders = new HashMap<>();
+        economy.formatInto(placeholders, placeholder, bid.info().economy(), bound);
+        return Outcome.denied(langKey, placeholders);
+    }
+
+    // the wallet and the storage room, for an offer that is otherwise fine
+    private Outcome<Void> eligibleToPay(Player bidder,
+                                        Listing.Bid bid,
+                                        double offer) {
+        String economyId = bid.info().economy();
+        Optional<EconomyProvider> provider = economy.get(economyId);
+        if (provider.isEmpty()) {
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
-        Listing.Info info = bid.info();
-        Optional<EconomyProvider> providerLookup = economy.get(info.economy());
-        if (providerLookup.isEmpty()) {
-            return Eligibility.denied("errors.item.unavailable");
-        }
-
-        if (!providerLookup.get().has(bidder, offer)) {
-            Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(placeholders, "offer", info.economy(), offer);
-            economy.formatInto(
-                    placeholders,
-                    "amount",
-                    info.economy(),
-                    economy.missing(bidder, providerLookup.get(), offer));
-            return Eligibility.denied("bids.place.errors.insufficient-funds", placeholders);
+        if (!provider.get().has(bidder, offer)) {
+            Map<String, String> placeholders = economy.shortfall(bidder, provider.get(), offer);
+            economy.formatInto(placeholders, "offer", economyId, offer);
+            return Outcome.denied("bids.place.errors.insufficient-funds", placeholders);
         }
 
         return eligibleStorageRoom(bidder);
     }
 
-    public Eligibility eligibleToBid(Player bidder,
-                                     Listing.Bid bid) {
-        Eligibility prelim = eligiblePrelim(bidder, bid);
-        if (!prelim.ok()) {
-            return prelim;
-        }
-
-        Listing.Info info = bid.info();
-        double minOffer = nextOfferBounds(bid).min();
-
-        Optional<EconomyProvider> providerLookup = economy.get(info.economy());
-        if (providerLookup.isEmpty()) {
-            return Eligibility.denied("errors.item.unavailable");
-        }
-
-        if (!providerLookup.get().has(bidder, minOffer)) {
-            Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(placeholders, "offer", info.economy(), minOffer);
-            economy.formatInto(
-                    placeholders,
-                    "amount",
-                    info.economy(),
-                    economy.missing(bidder, providerLookup.get(), minOffer));
-            return Eligibility.denied("bids.place.errors.insufficient-funds", placeholders);
-        }
-
-        return eligibleStorageRoom(bidder);
-    }
-
-    private Eligibility eligibleStorageRoom(Player bidder) {
+    private Outcome<Void> eligibleStorageRoom(Player bidder) {
         int maxUncollected = configs.main().bids().maxUncollected();
         if (maxUncollected < 0) {
-            return Eligibility.eligible();
+            return Outcome.success();
         }
 
         int uncollected = listings.count(bidder.getUniqueId(), ListingScope.STORAGE);
         if (uncollected < maxUncollected) {
-            return Eligibility.eligible();
+            return Outcome.success();
         }
 
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("count", String.valueOf(uncollected));
-        placeholders.put("limit", String.valueOf(maxUncollected));
-        return Eligibility.denied("bids.place.errors.storage-limit", placeholders);
+        return Outcome.denied("bids.place.errors.storage-limit", Map.of(
+                "count", String.valueOf(uncollected),
+                "limit", String.valueOf(maxUncollected)));
     }
 
-    public ActionResult<PlaceBidSuccess> placeBid(Player bidder,
-                                                  Listing.Bid snapshot,
-                                                  double offer) {
+    // Placing
+
+    public Outcome<PlaceBidSuccess> placeBid(Player bidder,
+                                             Listing.Bid snapshot,
+                                             double offer) {
         String id = snapshot.info().id();
 
         Listing.Bid bid = live(id).orElse(null);
         if (bid == null) {
-            return ActionResult.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
-        Eligibility eligibility = eligibleToBid(bidder, bid, offer);
-        if (eligibility instanceof Eligibility.Denied denied) {
-            return ActionResult.denied(denied);
+        if (eligibleToBid(bidder, bid, offer) instanceof Outcome.Denied<Void> denied) {
+            return denied.as();
         }
 
         String economyId = bid.info().economy();
         EconomyProvider provider = economy.get(economyId).orElseThrow();
 
         if (!provider.withdraw(bidder, offer)) {
-            return ActionResult.denied("auctions.purchase.errors.withdraw-failed");
+            return Outcome.denied("auctions.purchase.errors.withdraw-failed");
         }
 
         for (int attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt++) {
@@ -311,23 +266,23 @@ public final class BidService {
                 }
 
                 announcePlaced(bid.info(), bidder, offer, previousBidder, totalBidders.getAsInt());
-                return ActionResult.success(new PlaceBidSuccess(offer, totalBidders.getAsInt()));
+                return Outcome.success(new PlaceBidSuccess(offer, totalBidders.getAsInt()));
             }
 
             Listing.Bid fresh = live(id).orElse(null);
-            Eligibility recheck = fresh == null
-                    ? Eligibility.denied("errors.item.unavailable")
+            Outcome<Void> recheck = fresh == null
+                    ? Outcome.denied(Denial.UNAVAILABLE)
                     : eligibleOffer(bidder, fresh, offer);
-            if (recheck instanceof Eligibility.Denied denied) {
+            if (recheck instanceof Outcome.Denied<Void> denied) {
                 players.payout(bidder.getUniqueId(), economyId, offer);
-                return ActionResult.denied(denied);
+                return denied.as();
             }
 
             bid = fresh;
         }
 
         players.payout(bidder.getUniqueId(), economyId, offer);
-        return ActionResult.denied("errors.item.unavailable");
+        return Outcome.denied(Denial.UNAVAILABLE);
     }
 
     private Optional<Listing.Bid> live(String id) {
@@ -454,28 +409,19 @@ public final class BidService {
                                 double offer,
                                 UUID previousBidder,
                                 int totalBidders) {
-        String amount = String.valueOf(info.amount());
-        String sellerName = players.name(info.seller());
-
-        Map<String, String> bidderPlaceholders = new HashMap<>();
-        bidderPlaceholders.put("amount", amount);
-        ItemDisplay.formatInto(bidderPlaceholders, "item", info.item(), configs.lang());
-        bidderPlaceholders.put("seller", sellerName);
+        Map<String, String> bidderPlaceholders = itemPlaceholders(info);
+        bidderPlaceholders.put("seller", players.name(info.seller()));
         economy.formatInto(bidderPlaceholders, "offer", info.economy(), offer);
         notify(bidder.getUniqueId(), "bids.place.success", bidderPlaceholders);
 
         if (previousBidder != null) {
-            Map<String, String> outbidPlaceholders = new HashMap<>();
-            outbidPlaceholders.put("amount", amount);
-            ItemDisplay.formatInto(outbidPlaceholders, "item", info.item(), configs.lang());
+            Map<String, String> outbidPlaceholders = itemPlaceholders(info);
             outbidPlaceholders.put("bidder", bidder.getName());
             economy.formatInto(outbidPlaceholders, "highest_offer", info.economy(), offer);
             notify(previousBidder, "bids.place.outbid-notify", outbidPlaceholders);
         }
 
-        Map<String, String> sellerPlaceholders = new HashMap<>();
-        sellerPlaceholders.put("amount", amount);
-        ItemDisplay.formatInto(sellerPlaceholders, "item", info.item(), configs.lang());
+        Map<String, String> sellerPlaceholders = itemPlaceholders(info);
         sellerPlaceholders.put("bidder", bidder.getName());
         economy.formatInto(sellerPlaceholders, "offer", info.economy(), offer);
         notify(info.seller(), "bids.place.seller-notify", sellerPlaceholders);
@@ -491,21 +437,16 @@ public final class BidService {
                              double tax,
                              Instant endedAt,
                              Optional<ItemDelivery.Result> delivery) {
-        String amount = String.valueOf(info.amount());
         String sellerName = players.name(info.seller());
         String winnerName = players.name(winner);
 
-        Map<String, String> sellerPlaceholders = new HashMap<>();
-        sellerPlaceholders.put("amount", amount);
-        ItemDisplay.formatInto(sellerPlaceholders, "item", info.item(), configs.lang());
+        Map<String, String> sellerPlaceholders = itemPlaceholders(info);
         sellerPlaceholders.put("bidder", winnerName);
         economy.formatInto(sellerPlaceholders, "payout", info.economy(), payout);
         economy.formatInto(sellerPlaceholders, "tax", info.economy(), tax, EconomyService.ChargeKind.TAX);
         notify(info.seller(), "bids.create.sold", sellerPlaceholders);
 
-        Map<String, String> winnerPlaceholders = new HashMap<>();
-        winnerPlaceholders.put("amount", amount);
-        ItemDisplay.formatInto(winnerPlaceholders, "item", info.item(), configs.lang());
+        Map<String, String> winnerPlaceholders = itemPlaceholders(info);
         winnerPlaceholders.put("seller", sellerName);
         economy.formatInto(winnerPlaceholders, "offer", info.economy(), bid.currentPrice());
         winnerPlaceholders.put("total_bidders", String.valueOf(bid.totalBidders()));
@@ -522,9 +463,7 @@ public final class BidService {
                 continue;
             }
 
-            Map<String, String> loserPlaceholders = new HashMap<>();
-            loserPlaceholders.put("amount", amount);
-            ItemDisplay.formatInto(loserPlaceholders, "item", info.item(), configs.lang());
+            Map<String, String> loserPlaceholders = itemPlaceholders(info);
             loserPlaceholders.put("seller", sellerName);
             loserPlaceholders.put("winner", winnerName);
             economy.formatInto(loserPlaceholders, "highest_offer", info.economy(), bid.currentPrice());
@@ -532,6 +471,10 @@ public final class BidService {
             loserPlaceholders.put("total_bidders", String.valueOf(bid.totalBidders()));
             notify(entry.bidder(), "bids.end.loser", loserPlaceholders);
         }
+    }
+
+    private Map<String, String> itemPlaceholders(Listing.Info info) {
+        return ItemDisplay.placeholders(info.item(), info.amount(), configs.lang());
     }
 
     public String purgesPlaceholder(Instant endedAt) {
@@ -581,9 +524,7 @@ public final class BidService {
             return;
         }
 
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("amount", String.valueOf(info.amount()));
-        ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
+        Map<String, String> placeholders = itemPlaceholders(info);
         placeholders.put("player", listings.adminDisplayName(admin));
         economy.formatInto(placeholders, "refund", info.economy(), bid.currentPrice());
         messenger.send(bidder, configs.lang().get("bids.end.errors.deleted"), placeholders);
@@ -592,8 +533,6 @@ public final class BidService {
     // Result
 
     public record NextOffer(double min, double max) {}
-
-    public record DurationBounds(int min, int max) {} // max = -1 means unlimited
 
     public record PlaceBidSuccess(double offer, int totalBidders) {}
 }

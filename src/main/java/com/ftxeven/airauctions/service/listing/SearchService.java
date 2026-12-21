@@ -1,8 +1,11 @@
 package com.ftxeven.airauctions.service.listing;
 
 import com.ftxeven.airauctions.config.ConfigManager;
+import com.ftxeven.airauctions.service.Outcome;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 
 public final class SearchService {
 
@@ -12,7 +15,7 @@ public final class SearchService {
         this.configs = configs;
     }
 
-    public String normalize(String rawQuery) {
+    public @Nullable String normalize(@Nullable String rawQuery) {
         if (rawQuery == null) {
             return null;
         }
@@ -21,15 +24,15 @@ public final class SearchService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    public ValidationResult validate(String normalizedQuery) {
-        if (normalizedQuery == null) {
-            return new ValidationResult.Ok();
+    public Outcome<Void> validate(@Nullable String normalizedQuery) {
+        int max = maxLength();
+        if (normalizedQuery == null || max < 0 || normalizedQuery.length() <= max) {
+            return Outcome.success();
         }
 
-        int max = maxLength();
-        return max >= 0 && normalizedQuery.length() > max
-                ? new ValidationResult.QueryTooLong(normalizedQuery.length(), max)
-                : new ValidationResult.Ok();
+        return Outcome.denied("errors.limits.search-too-long", Map.of(
+                "length", String.valueOf(normalizedQuery.length()),
+                "limit", String.valueOf(max)));
     }
 
     public int maxLength() {

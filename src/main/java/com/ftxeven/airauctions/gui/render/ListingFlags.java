@@ -19,7 +19,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
@@ -178,16 +177,16 @@ public final class ListingFlags {
 
     private boolean canList(Player seller, CreationDraft draft) {
         ListingValidator validator = services.validator();
-        EconomyService economy = services.economy();
-        UUID uuid = seller.getUniqueId();
 
-        return validator.validate(seller, draft.item(), draft.amount()).ok()
-                && validator.validateListingLimit(uuid, validator.maxActiveListings(uuid)).ok()
-                && validator.validateExpiredLimit(uuid, guis.configs().main().listings().maxExpired()).ok()
-                && (draft.bidDurationSeconds() == null
-                || services.bids().validateDuration(seller, draft.bidDurationSeconds()).ok())
-                && economy.eligibleForPrice(draft.price(), draft.provider()).ok()
-                && economy.eligibleForFee(seller, draft.provider(), fee(seller, draft)).ok();
+        return validator.eligibleToList(
+                        seller,
+                        draft.item(),
+                        draft.amount(),
+                        draft.price(),
+                        draft.provider(),
+                        draft.bidDurationSeconds())
+                .then(() -> validator.withinLimits(seller.getUniqueId()))
+                .ok();
     }
 
     // A listing not yet created, as previewed before the seller confirms. 'bidDurationSeconds' is null for an auction.

@@ -5,7 +5,6 @@ import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.gui.GuiIds;
 import com.ftxeven.airauctions.gui.SessionKeys;
-import com.ftxeven.airauctions.service.listing.ValidationResult;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -39,24 +38,14 @@ public final class SubSearch extends BaseCommand {
                         String subLabel,
                         String[] args) {
         Player player = (Player) sender;
+        String query = services().search().normalize(String.join(" ", args));
 
-        String normalized = services().search().normalize(String.join(" ", args));
-        ValidationResult validation = services().search().validate(normalized);
-
-        if (validation instanceof ValidationResult.QueryTooLong tooLong) {
-            messenger().send(
-                    player,
-                    configs().lang().get("errors.limits.search-too-long"),
-                    Map.of(
-                            "length", String.valueOf(tooLong.length()),
-                            "limit", String.valueOf(tooLong.limit())
-                    )
-            );
+        if (services().notices().report(player, services().search().validate(query))) {
             return;
         }
 
-        Map<String, Object> attributes = normalized != null
-                ? Map.of(SessionKeys.SEARCH_QUERY, normalized)
+        Map<String, Object> attributes = query != null
+                ? Map.of(SessionKeys.SEARCH_QUERY, query)
                 : Map.of();
 
         guis.open(player, GuiIds.SEARCH, Map.of(), OpenOptions.entry(attributes, List.of()));

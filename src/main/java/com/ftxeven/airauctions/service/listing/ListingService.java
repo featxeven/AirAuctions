@@ -2,6 +2,7 @@ package com.ftxeven.airauctions.service.listing;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.cache.WriteBehind;
+import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.database.DatabaseManager;
 import com.ftxeven.airauctions.database.cache.CacheManager;
 import com.ftxeven.airauctions.database.cache.ListingCache;
@@ -14,11 +15,11 @@ import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.model.ListingStatus;
-import com.ftxeven.airauctions.service.ActionResult;
-import com.ftxeven.airauctions.service.Eligibility;
+import com.ftxeven.airauctions.permission.Permissions;
+import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.player.PlayerService;
-import com.ftxeven.airauctions.core.command.CommandDispatch;
 import com.ftxeven.airauctions.util.*;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -159,10 +160,8 @@ public final class ListingService {
                                                     String economyId,
                                                     double price,
                                                     EconomyService.ChargeResult fee) {
-        Map<String, String> placeholders = new HashMap<>();
+        Map<String, String> placeholders = ItemDisplay.placeholders(item, amount, configs.lang());
         placeholders.put("seller", seller.getName());
-        placeholders.put("amount", String.valueOf(amount));
-        ItemDisplay.formatInto(placeholders, "item", item, configs.lang());
         economy.formatInto(placeholders, "price", economyId, price);
         economy.formatInto(placeholders, "fee", economyId, fee);
         return placeholders;
@@ -225,34 +224,33 @@ public final class ListingService {
         return info.seller().equals(seller) && info.status() == ListingStatus.ACTIVE;
     }
 
-    public Eligibility eligibleToCancel(Player seller,
-                                        Listing listing) {
+    public Outcome<Void> eligibleToCancel(Player seller,
+                                          Listing listing) {
         if (!ownsActive(seller.getUniqueId(), listing.info())) {
-            return Eligibility.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
         if (listing instanceof Listing.Bid bid && bid.currentBidder() != null) {
-            return Eligibility.denied("bids.cancel.errors.has-bids");
+            return Outcome.denied("bids.cancel.errors.has-bids");
         }
 
         if (!configs.main().listings().instantCancel()) {
-            return Eligibility.eligible();
+            return Outcome.success();
         }
 
         boolean dropOnFull = configs.main().listings().dropOnFullInventory();
         if (ItemDelivery.rejects(seller, listing.info().item(), listing.deliverableAmount(), dropOnFull)) {
-            return Eligibility.denied("listings.cancel.errors.inventory-full");
+            return Outcome.denied("listings.cancel.errors.inventory-full");
         }
 
-        return Eligibility.eligible();
+        return Outcome.success();
     }
 
     // shared by both listing types
-    public ActionResult<CancelSuccess> cancel(Player seller,
-                                              Listing listing) {
-        Eligibility eligibility = eligibleToCancel(seller, listing);
-        if (eligibility instanceof Eligibility.Denied denied) {
-            return ActionResult.denied(denied);
+    public Outcome<CancelSuccess> cancel(Player seller,
+                                         Listing listing) {
+        if (eligibleToCancel(seller, listing) instanceof Outcome.Denied<Void> denied) {
+            return denied.as();
         }
 
         Listing.Info info = listing.info();
@@ -260,36 +258,40 @@ public final class ListingService {
 
         if (!configs.main().listings().instantCancel()) {
             if (transition(info.id(), ListingStatus.CANCELLED).isEmpty()) {
-                return ActionResult.denied("errors.item.unavailable");
+                return Outcome.denied(Denial.UNAVAILABLE);
             }
 
-            messenger.send(seller, configs.lang().get("listings.cancel.success"), cancelPlaceholders(info, amount));
-            return ActionResult.success(new CancelSuccess(amount, Optional.empty()));
+            messenger.send(
+                    seller,
+                    configs.lang().get("listings.cancel.success"),
+                    ItemDisplay.placeholders(info.item(), amount, configs.lang()));
+            return Outcome.success(new CancelSuccess(amount, Optional.empty()));
         }
 
         ItemDelivery.Result delivery = deliver(seller, listing);
         if (delivery == ItemDelivery.Result.REJECTED) {
             // eligibleToCancel already confirmed this fits
-            return ActionResult.denied("listings.cancel.errors.inventory-full");
+            return Outcome.denied("listings.cancel.errors.inventory-full");
         }
 
-        messenger.send(seller, configs.lang().get("listings.cancel.instant.success"), cancelPlaceholders(info, amount));
+        messenger.send(
+                seller,
+                configs.lang().get("listings.cancel.instant.success"),
+                ItemDisplay.placeholders(info.item(), amount, configs.lang()));
         if (delivery == ItemDelivery.Result.DROPPED) {
             messenger.send(seller, configs.lang().get("listings.cancel.instant.dropped"));
         }
 
-        return ActionResult.success(new CancelSuccess(amount, Optional.of(delivery)));
-    }
-
-    private Map<String, String> cancelPlaceholders(Listing.Info info,
-                                                   int amount) {
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("amount", String.valueOf(amount));
-        ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
-        return placeholders;
+        return Outcome.success(new CancelSuccess(amount, Optional.of(delivery)));
     }
 
     // Deletion
+
+    public Outcome<Void> eligibleToDelete(Player admin) {
+        return admin.hasPermission(Permissions.command("delete"))
+                ? Outcome.success()
+                : Outcome.denied(Denial.UNAVAILABLE);
+    }
 
     public void delete(Listing listing) {
         String id = listing.info().id();
@@ -318,19 +320,15 @@ public final class ListingService {
             return;
         }
 
-        Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("amount", String.valueOf(info.amount()));
-        ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
+        Map<String, String> placeholders = ItemDisplay.placeholders(info.item(), info.amount(), configs.lang());
         placeholders.put("player", adminDisplayName(admin));
         messenger.send(info.seller(), configs.lang().get("listings.delete.notify-seller"), placeholders);
     }
 
     public void notifyAdminOfDeletion(Listing.Info info,
                                       CommandSender admin) {
-        Map<String, String> placeholders = new HashMap<>();
+        Map<String, String> placeholders = ItemDisplay.placeholders(info.item(), info.amount(), configs.lang());
         placeholders.put("id", info.id());
-        placeholders.put("amount", String.valueOf(info.amount()));
-        ItemDisplay.formatInto(placeholders, "item", info.item(), configs.lang());
         placeholders.put("seller", players.name(info.seller()));
         messenger.send(admin, configs.lang().get("listings.delete.success"), placeholders);
     }
@@ -352,11 +350,13 @@ public final class ListingService {
                                  int slot,
                                  EconomyProvider provider,
                                  EconomyService.ChargeResult fee,
-                                 Map<String, String> placeholders,
                                  Function<ItemStack, Optional<Prepared>> prepare,
                                  Consumer<Prepared> onListed) {
+        Map<String, String> refusal = economy.feeShortfall(seller, provider, fee);
+        Runnable itemChanged = () -> messenger.send(seller, configs.lang().get("errors.item.changed"), refusal);
+
         if (!ItemWithdrawal.has(seller.getInventory(), snapshot, amount)) {
-            messenger.send(seller, configs.lang().get("errors.item.changed"), placeholders);
+            itemChanged.run();
             return;
         }
 
@@ -365,7 +365,7 @@ public final class ListingService {
 
         Optional<Prepared> prepared = prepare.apply(listedItem);
         if (prepared.isEmpty()) {
-            messenger.send(seller, configs.lang().get("errors.economy.insufficient-funds-fee"), placeholders);
+            messenger.send(seller, configs.lang().get("errors.economy.insufficient-funds-fee"), refusal);
             return;
         }
 
@@ -377,7 +377,7 @@ public final class ListingService {
                 provider,
                 fee,
                 prepared.get(),
-                () -> messenger.send(seller, configs.lang().get("errors.item.changed"), placeholders),
+                itemChanged,
                 () -> onListed.accept(prepared.get()));
     }
 

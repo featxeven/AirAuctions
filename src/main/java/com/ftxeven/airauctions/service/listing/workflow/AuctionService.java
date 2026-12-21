@@ -9,8 +9,8 @@ import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingStatus;
 import com.ftxeven.airauctions.permission.PermissionTiers;
 import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.service.ActionResult;
-import com.ftxeven.airauctions.service.Eligibility;
+import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.discord.DiscordService;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.HistoryService;
@@ -137,108 +137,89 @@ public final class AuctionService {
 
     // Eligibility
 
-    public Eligibility eligibleToPurchase(Player buyer,
-                                          Listing.Auction auction,
-                                          int amount) {
-        Eligibility gate = preflight(buyer, auction);
-        if (gate instanceof Eligibility.Denied) {
+    public Outcome<Void> eligibleToPurchase(Player buyer,
+                                            Listing.Auction auction,
+                                            int amount) {
+        Outcome<Void> gate = preflight(buyer, auction);
+        if (!gate.ok()) {
             return gate;
         }
 
         if (amount <= 0 || amount > auction.remainingAmount()) {
-            return Eligibility.denied("errors.economy.invalid-amount");
+            return Outcome.denied(Denial.INVALID_AMOUNT);
         }
 
         Listing.Info info = auction.info();
         EconomyProvider provider = economy.get(info.economy()).orElseThrow();
-
-        Quote quote = quote(auction, amount, provider);
-        boolean partial = amount < auction.remainingAmount();
+        double price = quote(auction, amount, provider).price();
         double minPartial = economy.minPartialPrice();
-        if (partial && quote.price() < minPartial) {
+
+        if (amount < auction.remainingAmount() && price < minPartial) {
             Map<String, String> placeholders = new HashMap<>();
             economy.formatInto(placeholders, "min", info.economy(), minPartial);
-            return Eligibility.denied("auctions.purchase.errors.below-min-price", placeholders);
+            return Outcome.denied("auctions.purchase.errors.below-min-price", placeholders);
         }
 
-        if (!provider.has(buyer, quote.price())) {
-            Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(
-                    placeholders,
-                    "amount",
-                    info.economy(),
-                    economy.missing(buyer, provider, quote.price()));
-            return Eligibility.denied("auctions.purchase.errors.insufficient-funds", placeholders);
-        }
-
-        if (ItemDelivery.rejects(
-                buyer,
-                info.item(),
-                amount,
-                configs.main().listings().dropOnFullInventory())) {
-            return Eligibility.denied("auctions.purchase.errors.inventory-full");
-        }
-
-        return Eligibility.eligible();
+        return affordable(buyer, provider, price)
+                .then(() -> roomFor(buyer, info.item(), amount));
     }
 
-    public Eligibility eligibleToPurchase(Player buyer,
-                                          Listing.Auction auction) {
+    public Outcome<Void> eligibleToPurchase(Player buyer,
+                                            Listing.Auction auction) {
         return eligibleToPurchase(buyer, auction, auction.remainingAmount());
     }
 
-    public Eligibility eligibleToOpenBuyAmount(Player buyer,
-                                               Listing.Auction auction) {
+    public Outcome<Void> eligibleToOpenBuyAmount(Player buyer,
+                                                 Listing.Auction auction) {
         if (configs.expansions().economy().buyCheck() == ExpansionsConfig.BuyCheck.FULL) {
             return eligibleToPurchase(buyer, auction);
         }
 
-        Eligibility gate = preflight(buyer, auction);
-        if (gate instanceof Eligibility.Denied) {
+        Outcome<Void> gate = preflight(buyer, auction);
+        if (!gate.ok()) {
             return gate;
         }
 
-        Listing.Info info = auction.info();
-        EconomyProvider provider = economy.get(info.economy()).orElseThrow();
+        EconomyProvider provider = economy.get(auction.info().economy()).orElseThrow();
 
-        double required = minimumPurchasePrice(auction, provider);
-        if (!provider.has(buyer, required)) {
-            Map<String, String> placeholders = new HashMap<>();
-            economy.formatInto(
-                    placeholders,
-                    "amount",
-                    info.economy(),
-                    economy.missing(buyer, provider, required));
-            return Eligibility.denied("auctions.purchase.errors.insufficient-funds", placeholders);
-        }
-
-        if (ItemDelivery.rejects(
-                buyer,
-                info.item(),
-                1,
-                configs.main().listings().dropOnFullInventory())) {
-            return Eligibility.denied("auctions.purchase.errors.inventory-full");
-        }
-
-        return Eligibility.eligible();
+        return affordable(buyer, provider, minimumPurchasePrice(auction, provider))
+                .then(() -> roomFor(buyer, auction.info().item(), 1));
     }
 
-    private Eligibility preflight(Player buyer,
-                                  Listing.Auction auction) {
+    private Outcome<Void> preflight(Player buyer,
+                                    Listing.Auction auction) {
         Listing.Info info = auction.info();
         if (info.status() != ListingStatus.ACTIVE) {
-            return Eligibility.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
         if (!configs.main().auctions().allowSelfPurchase() && info.seller().equals(buyer.getUniqueId())) {
-            return Eligibility.denied("auctions.purchase.errors.self-purchase");
+            return Outcome.denied("auctions.purchase.errors.self-purchase");
         }
 
         if (economy.get(info.economy()).isEmpty()) {
-            return Eligibility.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
-        return Eligibility.eligible();
+        return Outcome.success();
+    }
+
+    private Outcome<Void> affordable(Player buyer,
+                                     EconomyProvider provider,
+                                     double price) {
+        return provider.has(buyer, price)
+                ? Outcome.success()
+                : Outcome.denied(
+                "auctions.purchase.errors.insufficient-funds",
+                economy.shortfall(buyer, provider, price));
+    }
+
+    private Outcome<Void> roomFor(Player buyer,
+                                  ItemStack item,
+                                  int amount) {
+        return ItemDelivery.rejects(buyer, item, amount, configs.main().listings().dropOnFullInventory())
+                ? Outcome.denied("auctions.purchase.errors.inventory-full")
+                : Outcome.success();
     }
 
     private double minimumPurchasePrice(Listing.Auction auction,
@@ -254,33 +235,26 @@ public final class AuctionService {
 
     // Purchase
 
-    public ActionResult<PurchaseSuccess> purchase(Player buyer,
-                                                  Listing.Auction auction,
-                                                  int amount) {
+    public Outcome<PurchaseSuccess> purchase(Player buyer,
+                                             Listing.Auction auction,
+                                             int amount) {
+        if (eligibleToPurchase(buyer, auction, amount) instanceof Outcome.Denied<Void> denied) {
+            return denied.as();
+        }
+
         Listing.Info info = auction.info();
-
-        Eligibility eligibility = eligibleToPurchase(buyer, auction, amount);
-        if (eligibility instanceof Eligibility.Denied denied) {
-            return ActionResult.denied(denied);
-        }
-
-        boolean dropOnFull = configs.main().listings().dropOnFullInventory();
-        if (ItemDelivery.rejects(buyer, info.item(), amount, dropOnFull)) {
-            return ActionResult.denied("auctions.purchase.errors.inventory-full");
-        }
-
         EconomyProvider provider = economy.get(info.economy()).orElseThrow();
         Quote quote = quote(auction, amount, provider);
 
         if (!provider.withdraw(buyer, quote.price())) {
-            return ActionResult.denied("auctions.purchase.errors.withdraw-failed");
+            return Outcome.denied("auctions.purchase.errors.withdraw-failed");
         }
 
         OptionalInt remainingAfter = listings.reduceStock(info.id(), amount);
         if (remainingAfter.isEmpty()) {
             // lost the race to another buyer between the eligibility check above and here
             players.payout(buyer.getUniqueId(), info.economy(), quote.price());
-            return ActionResult.denied("errors.item.unavailable");
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
         int remaining = remainingAfter.getAsInt();
@@ -288,10 +262,14 @@ public final class AuctionService {
             listings.transition(info.id(), ListingStatus.ENDED);
         }
 
-        ItemDelivery.Result delivery = ItemDelivery.give(buyer, info.item(), amount, dropOnFull);
+        ItemDelivery.Result delivery = ItemDelivery.give(
+                buyer,
+                info.item(),
+                amount,
+                configs.main().listings().dropOnFullInventory());
         if (delivery == ItemDelivery.Result.REJECTED) {
             players.payout(buyer.getUniqueId(), info.economy(), quote.price());
-            return ActionResult.denied("auctions.purchase.errors.inventory-full");
+            return Outcome.denied("auctions.purchase.errors.inventory-full");
         }
 
         history.record(new HistoryEntry.Auction(
@@ -314,7 +292,7 @@ public final class AuctionService {
 
         announcePurchased(info, buyer, amount, remaining, quote, delivery);
 
-        return ActionResult.success(new PurchaseSuccess(
+        return Outcome.success(new PurchaseSuccess(
                 amount,
                 remaining,
                 quote.price(),
@@ -377,9 +355,7 @@ public final class AuctionService {
                                    int remainingAfter,
                                    Quote quote,
                                    ItemDelivery.Result delivery) {
-        Map<String, String> buyerPlaceholders = new HashMap<>();
-        buyerPlaceholders.put("amount", String.valueOf(amount));
-        ItemDisplay.formatInto(buyerPlaceholders, "item", info.item(), configs.lang());
+        Map<String, String> buyerPlaceholders = ItemDisplay.placeholders(info.item(), amount, configs.lang());
         buyerPlaceholders.put("seller", players.name(info.seller()));
         economy.formatInto(buyerPlaceholders, "price", info.economy(), quote.price());
         messenger.send(buyer, configs.lang().get("auctions.purchase.success"), buyerPlaceholders);
@@ -387,9 +363,7 @@ public final class AuctionService {
             messenger.send(buyer, configs.lang().get("auctions.purchase.dropped"));
         }
 
-        Map<String, String> sellerPlaceholders = new HashMap<>();
-        sellerPlaceholders.put("amount", String.valueOf(amount));
-        ItemDisplay.formatInto(sellerPlaceholders, "item", info.item(), configs.lang());
+        Map<String, String> sellerPlaceholders = ItemDisplay.placeholders(info.item(), amount, configs.lang());
         sellerPlaceholders.put("buyer", buyer.getName());
         economy.formatInto(sellerPlaceholders, "payout", info.economy(), quote.payout());
         economy.formatInto(
