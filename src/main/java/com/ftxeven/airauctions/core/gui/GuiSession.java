@@ -33,6 +33,9 @@ public final class GuiSession {
     // Keys with this prefix say WHAT a screen shows, so they belong to that screen only.
     public static final String ARGUMENT_PREFIX = "arg:";
 
+    // The page numbers of the screen this one was reached from. An argument, so that going back restores it
+    public static final String ATTR_ORIGIN_PAGINATION = ARGUMENT_PREFIX + "core:origin-pagination";
+
     private static final int MAX_ANCESTOR_CHAIN = 6;
 
     private final UUID viewer;
@@ -305,6 +308,13 @@ public final class GuiSession {
 
     // Pagination
 
+    // what a screen shows as %page% of %pages%
+    public record Pagination(int page,
+                             int pages) {
+
+        public static final Pagination SINGLE = new Pagination(1, 1);
+    }
+
     public int page() {
         Integer page = attribute(ATTR_PAGE, Integer.class);
         return page != null ? Math.max(1, page) : 1;
@@ -321,6 +331,16 @@ public final class GuiSession {
 
     public void totalPages(int totalPages) {
         attribute(ATTR_TOTAL_PAGES, Math.max(1, totalPages));
+    }
+
+    public Pagination pagination() {
+        if (attribute(ATTR_TOTAL_PAGES, Integer.class) != null) {
+            return new Pagination(page(), totalPages());
+        }
+
+        Pagination origin = attribute(ATTR_ORIGIN_PAGINATION, Pagination.class);
+
+        return origin != null ? origin : Pagination.SINGLE;
     }
 
     // Screen identity / navigation

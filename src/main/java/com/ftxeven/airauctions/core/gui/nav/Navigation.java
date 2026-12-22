@@ -47,18 +47,23 @@ public final class Navigation {
         }
     }
 
-    // where a navigation ends up: the screen and the state it opens with, and the history it opens with
+    // where a navigation ends up: the screen and the state it opens with, the history it opens with, and the page
+    // numbers shown where it came from, for a destination that has no pages of its own
     public record Plan(ScreenKey screen,
                        ScreenState state,
                        @Nullable BackLink back,
-                       List<String> chain
+                       List<String> chain,
+                       GuiSession.Pagination origin
     ) {
         public void open(ActionContext context, Map<String, Object> extra) {
+            Map<String, Object> arguments = new LinkedHashMap<>(extra);
+            arguments.put(GuiSession.ATTR_ORIGIN_PAGINATION, origin);
+
             context.manager().open(
                     context.viewer(),
                     screen.guiId(),
                     new LinkedHashMap<>(context.session().placeholders()),
-                    OpenOptions.forScreen(context.flagResolver(), screen, state, back, chain, extra)
+                    OpenOptions.forScreen(context.flagResolver(), screen, state, back, chain, arguments)
             );
         }
     }
@@ -237,7 +242,8 @@ public final class Navigation {
                 screen,
                 state,
                 replaceHistory ? current.navBack() : current.backLink(),
-                replaceHistory ? current.originChain() : current.forwardChain(tail)
+                replaceHistory ? current.originChain() : current.forwardChain(tail),
+                current.pagination()
         );
     }
 

@@ -266,9 +266,11 @@ public final class GuiManager {
         int page = Math.min(session.page(), pages);
         session.page(page);
 
+        GuiSession.Pagination shown = session.pagination();
+
         Map<String, String> placeholders = session.placeholders();
-        placeholders.put("page", String.valueOf(page));
-        placeholders.put("pages", String.valueOf(pages));
+        placeholders.put("page", String.valueOf(shown.page()));
+        placeholders.put("pages", String.valueOf(shown.pages()));
         placeholders.put("has_previous_page", String.valueOf(page > 1));
         placeholders.put("has_next_page", String.valueOf(page < pages));
     }
