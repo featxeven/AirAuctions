@@ -52,21 +52,7 @@ dialog:
       actions:
         - "[delete]"
         - "=is:valid [sound] $success"
-        - "[open] context:true"
-      priority:
-        # No screen to return to when this GUI was opened directly (e.g. /ah delete)
-        - conditions:
-            - "%previous_gui% == null"
-          actions:
-            - "[delete]"
-            - "=is:valid [sound] $success"
-            - "[close]"
-    cancel:
-      priority:
-        - conditions:
-            - "%previous_gui% == null"
-          actions:
-            - "[close]"
+        - "[back]"
 
 # --------------------------------------------------
 # ITEMS (base - used when no context overrides items)
@@ -87,16 +73,7 @@ items:
       any:
         - "[delete]"
         - "=is:valid [sound] $success"
-        - "[open] context:true"
-    priority:
-      # No screen to return to when this GUI was opened directly (e.g. /ah delete)
-      - conditions:
-          - "%previous_gui% == null"
-        actions:
-          any:
-            - "[delete]"
-            - "=is:valid [sound] $success"
-            - "[close]"
+        - "[back]"
 
   cancel:
     slots: 15
@@ -106,15 +83,8 @@ items:
       - "<gray>Click to cancel and go back."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
-    priority:
-      - conditions:
-          - "%previous_gui% == null"
-        actions:
-          any:
-            - "[close]"
-            - "[sound] $deny"
 
 # --------------------------------------------------
 # GUI CONTEXTS

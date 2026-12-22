@@ -9,7 +9,7 @@ import com.ftxeven.airauctions.core.gui.config.Props.Schema;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.airauctions.core.gui.load.Sections;
 import com.ftxeven.airauctions.core.gui.load.ConfigReader;
-import com.ftxeven.airauctions.util.YamlMaps;
+import com.ftxeven.airauctions.config.MapLists;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
@@ -124,7 +124,7 @@ public final class Schemas {
                 return null;
             }
 
-            List<Props> frames = YamlMaps.parseAll(block.getMapList("frames"), (entry, index) -> {
+            List<Props> frames = MapLists.parseAll(block.getMapList("frames"), (entry, index) -> {
                 String where = label + " animation frame #" + index;
                 return reader.props(reader.extend(entry, TemplateKind.ITEM, where), SCHEMA, where);
             });

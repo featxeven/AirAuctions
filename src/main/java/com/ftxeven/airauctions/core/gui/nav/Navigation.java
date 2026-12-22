@@ -17,8 +17,8 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// The 'gui:/page:/target:/<kind>:<dimension>:<value>' + 'restore:<...>' syntax shared by every action that navigates
-// forward, and how it resolves into a Plan: the one place a destination screen, its state and its history are worked out
+// The 'gui:/page:/target:/<kind>:<dimension>:<value>' + 'restore:<...>' syntax shared by the actions that navigate, and
+// how a forward one resolves into a Plan: the one place a destination screen, its state and its history are worked out
 public final class Navigation {
 
     private static final Pattern RESTORE_BLOCK = Pattern.compile("restore:<([^>]*)>", Pattern.CASE_INSENSITIVE);
@@ -29,7 +29,6 @@ public final class Navigation {
     public record Params(@Nullable String guiId,
                          @Nullable String page,
                          @Nullable String target,
-                         boolean context,
                          boolean replace,
                          @Nullable String value,
                          Map<String, String> dimensions,
@@ -39,7 +38,7 @@ public final class Navigation {
     ) {
         // back always resumes the screen where it was left
         public static Params resume() {
-            return new Params(null, "resume", null, false, false, null, Map.of(), false, null, Map.of());
+            return new Params(null, "resume", null, false, null, Map.of(), false, null, Map.of());
         }
 
         public boolean hasForwardParams() {
@@ -70,7 +69,7 @@ public final class Navigation {
 
     // Back
 
-    // [back] and [open] context:true. With no history, the GUI closes
+    // [back]. With no history, the GUI closes
     public static void back(GuiManager manager, Player viewer) {
         GuiSession session = manager.session(viewer);
 
@@ -154,7 +153,6 @@ public final class Navigation {
             case "gui" -> draft.guiId = rest;
             case "page" -> draft.page = rest;
             case "target" -> draft.target = rest;
-            case "context" -> draft.context = Boolean.parseBoolean(rest);
             case "replace" -> draft.replace = Boolean.parseBoolean(rest);
             default -> dimension(draft.dimensions, key, rest, context);
         }
@@ -200,7 +198,6 @@ public final class Navigation {
         String target;
         String value;
         String restorePage;
-        boolean context;
         boolean replace;
         boolean restoreSpecified;
         final Map<String, String> dimensions = new LinkedHashMap<>();
@@ -211,7 +208,6 @@ public final class Navigation {
                     guiId,
                     page,
                     target,
-                    context,
                     replace,
                     value,
                     dimensions,

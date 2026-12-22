@@ -1,5 +1,6 @@
 package com.ftxeven.airauctions.core.gui.load;
 
+import com.ftxeven.airauctions.config.ResourceExtractor;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
@@ -35,7 +36,7 @@ public final class GuiLoader {
     // Folders of guis/ where nothing is looked up by file name: bundled files only fill them while they don't exist
     private static final Set<String> SEEDED_FOLDERS = Set.of(".templates");
 
-    private final BundledDefaults bundledDefaults;
+    private final ResourceExtractor resourceExtractor;
     private final Logger logger;
     private final Path guisFolder;
     private final SettingsReader settingsReader;
@@ -49,7 +50,7 @@ public final class GuiLoader {
     public GuiLoader(JavaPlugin plugin,
                      Set<String> layoutReplaceKeys,
                      boolean canHidePlayerInventory) {
-        this.bundledDefaults = new BundledDefaults(plugin);
+        this.resourceExtractor = new ResourceExtractor(plugin);
         this.logger = plugin.getLogger();
         this.guisFolder = plugin.getDataFolder().toPath().resolve("guis");
         this.settingsReader = new SettingsReader(logger, canHidePlayerInventory);
@@ -66,7 +67,7 @@ public final class GuiLoader {
     }
 
     public boolean reload() {
-        bundledDefaults.extract(GUIS, SEEDED_FOLDERS);
+        resourceExtractor.extract(GUIS, SEEDED_FOLDERS);
         return loadFromDisk();
     }
 

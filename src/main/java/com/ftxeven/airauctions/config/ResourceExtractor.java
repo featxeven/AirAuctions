@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.core.gui.load;
+package com.ftxeven.airauctions.config;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -13,16 +13,17 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 // writes the .yml files the jar bundles under one folder into the plugin's data folder
-final class BundledDefaults {
+public final class ResourceExtractor {
 
     private final JavaPlugin plugin;
 
-    BundledDefaults(JavaPlugin plugin) {
+    public ResourceExtractor(JavaPlugin plugin) {
         this.plugin = plugin;
     }
 
-    // 'root' ends with '/', 'seeded' are folder names directly inside it.
-    void extract(String root, Set<String> seeded) {
+    // Only missing files are written. 'root' ends with '/', 'seeded' are folder names directly inside it,
+    // which are only filled while they don't exist
+    public void extract(String root, Set<String> seeded) {
         Path data = plugin.getDataFolder().toPath();
 
         // settled before anything is written: the first file written creates its folder.

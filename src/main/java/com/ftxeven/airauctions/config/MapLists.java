@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.util;
+package com.ftxeven.airauctions.config;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 
-public final class YamlMaps {
+public final class MapLists {
 
-    private YamlMaps() {}
+    private MapLists() {}
 
     public static ConfigurationSection toSection(Object raw) {
         if (raw instanceof ConfigurationSection section) {
@@ -25,7 +25,7 @@ public final class YamlMaps {
         return section;
     }
 
-    // Reads each entry of a YAML list of maps (priority tiers, animation frames), numbered from 1.
+    // Reads each entry of a YAML list of maps, numbered from 1.
     // An entry the parser answers null for is left out.
     public static <T> List<T> parseAll(List<Map<?, ?>> raw,
                                        BiFunction<ConfigurationSection, Integer, T> parser) {

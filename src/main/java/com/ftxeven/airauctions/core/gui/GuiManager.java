@@ -208,7 +208,7 @@ public final class GuiManager {
         }
     }
 
-    // [back] and [open] context:true
+    // [back]
     public void openBack(Player viewer) {
         Navigation.back(this, viewer);
     }

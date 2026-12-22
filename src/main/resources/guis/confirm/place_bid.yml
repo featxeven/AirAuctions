@@ -71,7 +71,7 @@ dialog:
       actions:
         - "[bid]"
         - "=can:bid =is:valid [sound] $success"
-        - "[open] context:true"
+        - "[back]"
       priority:
         - conditions:
             - "%valid_min_offer% == false"
@@ -93,7 +93,7 @@ dialog:
       validate: true
       actions:
         - "[amount] to:%input_offer%"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
   exit:
     template: cancel
 
@@ -141,7 +141,7 @@ items:
           any:
             - "[bid]"
             - "=can:bid =is:valid [sound] $success"
-            - "[open] context:true"
+            - "[back]"
 
   cancel:
     slots: 24
@@ -151,7 +151,7 @@ items:
       - "<gray>Click to cancel and go back."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
 
   # --- Footer ---
@@ -165,7 +165,7 @@ items:
       any:
         - "[amount] +1"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   add-10:
     slots: 38
@@ -178,7 +178,7 @@ items:
       any:
         - "[amount] +10"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   add-100:
     slots: 39
@@ -191,7 +191,7 @@ items:
       any:
         - "[amount] +100"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   set-offer:
     slots: 4
@@ -203,7 +203,7 @@ items:
       any:
         - "[amount]"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
     priority:
       - conditions:
           - "%economy_id% == vault"
@@ -219,7 +219,7 @@ items:
       any:
         - "[amount] -1"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   remove-10:
     slots: 42
@@ -232,7 +232,7 @@ items:
       any:
         - "[amount] -10"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   remove-100:
     slots: 43
@@ -245,7 +245,7 @@ items:
       any:
         - "[amount] -100"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
 # --------------------------------------------------
 #  GUI CONTEXTS

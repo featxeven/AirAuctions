@@ -75,7 +75,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[open] context:true"
+        - "[back]"
     priority:
       # No screen to return to when this GUI was opened directly (e.g. /ah search)
       - conditions:

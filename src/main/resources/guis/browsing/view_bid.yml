@@ -94,7 +94,7 @@ items:
       - "<gray>Return to the previous menu."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $click"
 
   # --- Footer ---

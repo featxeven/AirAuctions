@@ -46,7 +46,7 @@ items:
       any:
         - "[buy]"
         - "=can:buy =is:valid [sound] $success"
-        - "[open] context:true"
+        - "[back]"
 
   cancel:
     slots: 6
@@ -56,7 +56,7 @@ items:
       - "<gray>Click to cancel and go back."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
 
 # --------------------------------------------------

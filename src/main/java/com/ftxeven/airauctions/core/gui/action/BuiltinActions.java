@@ -24,7 +24,7 @@ public final class BuiltinActions {
         registry
                 .register("close", (ctx, args) -> ctx.manager().close(ctx.viewer()))
                 .register("refresh", (ctx, args) -> ctx.manager().refresh(ctx.viewer()))
-                .register("back", (ctx, args) -> ctx.manager().openBack(ctx.viewer()))
+                .register("back", BuiltinActions::back)
                 .register("page", BuiltinActions::page)
                 .register("open", BuiltinActions::open)
                 .register("message", (ctx, args) -> ctx.messenger().send(ctx.viewer(), List.of(args), ctx.display()))
@@ -47,6 +47,19 @@ public final class BuiltinActions {
     private static void send(ActionContext ctx,
                              String tag) {
         ctx.messenger().send(ctx.viewer(), List.of(tag), ctx.display());
+    }
+
+    // [back] <optional restore:<...>>
+    private static void back(ActionContext ctx,
+                             String args) {
+        Navigation.Params params = Navigation.parse(args, ctx);
+
+        if (params.hasForwardParams()) {
+            ctx.logger().warning("[back] only takes 'restore:<...>', ignoring the other params of '" + args + "'");
+        }
+
+        Navigation.restore(ctx, params);
+        ctx.manager().openBack(ctx.viewer());
     }
 
     // [page] to:previous|next|first|last|N
@@ -75,26 +88,13 @@ public final class BuiltinActions {
         }
     }
 
-    // [open] gui:<id> <optional params>  -  forward navigation
-    // [open] context:true                -  back navigation (same as [back])
+    // [open] gui:<id> <optional params>
     private static void open(ActionContext ctx,
                              String args) {
         Navigation.Params params = Navigation.parse(args, ctx);
 
-        if (params.context()) {
-            Navigation.restore(ctx, params);
-
-            if (params.hasForwardParams()) {
-                ctx.logger().warning("[open] action mixes 'context:true' with forward-navigation params ('" + args
-                        + "'), the params are ignored");
-            }
-
-            ctx.manager().openBack(ctx.viewer());
-            return;
-        }
-
         if (params.guiId() == null) {
-            ctx.logger().warning("[open] action requires 'gui:<id>' (or 'context:true'), got '" + args + "'");
+            ctx.logger().warning("[open] action requires 'gui:<id>', got '" + args + "'");
             return;
         }
 

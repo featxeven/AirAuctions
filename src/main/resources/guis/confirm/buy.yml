@@ -39,7 +39,7 @@ dialog:
       actions:
         - "[buy]"
         - "=can:buy =is:valid [sound] $success"
-        - "[open] context:true"
+        - "[back]"
 
 # --------------------------------------------------
 # ITEMS (base - used when no context overrides items)
@@ -60,7 +60,7 @@ items:
       any:
         - "[buy]"
         - "=can:buy =is:valid [sound] $success"
-        - "[open] context:true"
+        - "[back]"
 
   cancel:
     slots: 15
@@ -70,7 +70,7 @@ items:
       - "<gray>Click to cancel and go back."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
 
 # --------------------------------------------------

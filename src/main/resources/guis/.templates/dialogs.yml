@@ -31,7 +31,7 @@ button-templates:
   cancel:
     label: "<red><bold>Cancel"
     actions:
-      - "[open] context:true"
+      - "[back]"
 
 dialog-templates:
   # Used by: confirm/claim_all.yml, confirm/collect_all.yml

@@ -61,14 +61,14 @@ dialog:
       actions:
         - "[buy]"
         - "=can:buy =is:valid [sound] $success"
-        - "[open] context:true"
+        - "[back]"
       priority:
         # The slider moved: show the new price first, nothing is bought on this click.
         - conditions:
             - "%input_amount% != %buy_amount%"
           actions:
             - "[amount] to:%input_amount%"
-            - "!=is:valid [open] context:true"
+            - "!=is:valid [back]"
         # These keep an action so a click after moving the slider still reaches the server.
         - conditions:
             - "%valid_price% == false"
@@ -118,7 +118,7 @@ items:
           any:
             - "[buy]"
             - "=can:buy =is:valid [sound] $success"
-            - "[open] context:true"
+            - "[back]"
 
   cancel:
     slots: 24
@@ -128,7 +128,7 @@ items:
       - "<gray>Click to cancel and go back."
     actions:
       any:
-        - "[open] context:true"
+        - "[back]"
         - "[sound] $deny"
 
   set-amount:
@@ -144,7 +144,7 @@ items:
       any:
         - "[amount]"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
     priority:
       - conditions:
           - "%economy_id% == vault"
@@ -160,7 +160,7 @@ items:
       any:
         - "[amount] +1"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   add-5:
     slots: 38
@@ -173,7 +173,7 @@ items:
       any:
         - "[amount] +5"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   add-10:
     slots: 39
@@ -186,7 +186,7 @@ items:
       any:
         - "[amount] +10"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   remove-1:
     slots: 41
@@ -198,7 +198,7 @@ items:
       any:
         - "[amount] -1"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   remove-5:
     slots: 42
@@ -211,7 +211,7 @@ items:
       any:
         - "[amount] -5"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
   remove-10:
     slots: 43
@@ -224,7 +224,7 @@ items:
       any:
         - "[amount] -10"
         - "=is:valid [sound] $click"
-        - "!=is:valid [open] context:true"
+        - "!=is:valid [back]"
 
 # --------------------------------------------------
 # GUI CONTEXTS

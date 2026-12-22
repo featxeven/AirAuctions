@@ -6,7 +6,7 @@ import com.ftxeven.airauctions.core.gui.config.Props.Schema;
 import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.airauctions.core.gui.config.Tiered.Tier;
-import com.ftxeven.airauctions.util.YamlMaps;
+import com.ftxeven.airauctions.config.MapLists;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
@@ -159,7 +159,7 @@ public final class ConfigReader {
                              TemplateKind kind,
                              Schema schema,
                              String label) {
-        return YamlMaps.<Tier>parseAll(raw, (entry, index) -> {
+        return MapLists.<Tier>parseAll(raw, (entry, index) -> {
             List<String> conditions = entry.getStringList("conditions");
 
             if (conditions.isEmpty()) {
