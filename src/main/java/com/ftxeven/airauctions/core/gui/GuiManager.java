@@ -262,17 +262,15 @@ public final class GuiManager {
             dynamic.prepare(viewer, session);
         }
 
-        int pages = session.totalPages();
-        int page = Math.min(session.page(), pages);
-        session.page(page);
+        session.page(Math.min(session.page(), session.totalPages()));
 
         GuiSession.Pagination shown = session.pagination();
 
         Map<String, String> placeholders = session.placeholders();
         placeholders.put("page", String.valueOf(shown.page()));
         placeholders.put("pages", String.valueOf(shown.pages()));
-        placeholders.put("has_previous_page", String.valueOf(page > 1));
-        placeholders.put("has_next_page", String.valueOf(page < pages));
+        placeholders.put("has_previous_page", String.valueOf(shown.page() > 1));
+        placeholders.put("has_next_page", String.valueOf(shown.page() < shown.pages()));
     }
 
     // [refresh]
