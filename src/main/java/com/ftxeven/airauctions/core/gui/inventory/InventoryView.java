@@ -10,8 +10,8 @@ import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
 import com.ftxeven.airauctions.core.gui.render.Items;
 import com.ftxeven.airauctions.util.Messenger;
 import com.ftxeven.airauctions.util.Scheduler;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -27,13 +27,16 @@ public final class InventoryView implements ScreenView {
     private final GuiManager manager;
     private final Items items;
     private final Messenger messenger;
+    private final PlayerInventoryMask mask;
 
     public InventoryView(GuiManager manager,
                          Items items,
-                         Messenger messenger) {
+                         Messenger messenger,
+                         PlayerInventoryMask mask) {
         this.manager = manager;
         this.items = items;
         this.messenger = messenger;
+        this.mask = mask;
     }
 
     // Lifecycle
@@ -44,14 +47,14 @@ public final class InventoryView implements ScreenView {
                         @Nullable GuiSession previous,
                         boolean entry) {
         GuiSettings.Inventory settings = settings(session);
+        Canvas canvas = new Canvas(settings);
 
-        session.attachInventory(Bukkit.createInventory(null, settings.rows() * 9));
+        session.canvas(canvas);
         draw(viewer, session);
-
-        Inventory window = titled(viewer, session);
+        canvas.title(messenger.renderLine(viewer, settings.title(), session.placeholders()));
 
         manager.remember(viewer, session);
-        viewer.openInventory(window);
+        show(viewer, canvas);
 
         if (entry) {
             run(settings.openActions(), viewer, session, "<open-actions>");
@@ -65,7 +68,10 @@ public final class InventoryView implements ScreenView {
     public void redraw(Player viewer,
                        GuiSession session,
                        boolean resumed) {
-        if (settings(session).forceReopen()) {
+        GuiSettings.Inventory settings = settings(session);
+
+        // a window can't change shape in place, and pages may differ in rows or in hiding the player's inventory
+        if (settings.forceReopen() || !session.canvas().fits(settings)) {
             manager.open(viewer, session.baseDefinition(), session.placeholders(),
                     OpenOptions.silentReopen(session.flagResolver()));
             return;
@@ -75,14 +81,14 @@ public final class InventoryView implements ScreenView {
         manager.remember(viewer, session);
 
         if (resumed) {
-            viewer.openInventory(session.inventory());
+            show(viewer, session.canvas());
         }
     }
 
     @Override
     public void dismiss(Player viewer,
                         GuiSession session) {
-        if (viewer.getOpenInventory().getTopInventory().equals(session.inventory())) {
+        if (session.owns(viewer.getOpenInventory().getTopInventory())) {
             viewer.closeInventory();
         }
     }
@@ -93,17 +99,62 @@ public final class InventoryView implements ScreenView {
         run(settings(session).closeActions(), viewer, session, "<close-actions>");
     }
 
+    // Player inventory
+
+    // a masked window that closes takes its mask with it, and the viewer is sent their own items again
+    public void release(Player viewer,
+                        Inventory closed) {
+        if (closed.getHolder(false) instanceof Canvas canvas && canvas.hidesPlayerInventory()) {
+            mask.lift(viewer);
+            resync(viewer);
+        }
+    }
+
+    // the client acts on a click before the server refuses it, which leaves it wrong about items only it was shown
+    public void resync(Player viewer) {
+        Scheduler.runEntityLater(viewer, () -> {
+            viewer.updateInventory();
+            viewer.sendEquipmentChange(viewer, EquipmentSlot.OFF_HAND, viewer.getInventory().getItemInOffHand());
+        }, 1L);
+    }
+
+    // on disable nothing can be scheduled or listened for, so a masked window is taken down on the spot
+    public void restore(Player viewer,
+                        GuiSession session) {
+        if (session.owns(viewer.getOpenInventory().getTopInventory()) && session.canvas().hidesPlayerInventory()) {
+            viewer.closeInventory();
+            viewer.updateInventory();
+        }
+    }
+
     // Drawing
 
     public void render(Player viewer,
                        GuiSession session) {
         manager.prepare(viewer, session);
         draw(viewer, session);
+        flush(viewer, session.canvas());
+    }
+
+    private void show(Player viewer,
+                      Canvas canvas) {
+        Inventory window = canvas.getInventory();
+
+        mask.open(viewer, window.getSize(), canvas.snapshot(), () -> viewer.openInventory(window));
+    }
+
+    // the window syncs on its own, what stands in for the player's inventory has to be sent
+    private void flush(Player viewer,
+                       Canvas canvas) {
+        if (canvas.stale()) {
+            mask.update(viewer, canvas.snapshot());
+            viewer.updateInventory();
+        }
     }
 
     private void draw(Player viewer,
                       GuiSession session) {
-        session.inventory().clear();
+        session.canvas().clear();
         session.clearDynamicSlots();
         session.clearClaims();
 
@@ -143,8 +194,8 @@ public final class InventoryView implements ScreenView {
                 context(session, item.key()), session.openTick(), null);
 
         for (int slot : item.slots()) {
-            if (slot >= 0 && slot < session.inventory().getSize() && !session.covered(slot)) {
-                session.inventory().setItem(slot, stack);
+            if (!session.covered(slot)) {
+                session.canvas().set(slot, stack);
             }
         }
 
@@ -188,7 +239,7 @@ public final class InventoryView implements ScreenView {
 
         String key = "slot-" + slot;
 
-        session.inventory().setItem(slot, items.build(
+        session.canvas().set(slot, items.build(
                 resolved, viewer, entry.placeholders(), settings(session).trimLore(),
                 context(session, key), session.openTick(), entry.baseItem()));
 
@@ -216,6 +267,7 @@ public final class InventoryView implements ScreenView {
         session.animationTask(Scheduler.runEntityTimer(viewer, () -> {
             if (session.active() && !session.awaitingPrompt()) {
                 animated.forEach(item -> drawStatic(viewer, session, item));
+                flush(viewer, session.canvas());
             }
         }, interval, interval).orElse(null));
     }
@@ -237,18 +289,6 @@ public final class InventoryView implements ScreenView {
     }
 
     // Helpers
-
-    private Inventory titled(Player viewer,
-                             GuiSession session) {
-        Inventory contents = session.inventory();
-        Inventory window = Bukkit.createInventory(null, contents.getSize(),
-                messenger.renderLine(viewer, settings(session).title(), session.placeholders()));
-
-        window.setContents(contents.getContents());
-        session.attachInventory(window);
-
-        return window;
-    }
 
     private void run(List<String> lines,
                      Player viewer,

@@ -3,6 +3,7 @@ package com.ftxeven.airauctions.gui.screen;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.config.Tiered;
+import com.ftxeven.airauctions.core.gui.inventory.Canvas;
 import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
 import com.ftxeven.airauctions.database.query.PageResult;
@@ -16,7 +17,6 @@ import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.jetbrains.annotations.Nullable;
@@ -218,7 +218,7 @@ public abstract class ListingScreen implements DynamicRenderer {
             return;
         }
 
-        Inventory inventory = session.inventory();
+        Canvas canvas = session.canvas();
         Iterator<Integer> slots = shulkerSlots.iterator();
 
         for (ItemStack content : shulkerBox.getInventory().getContents()) {
@@ -228,8 +228,8 @@ public abstract class ListingScreen implements DynamicRenderer {
 
             int slot = slots.next();
 
-            if (slot >= 0 && slot < inventory.getSize() && content != null && !content.getType().isAir()) {
-                inventory.setItem(slot, content.clone());
+            if (canvas.contains(slot) && content != null && !content.getType().isAir()) {
+                canvas.set(slot, content.clone());
                 session.claim(slot);
             }
         }

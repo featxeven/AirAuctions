@@ -77,7 +77,7 @@ items:
       - "<gray>Return to Marketplace."
     actions:
       any:
-        - "[open] gui:browsing/global page:resume"
+        - "[open] gui:browsing/market page:resume"
         - "[sound] $click"
 
   filter-category:

@@ -45,15 +45,21 @@ public final class InventoryClickHandler {
                        Player viewer) {
         GuiSession session = manager.session(viewer);
 
-        if (session == null || !event.getInventory().equals(session.inventory())) {
+        if (session == null || !session.owns(event.getInventory())) {
             return;
         }
 
         event.setCancelled(true);
 
-        if (event.getClickedInventory() == null
-                || !event.getClickedInventory().equals(session.inventory())) {
-            return; // Click landed in the player's own inventory, not this GUI
+        if (session.canvas().hidesPlayerInventory()) {
+            inventories.resync(viewer);
+        }
+
+        // raw slots run on into the player's inventory, which is part of the canvas only while hidden
+        int slot = event.getRawSlot();
+
+        if (!session.canvas().contains(slot)) {
+            return;
         }
 
         ItemConfig.ClickType type = ItemConfig.ClickType.from(event);
@@ -66,7 +72,6 @@ public final class InventoryClickHandler {
             return; // Anti-spam floor
         }
 
-        int slot = event.getSlot();
         GuiSession.DynamicSlot beforeResync = session.dynamicSlot(slot);
         boolean dynamicEntry = beforeResync != null;
 

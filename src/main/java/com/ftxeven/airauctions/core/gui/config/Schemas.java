@@ -124,7 +124,7 @@ public final class Schemas {
                 return null;
             }
 
-            List<Props> frames = YamlMaps.<Props>parseAll(block.getMapList("frames"), (entry, index) -> {
+            List<Props> frames = YamlMaps.parseAll(block.getMapList("frames"), (entry, index) -> {
                 String where = label + " animation frame #" + index;
                 return reader.props(reader.extend(entry, TemplateKind.ITEM, where), SCHEMA, where);
             });

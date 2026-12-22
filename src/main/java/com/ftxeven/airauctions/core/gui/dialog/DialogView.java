@@ -44,7 +44,7 @@ public final class DialogView implements ScreenView {
                         @Nullable GuiSession previous,
                         boolean entry) {
         // The client leaves a container for a dialog without the server hearing of it
-        if (previous != null && viewer.getOpenInventory().getTopInventory().equals(previous.inventory())) {
+        if (previous != null && previous.owns(viewer.getOpenInventory().getTopInventory())) {
             viewer.closeInventory();
         }
 

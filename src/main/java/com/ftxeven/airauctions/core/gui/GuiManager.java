@@ -15,6 +15,7 @@ import com.ftxeven.airauctions.core.gui.dialog.DialogResolver;
 import com.ftxeven.airauctions.core.gui.dialog.DialogView;
 import com.ftxeven.airauctions.core.gui.inventory.InventoryClickHandler;
 import com.ftxeven.airauctions.core.gui.inventory.InventoryView;
+import com.ftxeven.airauctions.core.gui.inventory.PlayerInventoryMask;
 import com.ftxeven.airauctions.core.gui.load.ConfigReader;
 import com.ftxeven.airauctions.core.gui.load.GuiLoader;
 import com.ftxeven.airauctions.core.gui.nav.BackLink;
@@ -69,6 +70,7 @@ public final class GuiManager {
     private final Map<UUID, GuiSession> sessions = new ConcurrentHashMap<>();
     private final Map<String, DynamicRenderer> renderers = new ConcurrentHashMap<>();
 
+    private final PlayerInventoryMask inventoryMask;
     private final InventoryView inventories;
     private final DialogView dialogs;
     private final InventoryClickHandler inventoryClicks;
@@ -91,7 +93,8 @@ public final class GuiManager {
         MaterialResolver materials = new MaterialResolver(builder.hooks, builder.heads, logger);
         this.items = new Items(conditions, materials, messenger, animations, logger);
 
-        this.inventories = new InventoryView(this, items, messenger);
+        this.inventoryMask = PlayerInventoryMask.create();
+        this.inventories = new InventoryView(this, items, messenger, inventoryMask);
         this.dialogs = new DialogView(
                 this,
                 new DialogResolver(conditions, logger),
@@ -331,7 +334,16 @@ public final class GuiManager {
     }
 
     public void shutdown() {
-        List.copyOf(sessions.keySet()).forEach(this::remove);
+        inventoryMask.shutdown();
+
+        for (UUID uuid : List.copyOf(sessions.keySet())) {
+            GuiSession session = remove(uuid);
+            Player viewer = Bukkit.getPlayer(uuid);
+
+            if (session != null && viewer != null) {
+                inventories.restore(viewer, session);
+            }
+        }
     }
 
     private @Nullable GuiSession remove(UUID uuid) {
@@ -379,7 +391,7 @@ public final class GuiManager {
                                     Player viewer) {
         GuiSession session = session(viewer);
 
-        if (session != null && event.getInventory().equals(session.inventory())) {
+        if (session != null && session.owns(event.getInventory())) {
             event.setCancelled(true);
         }
     }
@@ -392,10 +404,13 @@ public final class GuiManager {
 
     public void handleInventoryClose(Player viewer,
                                      Inventory closed) {
+        // whatever the current session is: the closed window may belong to an older one
+        inventories.release(viewer, closed);
+
         GuiSession session = session(viewer);
 
         // ignores other inventories, and the close that a prompt causes
-        if (session != null && closed.equals(session.inventory()) && !session.awaitingPrompt()) {
+        if (session != null && session.owns(closed) && !session.awaitingPrompt()) {
             end(viewer, false);
         }
     }
@@ -583,7 +598,7 @@ public final class GuiManager {
         }
 
         public @Nullable GuiManager build() {
-            GuiLoader loader = new GuiLoader(plugin, layoutReplaceKeys);
+            GuiLoader loader = new GuiLoader(plugin, layoutReplaceKeys, PlayerInventoryMask.supported());
 
             if (!loader.load()) {
                 return null;

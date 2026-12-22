@@ -28,6 +28,7 @@ public final class SettingsReader {
             "enabled",
             "trim-lore",
             "rows",
+            "hide-player-inventory",
             "pages",
             "force-reopen",
             "refresh-interval",
@@ -48,10 +49,13 @@ public final class SettingsReader {
 
     private final Logger logger;
     private final Sections sections;
+    private final boolean canHidePlayerInventory;
 
-    public SettingsReader(Logger logger) {
+    public SettingsReader(Logger logger,
+                          boolean canHidePlayerInventory) {
         this.logger = logger;
         this.sections = new Sections(logger);
+        this.canHidePlayerInventory = canHidePlayerInventory;
     }
 
     public GuiSettings readDefaults(@Nullable ConfigurationSection sec,
@@ -115,6 +119,8 @@ public final class SettingsReader {
                         (sec, key) -> sec.getBoolean(key)),
                 only(group, "rows", inherited.rows(),
                         (sec, key) -> clampRows(sec.getInt(key), context)),
+                only(group, "hide-player-inventory", inherited.hidePlayerInventory(),
+                        (sec, key) -> sec.getBoolean(key) && canHide(context)),
                 only(group, "pages", inherited.pages(),
                         (sec, key) -> atLeastOne(sec.getInt(key), inherited.pages(), "inventory.pages", context)),
                 only(group, "force-reopen", inherited.forceReopen(),
@@ -207,6 +213,15 @@ public final class SettingsReader {
         }
 
         return clamped;
+    }
+
+    // asked only by a GUI that turns hiding on
+    private boolean canHide(String context) {
+        if (!canHidePlayerInventory) {
+            logger.warning("'inventory.hide-player-inventory' in " + context + " needs PacketEvents, ignoring it");
+        }
+
+        return canHidePlayerInventory;
     }
 
     private int atLeastOne(int value,

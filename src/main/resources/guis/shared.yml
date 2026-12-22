@@ -44,6 +44,10 @@ defaults:
     close-actions:
       - "[sound] ui.toast.out 1 2"
 
+    # Hide the player's inventory while the GUI is open and free its slots for items.
+    # Requires PacketEvents.
+    hide-player-inventory: false
+
   # --- Dialog only ---
   dialog:
     # Whether Esc closes the dialog.

@@ -244,7 +244,7 @@ item-templates:
   # ROW TEMPLATES
   # ---------------------------------------------------
 
-  # Used by: browsing/global.yml, browsing/search.yml (default / browsing/global context)
+  # Used by: browsing/market.yml, browsing/search.yml (default / browsing/market context)
   row-market:
     lore:
       - "%item_lore%"

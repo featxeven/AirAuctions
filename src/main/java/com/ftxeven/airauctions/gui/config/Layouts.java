@@ -21,8 +21,12 @@ import java.util.concurrent.ConcurrentHashMap;
 // Every GUI's 'layout' section, read once per load, and which one applies to what is being drawn.
 public final class Layouts {
 
+    // contexts and pages can share a 'layout' section yet differ in how many slots they have
+    private record LayoutKey(ConfigurationSection section, int size) {
+    }
+
     private final GuiManager guis;
-    private final Map<ConfigurationSection, LayoutConfig> cache = new ConcurrentHashMap<>();
+    private final Map<LayoutKey, LayoutConfig> cache = new ConcurrentHashMap<>();
 
     public Layouts(GuiManager guis) {
         this.guis = guis;
@@ -35,13 +39,13 @@ public final class Layouts {
                 of(config);
 
                 config.pages().values().forEach(page ->
-                        read(page.layout(), id, page.settings().inventory().rows()));
+                        read(page.layout(), id, page.settings().inventory().size()));
 
                 config.contexts().values().forEach(context -> {
-                    read(context.layout(), id, context.settings().inventory().rows());
+                    read(context.layout(), id, context.settings().inventory().size());
 
                     context.pages().values().forEach(page ->
-                            read(page.layout(), id, page.settings().inventory().rows()));
+                            read(page.layout(), id, page.settings().inventory().size()));
                 });
             });
         }
@@ -53,7 +57,7 @@ public final class Layouts {
     }
 
     public LayoutConfig of(GuiConfig config) {
-        return read(config.layout(), config.id(), config.settings().inventory().rows());
+        return read(config.layout(), config.id(), config.settings().inventory().size());
     }
 
     // The layout a listing in 'scope' is drawn with. An expired or stored listing shown inside an active GUI is
@@ -95,10 +99,11 @@ public final class Layouts {
 
     // Reading
 
-    private LayoutConfig read(@Nullable ConfigurationSection section, String guiId, int rows) {
+    private LayoutConfig read(@Nullable ConfigurationSection section, String guiId, int size) {
         return section == null
                 ? LayoutConfig.EMPTY
-                : cache.computeIfAbsent(section, key -> parse(key, rows * 9, "GUI '" + guiId + "' layout"));
+                : cache.computeIfAbsent(new LayoutKey(section, size),
+                key -> parse(section, size, "GUI '" + guiId + "' layout"));
     }
 
     private LayoutConfig parse(ConfigurationSection sec, int size, String context) {

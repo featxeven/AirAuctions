@@ -181,16 +181,17 @@ public final class ConfigReader {
         return tiered(extend(sec, TemplateKind.ITEM, label), TemplateKind.ITEM, ItemFields.SCHEMA, label);
     }
 
+    // 'size' is how many slots the GUI has to place items on
     public @Nullable ItemConfig item(@Nullable ConfigurationSection sec,
                                      String key,
                                      String guiId,
-                                     int rows) {
+                                     int size) {
         if (sec == null) {
             return null;
         }
 
         String label = "GUI '" + guiId + "', item '" + key + "'";
-        Set<Integer> slots = Sections.slots(sec.get("slots"), rows * 9, label, logger);
+        Set<Integer> slots = Sections.slots(sec.get("slots"), size, label, logger);
 
         if (slots.isEmpty()) {
             logger.warning("Item '" + key + "' in GUI '" + guiId + "' has no valid slots, it will never render");

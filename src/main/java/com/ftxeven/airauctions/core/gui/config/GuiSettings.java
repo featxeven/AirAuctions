@@ -23,6 +23,7 @@ public record GuiSettings(Renderer renderer,
                     true,
                     true,
                     0,
+                    false,
                     1,
                     false,
                     -1,
@@ -55,15 +56,24 @@ public record GuiSettings(Renderer renderer,
                             boolean enabled,
                             boolean trimLore,
                             int rows,
+                            boolean hidePlayerInventory,
                             int pages,
                             boolean forceReopen,
                             int refreshInterval,
                             List<String> openActions,
                             List<String> closeActions
     ) {
+        // the player's main inventory and hotbar
+        public static final int PLAYER_SLOTS = 36;
+
         public Inventory {
             openActions = List.copyOf(openActions);
             closeActions = List.copyOf(closeActions);
+        }
+
+        // how many slots items can be placed on
+        public int size() {
+            return rows * 9 + (hidePlayerInventory ? PLAYER_SLOTS : 0);
         }
     }
 

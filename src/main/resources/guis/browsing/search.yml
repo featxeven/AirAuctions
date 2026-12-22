@@ -83,7 +83,7 @@ items:
         actions:
           any:
             - "[sound] $click"
-            - "[open] gui:browsing/global page:resume"
+            - "[open] gui:browsing/market page:resume"
 
   filter-category:
     template: filter-category
@@ -320,6 +320,6 @@ contexts:
         slots: 41
         template: sort-unclaimed
 
-  browsing/global:
+  browsing/market:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Search</bold></gradient> <dark_gray>- <white>\"%query%\" <dark_gray>(%page%/%pages%)"

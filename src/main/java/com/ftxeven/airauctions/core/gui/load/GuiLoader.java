@@ -47,11 +47,12 @@ public final class GuiLoader {
     private volatile Map<String, GuiConfig> definitions = Map.of();
 
     public GuiLoader(JavaPlugin plugin,
-                     Set<String> layoutReplaceKeys) {
+                     Set<String> layoutReplaceKeys,
+                     boolean canHidePlayerInventory) {
         this.bundledDefaults = new BundledDefaults(plugin);
         this.logger = plugin.getLogger();
         this.guisFolder = plugin.getDataFolder().toPath().resolve("guis");
-        this.settingsReader = new SettingsReader(logger);
+        this.settingsReader = new SettingsReader(logger, canHidePlayerInventory);
         this.layoutReplaceKeys = Set.copyOf(layoutReplaceKeys);
     }
 
@@ -286,7 +287,7 @@ public final class GuiLoader {
             }
         }
 
-        Map<String, ItemConfig> items = readItems(itemsSec, id, settings.inventory().rows());
+        Map<String, ItemConfig> items = readItems(itemsSec, id, settings.inventory().size());
 
         return new Layer(settingsSec, itemsSec, layoutSec, dialogSec, settings, items, dialog);
     }
@@ -336,13 +337,13 @@ public final class GuiLoader {
 
     private Map<String, ItemConfig> readItems(@Nullable ConfigurationSection itemsSec,
                                               String guiId,
-                                              int rows) {
+                                              int size) {
         Map<String, ItemConfig> items = new LinkedHashMap<>();
         Map<Integer, String> owner = new HashMap<>();
 
         if (itemsSec != null) {
             for (String key : itemsSec.getKeys(false)) {
-                ItemConfig item = reader.item(itemsSec.getConfigurationSection(key), key, guiId, rows);
+                ItemConfig item = reader.item(itemsSec.getConfigurationSection(key), key, guiId, size);
 
                 if (item == null) {
                     continue;

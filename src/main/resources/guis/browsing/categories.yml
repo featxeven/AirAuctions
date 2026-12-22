@@ -3,7 +3,7 @@
 
 settings:
   renderer: DIALOG
-  # When disabled, /ah skips this GUI and opens 'browsing/global' GUI directly.
+  # When disabled, /ah skips this GUI and opens 'browsing/market' GUI directly.
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Categories</bold></gradient>"
   inventory:
@@ -24,27 +24,27 @@ dialog:
       label: "<aqua><bold>All Listings"
       tooltip: "<gray>View every active listing across all categories."
       actions:
-        - "[open] gui:browsing/global filter:category:all"
+        - "[open] gui:browsing/market filter:category:all"
     gear:
       label: "<aqua><bold>Gear"
       tooltip: "<gray>Swords, bows, armor and related gear."
       actions:
-        - "[open] gui:browsing/global filter:category:gear"
+        - "[open] gui:browsing/market filter:category:gear"
     foods:
       label: "<aqua><bold>Foods"
       tooltip: "<gray>Food, potions and other consumables."
       actions:
-        - "[open] gui:browsing/global filter:category:foods"
+        - "[open] gui:browsing/market filter:category:foods"
     blocks:
       label: "<aqua><bold>Blocks"
       tooltip: "<gray>Bricks, concrete, planks and building materials."
       actions:
-        - "[open] gui:browsing/global filter:category:blocks"
+        - "[open] gui:browsing/market filter:category:blocks"
     misc:
       label: "<aqua><bold>Miscellaneous"
       tooltip: "<gray>Spawn eggs, utilities and farming supplies."
       actions:
-        - "[open] gui:browsing/global filter:category:misc"
+        - "[open] gui:browsing/market filter:category:misc"
   exit:
     label: "<red><bold>Close"
     actions:
@@ -85,7 +85,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[open] gui:browsing/global filter:category:all"
+        - "[open] gui:browsing/market filter:category:all"
     item-flags:
       - HIDE_ATTRIBUTES
     animation:
@@ -111,7 +111,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[open] gui:browsing/global filter:category:gear"
+        - "[open] gui:browsing/market filter:category:gear"
     item-flags:
       - HIDE_ATTRIBUTES
 
@@ -129,7 +129,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[open] gui:browsing/global filter:category:foods"
+        - "[open] gui:browsing/market filter:category:foods"
 
   category-blocks:
     slots: 23
@@ -145,7 +145,7 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[open] gui:browsing/global filter:category:blocks"
+        - "[open] gui:browsing/market filter:category:blocks"
 
   category-misc:
     slots: 25
@@ -161,4 +161,4 @@ items:
     actions:
       any:
         - "[sound] $click"
-        - "[open] gui:browsing/global filter:category:misc"
+        - "[open] gui:browsing/market filter:category:misc"

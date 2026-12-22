@@ -4,6 +4,7 @@ import com.ftxeven.airauctions.core.gui.config.GuiConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig;
 import com.ftxeven.airauctions.core.gui.dialog.DialogState;
+import com.ftxeven.airauctions.core.gui.inventory.Canvas;
 import com.ftxeven.airauctions.core.gui.nav.BackLink;
 import com.ftxeven.airauctions.core.gui.nav.ScreenKey;
 import com.ftxeven.airauctions.core.gui.render.Items;
@@ -39,7 +40,7 @@ public final class GuiSession {
     private final GuiSettings.Renderer renderer;
     private GuiConfig shown;
     private int shownPage = -1;
-    private Inventory inventory;
+    private Canvas canvas;
     private final DialogState dialog = new DialogState();
     private final Map<String, String> placeholders;
     private Function<String, String> flagResolver;
@@ -81,8 +82,8 @@ public final class GuiSession {
         return renderer;
     }
 
-    public void attachInventory(Inventory inventory) {
-        this.inventory = inventory;
+    public void canvas(Canvas canvas) {
+        this.canvas = canvas;
     }
 
     public DialogState dialog() {
@@ -165,8 +166,13 @@ public final class GuiSession {
         return baseDefinition;
     }
 
-    public Inventory inventory() {
-        return inventory;
+    public Canvas canvas() {
+        return canvas;
+    }
+
+    // whether 'inventory' is the window this session is drawn on
+    public boolean owns(Inventory inventory) {
+        return canvas != null && canvas.getInventory().equals(inventory);
     }
 
     public Map<String, String> placeholders() {
