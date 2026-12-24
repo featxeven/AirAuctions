@@ -7,7 +7,8 @@ import com.ftxeven.airauctions.core.gui.config.SharedConfig;
 import com.ftxeven.airauctions.core.gui.dialog.DialogSource;
 import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog;
 import com.ftxeven.airauctions.core.gui.load.PromptReader;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.event.packet.UncheckedSignChangeEvent;
@@ -218,7 +219,7 @@ public final class Prompts {
             case PromptConfig.Chat chat -> {
                 Map<String, String> placeholders = new LinkedHashMap<>(request.context().display());
                 placeholders.put("cancel_key", chat.cancelKey());
-                messenger.send(request.viewer(), chat.lines(), placeholders);
+                messenger.send(request.viewer(), Message.of(chat.lines(), placeholders));
             }
             case PromptConfig.Sign sign -> askSign(request, sign);
             case PromptConfig.Dialog dialog -> askDialog(request, dialog, Map.of(), Map.of());
@@ -232,9 +233,10 @@ public final class Prompts {
         BlockData data = Material.OAK_SIGN.createBlockData();
         Sign sign = (Sign) data.createBlockState();
         SignSide front = sign.getSide(Side.FRONT);
+        long openTick = request.context().session().openTick();
 
         prompt.lines().forEach((line, text) ->
-                front.line(line, messenger.renderLine(viewer, text, request.context().display())));
+                front.line(line, messenger.renderLine(viewer, text, request.context().display(), openTick)));
         front.line(SIGN_INPUT_LINE, Component.empty());
 
         viewer.sendBlockChange(location, data);

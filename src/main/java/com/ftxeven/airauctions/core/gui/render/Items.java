@@ -7,7 +7,7 @@ import com.ftxeven.airauctions.core.gui.config.ItemConfig.ClickType;
 import com.ftxeven.airauctions.core.gui.config.Props;
 import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.airauctions.core.gui.config.Tiered;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.util.Placeholders;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;

@@ -2,82 +2,104 @@ package com.ftxeven.airauctions.command.admin;
 
 import com.ftxeven.airauctions.AirAuctions;
 import com.ftxeven.airauctions.command.Feedback;
-import com.ftxeven.airauctions.core.command.CommandHandler;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabSources;
+import com.ftxeven.airauctions.core.command.argument.FlagTokens;
+import com.ftxeven.airauctions.core.command.argument.Targets;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.render.ListingOptions;
-import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.stream.Stream;
 
-public final class OpenCommand implements CommandHandler {
+final class OpenCommand extends Subcommand {
 
     private static final List<String> FILTERS = List.of("category", "type", "economy");
     private static final List<String> SORTS = List.of("active", "unclaimed", "history");
+    private static final List<FlagTokens.Flag> FLAGS = Stream.concat(FILTERS.stream(), Stream.of("sort", "target"))
+            .map(FlagTokens.Flag::any)
+            .toList();
     private static final int MAX_SUGGESTIONS = 20;
 
     private final AirAuctions plugin;
-    private final Feedback feedback;
+    private final Targets targets;
 
-    public OpenCommand(AirAuctions plugin,
-                       Feedback feedback) {
+    OpenCommand(AirAuctions plugin,
+                Feedback feedback,
+                Targets targets) {
+        super(feedback, "open",
+                "<gui-id> <player> [-category:id] [-type:id] [-economy:id] [-sort:id] [-target:name]",
+                Arity.between(2, 2 + FLAGS.size()));
         this.plugin = plugin;
-        this.feedback = feedback;
-    }
-
-    @Override
-    public String name() {
-        return "open";
-    }
-
-    @Override
-    public Arity arity(CommandSender sender) {
-        return Arity.between(2, 7);
-    }
-
-    @Override
-    public String usage(CommandSender sender) {
-        return "/%label% %sublabel% <gui-id> <player> [category] [type] [economy] [sort] [target]";
+        this.targets = targets;
     }
 
     @Override
     public void execute(Invocation invocation) {
         CommandSender sender = invocation.sender();
-        String guiId = invocation.args()[0];
+        String[] args = invocation.args();
+        String guiId = args[0];
 
         if (!plugin.guis().ids().contains(guiId)) {
             feedback.send(sender, "errors.access.gui-not-found", Map.of("gui", guiId));
             return;
         }
 
-        String viewerName = invocation.args()[1];
-        Player viewer = Bukkit.getPlayerExact(viewerName);
+        Player viewer = Bukkit.getPlayerExact(args[1]);
 
         if (viewer == null) {
-            feedback.playerNotOnline(sender, viewerName);
+            feedback.playerNotOnline(sender, args[1]);
             return;
         }
 
-        Map<String, Object> attributes = readAttributes(invocation);
+        readFlags(args, 2, FLAGS).ifPresentOrElse(
+                flags -> open(sender, viewer, guiId, flags),
+                () -> sendUsage(invocation));
+    }
+
+    private void open(CommandSender sender,
+                      Player viewer,
+                      String guiId,
+                      Map<String, String> flags) {
+        String targetName = flags.get("target");
+
+        if (targetName == null) {
+            show(viewer, guiId, flags, null);
+        } else {
+            targets.find(sender, targetName, target -> show(viewer, guiId, flags, target));
+        }
+    }
+
+    private void show(Player viewer,
+                      String guiId,
+                      Map<String, String> flags,
+                      @Nullable Targets.Known target) {
+        Map<String, Object> attributes = new HashMap<>();
         Map<String, String> placeholders = new HashMap<>();
-        String targetName = invocation.arg(6);
 
-        if (targetName != null) {
-            Optional<PlayerData> target = plugin.services().players().findByName(targetName);
+        for (String filter : FILTERS) {
+            String value = flags.get(filter);
 
-            if (target.isEmpty()) {
-                feedback.unknownPlayer(sender, targetName);
-                return;
+            if (value != null) {
+                attributes.put(SessionKeys.filter(filter), value);
             }
+        }
 
-            attributes.put(GuiSession.ATTR_TARGET, target.get().uuid());
-            placeholders.put("seller", target.get().name());
+        // one sort flag, for whichever dimension the GUI sorts by
+        String sort = flags.get("sort");
+
+        if (sort != null) {
+            SORTS.forEach(dimension -> attributes.put(SessionKeys.sort(dimension), sort));
+        }
+
+        if (target != null) {
+            attributes.put(GuiSession.ATTR_TARGET, target.uuid());
+            placeholders.put("seller", target.name());
         }
 
         // the viewer may not be the sender: open on the viewer's own thread
@@ -92,36 +114,27 @@ public final class OpenCommand implements CommandHandler {
     @Override
     public List<String> tabComplete(CommandSender sender,
                                     String[] args) {
-        Collection<String> candidates = switch (args.length) {
-            case 1 -> plugin.guis().ids();
-            case 2, 7 -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
-            case 3, 4, 5 -> ListingOptions.filters(plugin.configs(), FILTERS.get(args.length - 3)).keySet();
-            case 6 -> sortKeys();
-            default -> List.of();
-        };
-
-        return TabSources.matching(candidates, args[args.length - 1], MAX_SUGGESTIONS);
+        return super.tabComplete(sender, args).stream().limit(MAX_SUGGESTIONS).toList();
     }
 
-    private static Map<String, Object> readAttributes(Invocation invocation) {
-        Map<String, Object> attributes = new HashMap<>();
+    @Override
+    protected Collection<String> suggestions(CommandSender sender,
+                                             String[] args) {
+        return switch (args.length) {
+            case 1 -> plugin.guis().ids();
+            case 2 -> onlineNames();
+            default -> suggestFlags(args, 2, FLAGS, this::values);
+        };
+    }
 
-        for (int i = 0; i < FILTERS.size(); i++) {
-            String value = invocation.arg(2 + i);
-
-            if (value != null) {
-                attributes.put(SessionKeys.filter(FILTERS.get(i)), value);
-            }
-        }
-
-        // one sort argument, for whichever dimension the GUI sorts by
-        String sort = invocation.arg(5);
-
-        if (sort != null) {
-            SORTS.forEach(dimension -> attributes.put(SessionKeys.sort(dimension), sort));
-        }
-
-        return attributes;
+    private List<String> values(String flag) {
+        return switch (flag) {
+            case "target" -> onlineNames();
+            case "sort" -> List.copyOf(sortKeys());
+            default -> FILTERS.contains(flag)
+                    ? List.copyOf(ListingOptions.filters(plugin.configs(), flag).keySet())
+                    : List.of();
+        };
     }
 
     private Set<String> sortKeys() {

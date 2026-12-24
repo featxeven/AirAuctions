@@ -18,8 +18,10 @@ import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.service.player.PlayerService;
 import com.ftxeven.airauctions.util.ItemDelivery;
 import com.ftxeven.airauctions.util.ItemDisplay;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.TimeFormatter;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -30,7 +32,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class AuctionService {
 
@@ -111,11 +113,15 @@ public final class AuctionService {
 
     public void announceCreated(Player seller,
                                 ListingService.Prepared prepared) {
-        messenger.send(seller, configs.lang().get("auctions.sell.success"), prepared.placeholders());
-        UUID excluded = configs.main().auctions().flow().announceToSeller()
-                ? null
-                : seller.getUniqueId();
-        messenger.broadcast(configs.lang().get("auctions.sell.broadcast"), prepared.placeholders(), excluded);
+        messenger.send(seller, Message.of(configs.lang().get("auctions.sell.success"), prepared.placeholders()));
+
+        Predicate<Player> audience = configs.main().auctions().flow().announceToSeller()
+                ? Messenger.EVERYONE
+                : player -> !player.getUniqueId().equals(seller.getUniqueId());
+        messenger.broadcast(
+                Message.of(configs.lang().get("auctions.sell.broadcast"), prepared.placeholders()),
+                audience);
+
         discord.auctionCreated((Listing.Auction) prepared.listing(), prepared.placeholders());
     }
 
@@ -358,9 +364,9 @@ public final class AuctionService {
         Map<String, String> buyerPlaceholders = ItemDisplay.placeholders(info.item(), amount, configs.lang());
         buyerPlaceholders.put("seller", players.name(info.seller()));
         economy.formatInto(buyerPlaceholders, "price", info.economy(), quote.price());
-        messenger.send(buyer, configs.lang().get("auctions.purchase.success"), buyerPlaceholders);
+        messenger.send(buyer, Message.of(configs.lang().get("auctions.purchase.success"), buyerPlaceholders));
         if (delivery == ItemDelivery.Result.DROPPED) {
-            messenger.send(buyer, configs.lang().get("auctions.purchase.dropped"));
+            messenger.send(buyer, Message.of(configs.lang().get("auctions.purchase.dropped"), Map.of()));
         }
 
         Map<String, String> sellerPlaceholders = ItemDisplay.placeholders(info.item(), amount, configs.lang());
@@ -373,12 +379,12 @@ public final class AuctionService {
                 quote.tax(),
                 EconomyService.ChargeKind.TAX);
 
-        if (remainingAfter <= 0) {
-            messenger.send(info.seller(), configs.lang().get("auctions.sell.sold"), sellerPlaceholders);
-        } else {
+        String key = "auctions.sell.sold";
+        if (remainingAfter > 0) {
             sellerPlaceholders.put("remaining_amount", String.valueOf(remainingAfter));
-            messenger.send(info.seller(), configs.lang().get("auctions.sell.partial-sold"), sellerPlaceholders);
+            key = "auctions.sell.partial-sold";
         }
+        messenger.send(Bukkit.getPlayer(info.seller()), Message.of(configs.lang().get(key), sellerPlaceholders));
 
         discord.auctionSold(info, buyerPlaceholders, sellerPlaceholders, remainingAfter);
     }

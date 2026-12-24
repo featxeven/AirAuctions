@@ -2,7 +2,8 @@ package com.ftxeven.airauctions.command;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.command.CommandDispatcher;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -30,13 +31,13 @@ public final class Feedback implements CommandDispatcher.Messages {
 
     public void send(CommandSender sender,
                      String key) {
-        messenger.send(sender, configs.lang().get(key));
+        send(sender, key, Map.of());
     }
 
     public void send(CommandSender sender,
                      String key,
                      Map<String, String> placeholders) {
-        messenger.send(sender, configs.lang().get(key), placeholders);
+        messenger.send(sender, Message.of(configs.lang().get(key), placeholders));
     }
 
     // Errors
@@ -101,7 +102,7 @@ public final class Feedback implements CommandDispatcher.Messages {
         Scheduler.runEntity(recipient, () -> {
             Map<String, String> filled = new LinkedHashMap<>(placeholders.apply(recipient));
             filled.put("player", senderName);
-            messenger.send(recipient, template, filled);
+            messenger.send(recipient, Message.of(template, filled));
         });
     }
 }

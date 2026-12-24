@@ -16,11 +16,19 @@ public final class CommandDispatcher {
 
     private final Messages messages;
     private final BooleanSupplier strictArgs;
+    private final Gate gate;
 
     public CommandDispatcher(Messages messages,
                              BooleanSupplier strictArgs) {
+        this(messages, strictArgs, (handler, invocation) -> true);
+    }
+
+    public CommandDispatcher(Messages messages,
+                             BooleanSupplier strictArgs,
+                             Gate gate) {
         this.messages = messages;
         this.strictArgs = strictArgs;
+        this.gate = gate;
     }
 
     // Running
@@ -34,12 +42,16 @@ public final class CommandDispatcher {
         }
 
         if (!handler.allows(sender)) {
-            messages.noPermission(sender, handler.permission());
+            if (!handler.explain(CommandHandler.Refusal.PERMISSION, invocation)) {
+                messages.noPermission(sender, handler.permission());
+            }
             return;
         }
 
         if (handler.playerOnly() && !(sender instanceof Player)) {
-            messages.playerOnly(sender);
+            if (!handler.explain(CommandHandler.Refusal.PLAYER_ONLY, invocation)) {
+                messages.playerOnly(sender);
+            }
             return;
         }
 
@@ -52,14 +64,18 @@ public final class CommandDispatcher {
     private void execute(CommandHandler handler,
                          Invocation invocation) {
         CommandSender sender = invocation.sender();
-        Arity arity = handler.arity(sender);
+        Arity arity = handler.arity(sender, invocation.args());
         int count = invocation.args().length;
 
         if (arity.tooFew(count)) {
-            messages.incorrectUsage(sender, invocation.format(handler.usage(sender)));
+            if (!handler.explain(CommandHandler.Refusal.USAGE, invocation)) {
+                messages.incorrectUsage(sender, invocation.format(handler.usage(sender)));
+            }
         } else if (arity.tooMany(count) && strictArgs.getAsBoolean()) {
-            messages.tooManyArguments(sender, invocation.format(handler.usage(sender)));
-        } else {
+            if (!handler.explain(CommandHandler.Refusal.TOO_MANY, invocation)) {
+                messages.tooManyArguments(sender, invocation.format(handler.usage(sender)));
+            }
+        } else if (gate.allows(handler, invocation)) {
             handler.execute(invocation);
         }
     }
@@ -93,6 +109,13 @@ public final class CommandDispatcher {
 
     // Types
 
+    // a project's own last check before a handler runs, such as a cooldown. It tells the sender why when it refuses
+    @FunctionalInterface
+    public interface Gate {
+        boolean allows(CommandHandler handler,
+                       Invocation invocation);
+    }
+
     // what the host project says when a check fails
     public interface Messages {
 
@@ -109,5 +132,8 @@ public final class CommandDispatcher {
 
         void unknownPlayer(CommandSender sender,
                            String name);
+
+        void playerNotOnline(CommandSender sender,
+                             String name);
     }
 }

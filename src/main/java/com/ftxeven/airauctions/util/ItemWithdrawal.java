@@ -3,68 +3,121 @@ package com.ftxeven.airauctions.util;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.function.Predicate;
+
+// takes items out of an inventory, all or nothing
 public final class ItemWithdrawal {
+
+    private static final int NO_SLOT = -1;
 
     private ItemWithdrawal() {
     }
 
+    // One item
+
     public static boolean has(Inventory inventory,
                               ItemStack snapshot,
                               int amount) {
-        return available(inventory, snapshot) >= amount;
+        return new Plan(inventory, inventory.getContents()).reserve(snapshot::isSimilar, amount);
     }
 
+    // drains 'preferredSlot' first
     public static boolean take(Inventory inventory,
                                ItemStack snapshot,
                                int amount,
                                int preferredSlot) {
-        if (!has(inventory, snapshot, amount)) {
+        Plan plan = new Plan(inventory, inventory.getContents());
+
+        if (!plan.reserve(snapshot::isSimilar, amount, preferredSlot)) {
             return false;
         }
 
-        int size = inventory.getContents().length;
-        int remaining = drain(inventory, snapshot, amount, preferredSlot);
-
-        for (int slot = 0; remaining > 0 && slot < size; slot++) {
-            if (slot != preferredSlot) {
-                remaining = drain(inventory, snapshot, remaining, slot);
-            }
-        }
-
+        plan.take();
         return true;
     }
 
-    private static int drain(Inventory inventory,
-                             ItemStack snapshot,
-                             int remaining,
-                             int slot) {
-        ItemStack stack = inventory.getItem(slot);
-        if (stack == null
-                || stack.getAmount() <= 0
-                || !stack.isSimilar(snapshot)) {
-            return remaining;
-        }
+    // Several requirements
 
-        int taken = Math.min(remaining, stack.getAmount());
-        if (taken >= stack.getAmount()) {
-            inventory.setItem(slot, null);
-        } else {
-            stack.setAmount(stack.getAmount() - taken);
-            inventory.setItem(slot, stack);
-        }
-
-        return remaining - taken;
+    // storage slots only, so worn armor and the offhand are safe. Single use, within the same tick
+    public static Plan plan(Inventory inventory) {
+        return new Plan(inventory, inventory.getStorageContents());
     }
 
-    private static int available(Inventory inventory,
-                                 ItemStack snapshot) {
-        int total = 0;
-        for (ItemStack stack : inventory.getContents()) {
-            if (stack != null && stack.isSimilar(snapshot)) {
-                total += stack.getAmount();
+    public static final class Plan {
+
+        private final Inventory inventory;
+        private final ItemStack[] stacks;
+        private final int[] claimed;
+
+        private Plan(Inventory inventory,
+                     ItemStack[] stacks) {
+            this.inventory = inventory;
+            this.stacks = stacks;
+            this.claimed = new int[stacks.length];
+        }
+
+        public boolean reserve(Predicate<ItemStack> matches,
+                               int amount) {
+            return reserve(matches, amount, NO_SLOT);
+        }
+
+        // claims out of what earlier calls left. False leaves the plan as it was
+        public boolean reserve(Predicate<ItemStack> matches,
+                               int amount,
+                               int preferredSlot) {
+            int[] next = claimed.clone();
+            int needed = amount;
+
+            if (preferredSlot >= 0 && preferredSlot < stacks.length) {
+                needed = claim(next, preferredSlot, matches, needed);
+            }
+
+            for (int slot = 0; slot < stacks.length && needed > 0; slot++) {
+                needed = claim(next, slot, matches, needed);
+            }
+
+            if (needed > 0) {
+                return false;
+            }
+
+            System.arraycopy(next, 0, claimed, 0, next.length);
+            return true;
+        }
+
+        public void take() {
+            for (int slot = 0; slot < claimed.length; slot++) {
+                ItemStack stack = claimed[slot] > 0 ? inventory.getItem(slot) : null;
+
+                if (stack == null) {
+                    continue;
+                }
+
+                int left = stack.getAmount() - claimed[slot];
+
+                if (left > 0) {
+                    stack.setAmount(left);
+                    inventory.setItem(slot, stack);
+                } else {
+                    inventory.setItem(slot, null);
+                }
             }
         }
 
-        return total;
+        // how many are still needed after this slot
+        private int claim(int[] claims,
+                          int slot,
+                          Predicate<ItemStack> matches,
+                          int needed) {
+            ItemStack stack = stacks[slot];
+
+            if (needed <= 0 || stack == null || stack.getType().isAir() || !matches.test(stack)) {
+                return needed;
+            }
+
+            int taken = Math.max(0, Math.min(needed, stack.getAmount() - claims[slot]));
+            claims[slot] += taken;
+
+            return needed - taken;
+        }
     }
 }

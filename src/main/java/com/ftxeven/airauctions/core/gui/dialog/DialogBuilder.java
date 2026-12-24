@@ -8,7 +8,7 @@ import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog.Input;
 import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.core.gui.render.Items;
 import com.ftxeven.airauctions.core.gui.render.Lines;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -365,7 +365,7 @@ public final class DialogBuilder {
     private Component line(Player viewer,
                            ResolvedDialog resolved,
                            String text) {
-        return messenger.renderLine(viewer, text, resolved.display());
+        return messenger.renderLine(viewer, text, resolved.display(), resolved.openTick());
     }
 
     // Null when nothing is left to show

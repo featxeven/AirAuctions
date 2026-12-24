@@ -1,29 +1,26 @@
 package com.ftxeven.airauctions.core.command.argument;
 
 import com.ftxeven.airauctions.core.command.CommandDispatcher;
+import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
 // turns a typed player argument or selector into who a command acts on, checking permissions on the way
 public final class Targets {
 
-    private final Function<String, Optional<Known>> players;
+    private final Lookup players;
     private final Supplier<Map<Selector, String>> selectors;
     private final CommandDispatcher.Messages messages;
 
-    public Targets(Function<String, Optional<Known>> players,
+    public Targets(Lookup players,
                    Supplier<Map<Selector, String>> selectors,
                    CommandDispatcher.Messages messages) {
         this.players = players;
@@ -41,14 +38,14 @@ public final class Targets {
                 .map(selector -> selectors.get().get(selector));
     }
 
-    private boolean matches(Selector selector,
-                            String typed) {
+    public boolean matches(Selector selector,
+                           String typed) {
         return typed.equalsIgnoreCase(selectors.get().get(selector));
     }
 
     // Resolving
 
-    // a null 'typed' means the sender
+    // anyone, online or not. A null 'typed' means the sender. 'action' runs later for an offline player
     public void resolve(CommandSender sender,
                         @Nullable String typed,
                         Access access,
@@ -67,15 +64,115 @@ public final class Targets {
             if (permitted(sender, access.server())) {
                 action.accept(new Target.Server());
             }
-        } else if (sender instanceof Player player && player.getName().equalsIgnoreCase(typed)) {
-            action.accept(self(player)); // naming yourself never needs the "others" node
         } else if (access.others() == null || permitted(sender, access.others())) {
-            players.apply(typed).ifPresentOrElse(
-                    found -> action.accept(new Target.Single(found.uuid(), found.name(), false)),
-                    () -> messages.unknownPlayer(sender, typed)
+            // any typed name needs the "others" node, the sender's own included
+            if (sender instanceof Player player && players.isSelf(player, typed)) {
+                action.accept(self(player));
+            } else {
+                find(sender, typed, found -> action.accept(
+                        new Target.Single(found.uuid(), found.name(), isSender(sender, found.uuid()))
+                ));
+            }
+        }
+    }
+
+    // online players only, so there is no server selector
+    public void resolveLive(CommandSender sender,
+                            @Nullable String typed,
+                            Access access,
+                            Consumer<LiveTarget> action) {
+        if (typed == null) {
+            if (sender instanceof Player player) {
+                action.accept(new LiveTarget.Single(player, true));
+            } else {
+                messages.playerOnly(sender);
+            }
+        } else if (access.all() != null && matches(Selector.ALL, typed)) {
+            if (permitted(sender, access.all())) {
+                action.accept(new LiveTarget.Online(List.copyOf(Bukkit.getOnlinePlayers())));
+            }
+        } else if (access.others() == null || permitted(sender, access.others())) {
+            if (sender instanceof Player player && players.isSelf(player, typed)) {
+                action.accept(new LiveTarget.Single(player, true));
+            } else {
+                players.online(typed).ifPresentOrElse(
+                        found -> action.accept(new LiveTarget.Single(found, found.equals(sender))),
+                        () -> messages.playerNotOnline(sender, typed)
+                );
+            }
+        }
+    }
+
+    // one named player, without permissions or selectors. Online players answer at once, the rest after an
+    // off-thread lookup
+    public void find(CommandSender sender,
+                     String typed,
+                     Consumer<Known> action) {
+        players.online(typed).ifPresentOrElse(
+                player -> action.accept(new Known(player.getUniqueId(), player.getName())),
+                () -> Scheduler.runAsync(() -> {
+                    Optional<Known> found = players.find(typed);
+
+                    Scheduler.runTargetAware(sender, () -> found.ifPresentOrElse(
+                            action,
+                            () -> messages.unknownPlayer(sender, typed)
+                    ));
+                })
+        );
+    }
+
+    // Running
+
+    // on the player's own thread when they are online, inline otherwise
+    public void runOnOwner(Target.Single target,
+                           Consumer<Optional<Player>> action) {
+        Player online = Bukkit.getPlayer(target.uuid());
+
+        if (online != null) {
+            Scheduler.runEntity(online, () -> action.accept(Optional.of(online)));
+        } else {
+            action.accept(Optional.empty());
+        }
+    }
+
+    // every stored player: online ones on their own thread, offline ones on the async thread walking the list
+    public void forEachServerMember(BiConsumer<UUID, Optional<Player>> action,
+                                    Runnable onComplete) {
+        Scheduler.runAsync(() -> {
+            for (UUID uuid : players.all()) {
+                Player online = Bukkit.getPlayer(uuid);
+
+                if (online != null) {
+                    Scheduler.runEntity(online, () -> action.accept(uuid, Optional.of(online)));
+                } else {
+                    action.accept(uuid, Optional.empty());
+                }
+            }
+
+            Scheduler.runGlobal(onComplete);
+        });
+    }
+
+    // 'onSingle' for one player. For many, 'onLive' or 'onOffline' for each, then 'onBulkDone' once
+    public void run(Target target,
+                    Consumer<Target.Single> onSingle,
+                    Consumer<Player> onLive,
+                    Consumer<UUID> onOffline,
+                    Runnable onBulkDone) {
+        switch (target) {
+            case Target.Single single -> onSingle.accept(single);
+            case Target.Online many -> {
+                many.players().forEach(player -> Scheduler.runEntity(player, () -> onLive.accept(player)));
+                onBulkDone.run();
+            }
+            case Target.Server ignored -> forEachServerMember(
+                    (uuid, online) -> online.ifPresentOrElse(onLive, () -> onOffline.accept(uuid)),
+                    onBulkDone
             );
         }
     }
+
+    // Internals
 
     private boolean permitted(CommandSender sender,
                               String permission) {
@@ -85,6 +182,11 @@ public final class Targets {
 
         messages.noPermission(sender, permission);
         return false;
+    }
+
+    private static boolean isSender(CommandSender sender,
+                                    UUID uuid) {
+        return sender instanceof Player player && player.getUniqueId().equals(uuid);
     }
 
     private static Target.Single self(Player player) {
@@ -123,6 +225,14 @@ public final class Targets {
         record Server() implements Target {}
     }
 
+    public sealed interface LiveTarget {
+
+        record Single(Player player,
+                      boolean self) implements LiveTarget {}
+
+        record Online(List<Player> players) implements LiveTarget {}
+    }
+
     // Null 'others' lets anyone be named. Null 'all' or 'server' means the command has no such selector
     public record Access(@Nullable String others,
                          @Nullable String all,
@@ -149,4 +259,29 @@ public final class Targets {
 
     public record Known(UUID uuid,
                         String name) {}
+
+    // where a project's players come from. Only 'find' has to be written, so a lambda is enough
+    @FunctionalInterface
+    public interface Lookup {
+
+        // anyone who has joined. Called off-thread, so it may read storage
+        Optional<Known> find(String typed);
+
+        // called on the sender's thread, so it must not read storage
+        default Optional<Player> online(String typed) {
+            return Optional.ofNullable(Bukkit.getPlayerExact(typed));
+        }
+
+        default boolean isSelf(Player player,
+                               String typed) {
+            return player.getName().equalsIgnoreCase(typed);
+        }
+
+        // who the server selector covers
+        default Iterable<UUID> all() {
+            return Arrays.stream(Bukkit.getOfflinePlayers())
+                    .map(OfflinePlayer::getUniqueId)
+                    .toList();
+        }
+    }
 }

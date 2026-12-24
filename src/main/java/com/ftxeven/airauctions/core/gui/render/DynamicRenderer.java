@@ -25,4 +25,9 @@ public interface DynamicRenderer {
                                         String source) {
         return null;
     }
+
+    // whether a 'force-reopen' GUI keeps its window and only has it renamed
+    default boolean updatesTitleInPlace() {
+        return false;
+    }
 }

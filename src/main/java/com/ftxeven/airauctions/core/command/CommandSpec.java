@@ -25,6 +25,18 @@ public record CommandSpec(boolean enabled,
         return new CommandSpec(false, id, List.of(), "", "", Map.of(), Map.of(), Map.of());
     }
 
+    // the first enabled command of 'commands' answering to 'label', with its id
+    public static Optional<Map.Entry<String, CommandSpec>> match(Map<String, CommandSpec> commands,
+                                                                 String label) {
+        return commands.entrySet().stream()
+                .filter(entry -> entry.getValue().enabled() && entry.getValue().matches(label))
+                .findFirst();
+    }
+
+    public boolean matches(String label) {
+        return name.equalsIgnoreCase(label) || aliases.stream().anyMatch(label::equalsIgnoreCase);
+    }
+
     public String usage(boolean others) {
         return others && !usageOthers.isBlank() ? usageOthers : usage;
     }

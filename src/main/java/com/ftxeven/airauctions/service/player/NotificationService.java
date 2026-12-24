@@ -9,7 +9,8 @@ import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.service.listing.workflow.BidService;
 import com.ftxeven.airauctions.util.ItemDisplay;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.Placeholders;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.entity.Player;
@@ -74,23 +75,11 @@ public final class NotificationService {
         Map<String, String> placeholders = new HashMap<>();
 
         if (!earnings.isEmpty()) {
-            appendPending(
-                    earnings,
-                    "notifications.earnings",
-                    "earned",
-                    "earnings",
-                    lines,
-                    placeholders);
+            appendPending(earnings, "notifications.earnings", "earned", "earnings", lines, placeholders);
         }
 
         if (!refunds.isEmpty()) {
-            appendPending(
-                    refunds,
-                    "notifications.refunds",
-                    "refund",
-                    "refunds",
-                    lines,
-                    placeholders);
+            appendPending(refunds, "notifications.refunds", "refund", "refunds", lines, placeholders);
         }
 
         if (!due.isEmpty()) {
@@ -98,7 +87,8 @@ public final class NotificationService {
             due.forEach(bid -> listings.markBidReminderShown(bid.info().id()));
         }
 
-        messenger.send(player, lines, placeholders);
+        messenger.send(player, Message.of(lines, placeholders));
+
         if (!earnings.isEmpty()) {
             deliverPendingEarnings(uuid, earnings);
         }

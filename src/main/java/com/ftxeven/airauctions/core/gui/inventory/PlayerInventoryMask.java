@@ -1,11 +1,13 @@
 package com.ftxeven.airauctions.core.gui.inventory;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-// Shows items in place of the viewer's own inventory while a window is open. Only what the client is told changes
+// What PacketEvents adds to a window: items shown in place of the viewer's own inventory, and a new title without
+// reopening it. Only what the client is told changes
 public interface PlayerInventoryMask {
 
     PlayerInventoryMask NONE = new PlayerInventoryMask() {
@@ -40,6 +42,11 @@ public interface PlayerInventoryMask {
 
     // the masked window closed
     void lift(Player viewer);
+
+    // renames the window the viewer has open. False when nothing was sent
+    default boolean retitle(Player viewer, Component title) {
+        return false;
+    }
 
     default void shutdown() {
     }

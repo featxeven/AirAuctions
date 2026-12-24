@@ -8,11 +8,7 @@ import com.ftxeven.airauctions.core.gui.action.BuiltinActions;
 import com.ftxeven.airauctions.core.gui.config.GuiConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig;
-import com.ftxeven.airauctions.core.gui.dialog.DialogBuilder;
-import com.ftxeven.airauctions.core.gui.dialog.DialogClickHandler;
-import com.ftxeven.airauctions.core.gui.dialog.DialogClientSupport;
-import com.ftxeven.airauctions.core.gui.dialog.DialogResolver;
-import com.ftxeven.airauctions.core.gui.dialog.DialogView;
+import com.ftxeven.airauctions.core.gui.dialog.*;
 import com.ftxeven.airauctions.core.gui.inventory.InventoryClickHandler;
 import com.ftxeven.airauctions.core.gui.inventory.InventoryView;
 import com.ftxeven.airauctions.core.gui.inventory.PlayerInventoryMask;
@@ -26,7 +22,9 @@ import com.ftxeven.airauctions.core.gui.prompt.Prompts;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
 import com.ftxeven.airauctions.core.gui.render.Items;
 import com.ftxeven.airauctions.core.gui.render.MaterialResolver;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
+import com.ftxeven.airauctions.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
@@ -37,14 +35,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.DoubleFunction;
@@ -135,6 +126,11 @@ public final class GuiManager {
                      OpenOptions options) {
         UUID uuid = viewer.getUniqueId();
         GuiSession previous = sessions.get(uuid);
+
+        // what was put into a live container is written back before the next screen reads anything
+        if (previous != null) {
+            previous.settle();
+        }
 
         boolean reopen = options.kind() == OpenOptions.Kind.REOPEN && previous != null;
         boolean entry = options.kind() == OpenOptions.Kind.ENTRY;
@@ -321,13 +317,13 @@ public final class GuiManager {
         prompts.disconnect(uuid);
     }
 
+    // each player is closed on their own thread, as Folia requires
     public void closeAll() {
         for (UUID uuid : List.copyOf(sessions.keySet())) {
             Player player = Bukkit.getPlayer(uuid);
 
-            if (player != null) {
-                close(player);
-            } else {
+            if (player == null
+                    || Scheduler.runEntity(player, () -> close(player), () -> disconnect(uuid)).isEmpty()) {
                 disconnect(uuid);
             }
         }
@@ -389,11 +385,7 @@ public final class GuiManager {
 
     public void handleInventoryDrag(InventoryDragEvent event,
                                     Player viewer) {
-        GuiSession session = session(viewer);
-
-        if (session != null && session.owns(event.getInventory())) {
-            event.setCancelled(true);
-        }
+        inventoryClicks.drag(event, viewer);
     }
 
     public void handleDialogClick(Player viewer,
@@ -435,7 +427,7 @@ public final class GuiManager {
         }
 
         if (message != null) {
-            messenger.send(viewer, List.of(message), Map.of("timeout", cooldownFormatter.apply(remaining)));
+            messenger.send(viewer, Message.of(List.of(message), Map.of("timeout", cooldownFormatter.apply(remaining))));
         }
 
         return true;
@@ -475,6 +467,18 @@ public final class GuiManager {
     public GuiManager onStaleClick(BiConsumer<Player, GuiSession> handler) {
         inventoryClicks.onStaleClick(handler);
         return this;
+    }
+
+    private volatile Function<String, List<Player>> recipients =
+            token -> Optional.ofNullable(Bukkit.getPlayerExact(token)).stream().toList();
+
+    public GuiManager recipientsBy(Function<String, List<Player>> recipients) {
+        this.recipients = recipients;
+        return this;
+    }
+
+    public List<Player> recipients(String token) {
+        return recipients.apply(token);
     }
 
     public boolean reload() {

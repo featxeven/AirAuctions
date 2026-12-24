@@ -1,12 +1,13 @@
 package com.ftxeven.airauctions.core.command.argument;
 
 import com.ftxeven.airauctions.core.command.CommandHandler.Arity;
+import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
-// Leading arguments followed by optional ones that config can switch off
+// Leading arguments followed by optional ones that config or permissions can switch off
 public final class ArgLayout<K> {
 
     private final int leading;
@@ -90,7 +91,16 @@ public final class ArgLayout<K> {
     public enum Presence {
         REQUIRED,
         OPTIONAL,
-        DISABLED
+        DISABLED;
+
+        public static Presence ofPermission(CommandSender sender,
+                                            String permission) {
+            return sender.hasPermission(permission) ? OPTIONAL : DISABLED;
+        }
+
+        public static Presence ofConfig(boolean enabled) {
+            return enabled ? OPTIONAL : DISABLED;
+        }
     }
 
     private record Slot<K>(K key,

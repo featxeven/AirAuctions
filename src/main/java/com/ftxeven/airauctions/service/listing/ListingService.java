@@ -2,6 +2,8 @@ package com.ftxeven.airauctions.service.listing;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.cache.WriteBehind;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.database.DatabaseManager;
 import com.ftxeven.airauctions.database.cache.CacheManager;
 import com.ftxeven.airauctions.database.cache.ListingCache;
@@ -20,6 +22,7 @@ import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.player.PlayerService;
 import com.ftxeven.airauctions.util.*;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -260,10 +263,9 @@ public final class ListingService {
                 return Outcome.denied(Denial.UNAVAILABLE);
             }
 
-            messenger.send(
-                    seller,
+            messenger.send(seller, Message.of(
                     configs.lang().get("listings.cancel.success"),
-                    ItemDisplay.placeholders(info.item(), amount, configs.lang()));
+                    ItemDisplay.placeholders(info.item(), amount, configs.lang())));
             return Outcome.success(new CancelSuccess(amount, Optional.empty()));
         }
 
@@ -273,12 +275,11 @@ public final class ListingService {
             return Outcome.denied("listings.cancel.errors.inventory-full");
         }
 
-        messenger.send(
-                seller,
+        messenger.send(seller, Message.of(
                 configs.lang().get("listings.cancel.instant.success"),
-                ItemDisplay.placeholders(info.item(), amount, configs.lang()));
+                ItemDisplay.placeholders(info.item(), amount, configs.lang())));
         if (delivery == ItemDelivery.Result.DROPPED) {
-            messenger.send(seller, configs.lang().get("listings.cancel.instant.dropped"));
+            messenger.send(seller, Message.of(configs.lang().get("listings.cancel.instant.dropped"), Map.of()));
         }
 
         return Outcome.success(new CancelSuccess(amount, Optional.of(delivery)));
@@ -321,7 +322,8 @@ public final class ListingService {
 
         Map<String, String> placeholders = ItemDisplay.placeholders(info.item(), info.amount(), configs.lang());
         placeholders.put("player", adminDisplayName(admin));
-        messenger.send(info.seller(), configs.lang().get("listings.delete.notify-seller"), placeholders);
+        messenger.send(Bukkit.getPlayer(info.seller()),
+                Message.of(configs.lang().get("listings.delete.notify-seller"), placeholders));
     }
 
     public void notifyAdminOfDeletion(Listing.Info info,
@@ -329,7 +331,7 @@ public final class ListingService {
         Map<String, String> placeholders = ItemDisplay.placeholders(info.item(), info.amount(), configs.lang());
         placeholders.put("id", info.id());
         placeholders.put("seller", players.name(info.seller()));
-        messenger.send(admin, configs.lang().get("listings.delete.success"), placeholders);
+        messenger.send(admin, Message.of(configs.lang().get("listings.delete.success"), placeholders));
     }
 
     public boolean deletionFeedbackAllowed(CommandSender admin,
@@ -358,7 +360,8 @@ public final class ListingService {
                                  Function<ItemStack, Optional<Prepared>> prepare,
                                  Consumer<Prepared> onListed) {
         Map<String, String> refusal = economy.feeShortfall(seller, provider, fee);
-        Runnable itemChanged = () -> messenger.send(seller, configs.lang().get("errors.item.changed"), refusal);
+        Runnable itemChanged = () ->
+                messenger.send(seller, Message.of(configs.lang().get("errors.item.changed"), refusal));
 
         if (!ItemWithdrawal.has(seller.getInventory(), snapshot, amount)) {
             itemChanged.run();
@@ -370,7 +373,8 @@ public final class ListingService {
 
         Optional<Prepared> prepared = prepare.apply(listedItem);
         if (prepared.isEmpty()) {
-            messenger.send(seller, configs.lang().get("errors.economy.insufficient-funds-fee"), refusal);
+            messenger.send(seller,
+                    Message.of(configs.lang().get("errors.economy.insufficient-funds-fee"), refusal));
             return;
         }
 

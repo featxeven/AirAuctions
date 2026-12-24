@@ -2,6 +2,7 @@ package com.ftxeven.airauctions.core.command;
 
 import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import com.ftxeven.airauctions.core.command.CommandHandler.Invocation;
+import com.ftxeven.airauctions.core.command.tabcomplete.TabSources;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -12,10 +13,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -36,6 +34,11 @@ public final class CommandRegistrar implements Listener {
         this.logger = plugin.getLogger();
         this.namespace = plugin.getName().toLowerCase(Locale.ROOT);
         Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    // every label this registrar got from the server, the namespaced ones included
+    public Set<String> labels() {
+        return Set.copyOf(owned.keySet());
     }
 
     // Registration
@@ -104,6 +107,8 @@ public final class CommandRegistrar implements Listener {
                     Arrays.copyOfRange(parts, 1, parts.length)
             ));
             event.setHandled(true);
+        } catch (TabSources.RegionThreadRequired ignored) {
+            // left unhandled, so the server completes it on the sender's region thread
         } catch (RuntimeException e) {
             logger.warning("Async tab-complete failed for '/" + parts[0] + "', falling back to sync: " + e);
         }

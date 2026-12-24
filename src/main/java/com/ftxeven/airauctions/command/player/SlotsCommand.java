@@ -6,6 +6,7 @@ import com.ftxeven.airauctions.core.command.argument.Targets.Target;
 import com.ftxeven.airauctions.permission.PermissionTiers;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.player.PlayerService;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -88,12 +89,12 @@ public final class SlotsCommand extends BaseCommand {
         Map<String, String> placeholders = placeholders(result, target.uuid());
 
         if (target.self()) {
-            messenger().send(sender, template(action, "self"), placeholders);
+            messenger().send(sender, Message.of(template(action, "self"), placeholders));
             return;
         }
 
         placeholders.put("target", target.name());
-        messenger().send(sender, template(action, "other"), placeholders);
+        messenger().send(sender, Message.of(template(action, "other"), placeholders));
         notifyAffected(sender, target.uuid(), action, result);
     }
 
@@ -123,7 +124,8 @@ public final class SlotsCommand extends BaseCommand {
 
             Map<String, String> placeholders =
                     Map.of("amount", String.valueOf(amount), "count", String.valueOf(affected));
-            Scheduler.runTargetAware(sender, () -> messenger().send(sender, template(action, summary), placeholders));
+            Scheduler.runTargetAware(sender,
+                    () -> messenger().send(sender, Message.of(template(action, summary), placeholders)));
         });
     }
 

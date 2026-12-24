@@ -1,20 +1,13 @@
 package com.ftxeven.airauctions.core.gui.action;
 
+import com.ftxeven.airauctions.core.action.ActionHandler;
+
 import java.util.concurrent.CompletableFuture;
 
-// what a '[key] args' line does. Most actions finish at once and only implement 'execute'. One that has to be waited
+// what a '[key] args' line does in a GUI. Most finish at once and only implement 'execute'. One that has to be waited
 // for is built with 'awaited', and the lines after it run once it completes
 @FunctionalInterface
-public interface Action {
-
-    void execute(ActionContext context,
-                 String args);
-
-    default CompletableFuture<Void> start(ActionContext context,
-                                          String args) {
-        execute(context, args);
-        return CompletableFuture.completedFuture(null);
-    }
+public interface Action extends ActionHandler<ActionContext> {
 
     @FunctionalInterface
     interface Async {
@@ -36,5 +29,10 @@ public interface Action {
                 return async.start(context, args);
             }
         };
+    }
+
+    // one of core/action, for a GUI
+    static Action of(ActionHandler<? super ActionContext> handler) {
+        return awaited(handler::start);
     }
 }

@@ -9,7 +9,7 @@ import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.workflow.AuctionService;
 import com.ftxeven.airauctions.service.listing.workflow.BidService;
-import com.ftxeven.airauctions.util.MiniText;
+import com.ftxeven.airauctions.core.message.MiniText;
 import com.ftxeven.airauctions.util.Placeholders;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import net.kyori.adventure.text.Component;

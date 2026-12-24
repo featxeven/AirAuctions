@@ -20,7 +20,7 @@ import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.service.Denial;
 import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;

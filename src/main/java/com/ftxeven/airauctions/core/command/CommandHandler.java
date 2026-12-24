@@ -11,7 +11,19 @@ import java.util.Optional;
 // one command or subcommand: who may run it, what it takes and what it does
 public interface CommandHandler {
 
+    // true when the command told the sender itself why the dispatcher stopped it
+    default boolean explain(Refusal reason,
+                            Invocation invocation) {
+        return false;
+    }
+
+    // what the player types
     String name();
+
+    // which command this is
+    default String id() {
+        return name();
+    }
 
     default List<String> aliases() {
         return List.of();
@@ -35,6 +47,12 @@ public interface CommandHandler {
 
     default Arity arity(CommandSender sender) {
         return Arity.NONE;
+    }
+
+    // override this one when the count depends on what was typed, such as on the action
+    default Arity arity(CommandSender sender,
+                        String[] args) {
+        return arity(sender);
     }
 
     // subcommands: the dispatcher routes to them and suggests their names
@@ -79,6 +97,14 @@ public interface CommandHandler {
     }
 
     // Types
+
+    // why the dispatcher stopped a run
+    enum Refusal {
+        PERMISSION,
+        PLAYER_ONLY,
+        USAGE,
+        TOO_MANY
+    }
 
     // how many arguments a command takes. A 'max' of -1 means no limit
     record Arity(int min,

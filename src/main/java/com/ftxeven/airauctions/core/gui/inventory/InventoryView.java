@@ -8,8 +8,10 @@ import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
 import com.ftxeven.airauctions.core.gui.render.Items;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.Scheduler;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -51,7 +53,10 @@ public final class InventoryView implements ScreenView {
 
         session.canvas(canvas);
         draw(viewer, session);
-        canvas.title(messenger.renderLine(viewer, settings.title(), session.placeholders()));
+
+        Component title = messenger.renderLine(viewer, settings.title(), session.placeholders(), session.openTick());
+        canvas.title(title);
+        session.title(title);
 
         manager.remember(viewer, session);
         show(viewer, canvas);
@@ -69,11 +74,17 @@ public final class InventoryView implements ScreenView {
                        GuiSession session,
                        boolean resumed) {
         GuiSettings.Inventory settings = settings(session);
+        boolean fits = session.canvas().fits(settings);
 
         // a window can't change shape in place, and pages may differ in rows or in hiding the player's inventory
-        if (settings.forceReopen() || !session.canvas().fits(settings)) {
-            manager.open(viewer, session.baseDefinition(), session.placeholders(),
-                    OpenOptions.silentReopen(session.flagResolver()));
+        if (settings.forceReopen() || !fits) {
+            if (fits && !resumed && retitle(viewer, session)) {
+                manager.remember(viewer, session);
+            } else {
+                manager.open(viewer, session.baseDefinition(), session.placeholders(),
+                        OpenOptions.silentReopen(session.flagResolver()));
+            }
+
             return;
         }
 
@@ -83,6 +94,34 @@ public final class InventoryView implements ScreenView {
         if (resumed) {
             show(viewer, session.canvas());
         }
+    }
+
+    // for a 'force-reopen' screen that keeps its window and only has it renamed. False when it has to be reopened
+    private boolean retitle(Player viewer,
+                            GuiSession session) {
+        DynamicRenderer dynamic = manager.dynamicRenderer(session.definition().id());
+
+        if (dynamic == null || !dynamic.updatesTitleInPlace()
+                || !session.owns(viewer.getOpenInventory().getTopInventory())) {
+            return false;
+        }
+
+        render(viewer, session);
+
+        // rendered after the redraw, so that it has what prepare() wrote
+        Component title = messenger.renderLine(
+                viewer, settings(session).title(), session.placeholders(), session.openTick());
+
+        if (title.equals(session.title())) {
+            return true;
+        }
+
+        if (!mask.retitle(viewer, title)) {
+            return false;
+        }
+
+        session.title(title);
+        return true;
     }
 
     @Override
@@ -131,6 +170,7 @@ public final class InventoryView implements ScreenView {
 
     public void render(Player viewer,
                        GuiSession session) {
+        session.settle();
         manager.prepare(viewer, session);
         draw(viewer, session);
         flush(viewer, session.canvas());

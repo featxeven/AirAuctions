@@ -2,7 +2,7 @@ package com.ftxeven.airauctions.api.papi;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.util.MiniText;
+import com.ftxeven.airauctions.core.message.MiniText;
 import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,13 +16,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
-final class EconomyPlaceholders {
+final class EconomySection {
 
     private final ServiceManager services;
     private final ConfigManager configs;
 
-    EconomyPlaceholders(ServiceManager services,
-                        ConfigManager configs) {
+    EconomySection(ServiceManager services,
+                   ConfigManager configs) {
         this.services = services;
         this.configs = configs;
     }

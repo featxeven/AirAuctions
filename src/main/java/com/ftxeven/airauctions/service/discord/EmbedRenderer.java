@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.service.discord;
 
 import com.ftxeven.airauctions.config.ExpansionsConfig;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 

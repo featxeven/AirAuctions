@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-final class GuiPlaceholders {
+final class GuiSection {
 
     private static final String FILTER_PREFIX = "filter_";
     private static final String SORT_PREFIX = "sort_";
@@ -30,9 +30,9 @@ final class GuiPlaceholders {
     private final ConfigManager configs;
     private final PlayerService players;
 
-    GuiPlaceholders(ListingGuiManager guis,
-                    ConfigManager configs,
-                    PlayerService players) {
+    GuiSection(ListingGuiManager guis,
+               ConfigManager configs,
+               PlayerService players) {
         this.guis = guis;
         this.configs = configs;
         this.players = players;

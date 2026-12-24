@@ -20,10 +20,8 @@ public final class ReferenceExpander {
         this.flattened = flattened;
     }
 
-    public static ReferenceExpander resolve(
-            Map<String, String> raw,
-            BiConsumer<String, String> onWarning
-    ) {
+    public static ReferenceExpander resolve(Map<String, String> raw,
+                                            BiConsumer<String, String> onWarning) {
         if (raw.isEmpty()) {
             return EMPTY;
         }
@@ -31,7 +29,13 @@ public final class ReferenceExpander {
         Map<String, String> flattened = new LinkedHashMap<>();
 
         for (String key : raw.keySet()) {
-            resolveOne(key, raw, flattened, new LinkedHashSet<>(), onWarning);
+            resolveOne(
+                    key,
+                    raw,
+                    flattened,
+                    new LinkedHashSet<>(),
+                    onWarning
+            );
         }
 
         return new ReferenceExpander(Map.copyOf(flattened));
@@ -72,10 +76,7 @@ public final class ReferenceExpander {
         }
 
         if (!stack.add(key)) {
-            onWarning.accept(
-                    key,
-                    "reference cycle detected involving '" + key + "', stopping expansion there"
-            );
+            onWarning.accept(key, "reference cycle detected involving '" + key + "', stopping expansion there");
             return raw.getOrDefault(key, "");
         }
 
@@ -90,12 +91,15 @@ public final class ReferenceExpander {
             String refKey = matcher.group(1);
 
             if (raw.containsKey(refKey)) {
-                out.append(resolveOne(refKey, raw, flattened, stack, onWarning));
+                out.append(resolveOne(
+                        refKey,
+                        raw,
+                        flattened,
+                        stack,
+                        onWarning
+                ));
             } else {
-                onWarning.accept(
-                        key,
-                        "unknown reference '<ref:" + refKey + ">' used in reference '" + key + "'"
-                );
+                onWarning.accept(key, "unknown reference '<ref:" + refKey + ">' used in reference '" + key + "'");
                 out.append(matcher.group());
             }
 

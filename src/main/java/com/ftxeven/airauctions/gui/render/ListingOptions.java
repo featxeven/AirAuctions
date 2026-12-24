@@ -6,7 +6,7 @@ import com.ftxeven.airauctions.database.query.ListingSort;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.model.ListingType;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
-import com.ftxeven.airauctions.util.MiniText;
+import com.ftxeven.airauctions.core.message.MiniText;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;

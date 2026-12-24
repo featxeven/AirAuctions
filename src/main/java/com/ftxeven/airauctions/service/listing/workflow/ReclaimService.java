@@ -9,7 +9,8 @@ import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.util.ItemDelivery;
 import com.ftxeven.airauctions.util.ItemDisplay;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -72,12 +73,11 @@ public final class ReclaimService {
             return Outcome.denied(kind.key("errors.inventory-full"));
         }
 
-        messenger.send(
-                player,
+        messenger.send(player, Message.of(
                 configs.lang().get(kind.key("success")),
-                ItemDisplay.placeholders(info.item(), amount, configs.lang()));
+                ItemDisplay.placeholders(info.item(), amount, configs.lang())));
         if (delivery == ItemDelivery.Result.DROPPED) {
-            messenger.send(player, configs.lang().get(kind.key("dropped")));
+            messenger.send(player, Message.of(configs.lang().get(kind.key("dropped")), Map.of()));
         }
 
         return Outcome.success(new ReclaimSuccess(amount, delivery));
@@ -120,7 +120,7 @@ public final class ReclaimService {
                 .filter(listing -> owns(kind, player, listing))
                 .toList();
         if (owned.isEmpty()) {
-            messenger.send(player, configs.lang().get(kind.nothingKey()));
+            messenger.send(player, Message.of(configs.lang().get(kind.nothingKey()), Map.of()));
             return new ReclaimAllResult(0, 0, false);
         }
 
@@ -145,15 +145,14 @@ public final class ReclaimService {
         }
 
         if (reclaimed > 0) {
-            messenger.send(
-                    player,
+            messenger.send(player, Message.of(
                     configs.lang().get(kind.key("success-all")),
-                    Map.of("total", String.valueOf(reclaimed)));
+                    Map.of("total", String.valueOf(reclaimed))));
             if (anyDropped) {
-                messenger.send(player, configs.lang().get(kind.key("dropped-all")));
+                messenger.send(player, Message.of(configs.lang().get(kind.key("dropped-all")), Map.of()));
             }
         } else {
-            messenger.send(player, configs.lang().get(kind.key("errors.inventory-full")));
+            messenger.send(player, Message.of(configs.lang().get(kind.key("errors.inventory-full")), Map.of()));
         }
 
         return new ReclaimAllResult(owned.size(), reclaimed, anyDropped);

@@ -13,7 +13,7 @@ import com.ftxeven.airauctions.economy.EconomyRegistry;
 import com.ftxeven.airauctions.listener.GuiListener;
 import com.ftxeven.airauctions.listener.PlayerListener;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.util.Placeholders;
 import com.ftxeven.airauctions.util.Scheduler;
 import com.ftxeven.airauctions.util.Version;

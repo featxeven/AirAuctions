@@ -45,6 +45,6 @@ public abstract class ConfiguredCommand implements CommandHandler {
     @Override
     public List<String> tabComplete(CommandSender sender,
                                     String[] args) {
-        return completer.complete(sender, spec(), args);
+        return completer.complete(sender, spec(), permission(), args);
     }
 }

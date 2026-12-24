@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.command;
 
 import com.ftxeven.airauctions.AirAuctions;
-import com.ftxeven.airauctions.command.admin.*;
+import com.ftxeven.airauctions.command.admin.AdminCommand;
 import com.ftxeven.airauctions.command.player.*;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.command.CommandDispatcher;
@@ -57,19 +57,10 @@ public final class CommandManager {
         );
 
         this.registrar = new CommandRegistrar(plugin, dispatcher);
-        this.roots = List.of(adminTree(feedback), auctionhouseTree(ctx));
+        this.roots = List.of(new AdminCommand(plugin, feedback, targets), auctionhouseTree(ctx));
     }
 
     // Command tree
-
-    private CommandHandler adminTree(Feedback feedback) {
-        return new AdminCommand(feedback, List.of(
-                new ReloadCommand(plugin, feedback),
-                new VersionCommand(plugin, feedback),
-                new SimulateCommand(plugin, feedback),
-                new OpenCommand(plugin, feedback)
-        ));
-    }
 
     private static CommandHandler auctionhouseTree(BaseCommand.Context ctx) {
         return new AuctionhouseCommand(ctx, List.of(
@@ -89,7 +80,7 @@ public final class CommandManager {
     private TabCompleteEngine completer(ServiceManager services,
                                         DurationUnits durations,
                                         Targets targets) {
-        TabSources sources = TabSources.builtins(durations, targets)
+        TabSources sources = TabSources.builtins(durations, targets::token)
                 .register("ECONOMY_OPTIONS", (context, param) -> services.economy().economyKeys())
                 .register("LISTING_IDS", (context, param) -> TabSources.matching(
                         services.listings().findRecentIds(500),
@@ -124,8 +115,8 @@ public final class CommandManager {
                 .findFirst()
                 .ifPresentOrElse(
                         root -> registrar.register(name, shortcut.aliases(), root, shortcut.args()),
-                        () -> plugin.getLogger().warning("Shortcut '" + name + "' points at '" + shortcut.command()
-                                + "', which isn't a registered command, skipping it")
+                        () -> plugin.getLogger().warning("Shortcut '" + name + "' in commands.yml points at '"
+                                + shortcut.command() + "', which isn't a registered command, skipping it")
                 ));
     }
 }

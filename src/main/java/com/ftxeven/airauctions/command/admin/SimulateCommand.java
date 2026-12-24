@@ -2,8 +2,7 @@ package com.ftxeven.airauctions.command.admin;
 
 import com.ftxeven.airauctions.AirAuctions;
 import com.ftxeven.airauctions.command.Feedback;
-import com.ftxeven.airauctions.core.command.CommandHandler;
-import com.ftxeven.airauctions.core.command.tabcomplete.TabSources;
+import com.ftxeven.airauctions.core.command.argument.FlagTokens;
 import com.ftxeven.airauctions.service.simulation.SimulationService;
 import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.command.CommandSender;
@@ -13,46 +12,32 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 
-public final class SimulateCommand implements CommandHandler {
+final class SimulateCommand extends Subcommand {
 
     private static final List<String> TYPES = Arrays.stream(SimulationService.Mix.values())
             .map(mix -> mix.name().toLowerCase(Locale.ROOT))
             .toList();
 
-    private static final String USAGE = "/%label% %sublabel% <generate|clear|status>";
+    private static final List<FlagTokens.Flag> FLAGS = List.of(
+            new FlagTokens.Flag("type", TYPES),
+            FlagTokens.Flag.any("players"),
+            FlagTokens.Flag.any("seed"));
+
     private static final String GENERATE_USAGE =
-            "/%label% %sublabel% generate <amount> [" + String.join("|", TYPES) + "] [players=N] [seed=N]";
+            "/%label% %sublabel% generate <amount> [-type:" + String.join("|", TYPES) + "] [-players:N] [-seed:N]";
 
     private static final int CONFIRM_THRESHOLD = 500;
     private static final long CONFIRM_TIMEOUT_MS = 30_000;
     private static final long PROGRESS_INTERVAL_MS = 2_000;
 
     private final AirAuctions plugin;
-    private final Feedback feedback;
     private final Map<String, Pending> pending = new ConcurrentHashMap<>();
     private final AtomicBoolean busy = new AtomicBoolean();
 
-    public SimulateCommand(AirAuctions plugin,
-                           Feedback feedback) {
+    SimulateCommand(AirAuctions plugin,
+                    Feedback feedback) {
+        super(feedback, "simulate", "<generate|clear|status>", Arity.ANY);
         this.plugin = plugin;
-        this.feedback = feedback;
-    }
-
-    // CommandHandler
-
-    @Override
-    public String name() {
-        return "simulate";
-    }
-
-    @Override
-    public Arity arity(CommandSender sender) {
-        return Arity.ANY;
-    }
-
-    @Override
-    public String usage(CommandSender sender) {
-        return USAGE;
     }
 
     @Override
@@ -65,14 +50,8 @@ public final class SimulateCommand implements CommandHandler {
             case "confirm" -> confirm(sender);
             case "clear" -> clear(sender);
             case "status" -> status(sender);
-            default -> feedback.incorrectUsage(sender, invocation.format(USAGE));
+            default -> sendUsage(invocation);
         }
-    }
-
-    @Override
-    public List<String> tabComplete(CommandSender sender,
-                                    String[] args) {
-        return TabSources.matching(candidates(sender, args), args[args.length - 1]);
     }
 
     // Actions
@@ -206,31 +185,33 @@ public final class SimulateCommand implements CommandHandler {
 
     // Parsing
 
-    // generate <amount> [type] [players=N] [seed=N]
+    // generate <amount> [-type:x] [-players:N] [-seed:N]
     private static Optional<SimulationService.GenerateOptions> parse(String[] args) {
         if (args.length < 2) {
             return Optional.empty();
         }
 
+        Optional<Map<String, String>> read = readFlags(args, 2, FLAGS);
+
+        if (read.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Map<String, String> flags = read.get();
+
         try {
             int count = Integer.parseInt(args[1]);
-            SimulationService.Mix mix = SimulationService.Mix.MIXED;
-            long seed = System.nanoTime();
+            SimulationService.Mix mix = flags.containsKey("type")
+                    ? SimulationService.Mix.valueOf(flags.get("type").toUpperCase(Locale.ROOT))
+                    : SimulationService.Mix.MIXED;
+            long seed = flags.containsKey("seed") ? Long.parseLong(flags.get("seed")) : System.nanoTime();
             int players = -1; // picked from the amount
 
-            for (int i = 2; i < args.length; i++) {
-                String arg = args[i].toLowerCase(Locale.ROOT);
+            if (flags.containsKey("players")) {
+                players = Integer.parseInt(flags.get("players"));
 
-                if (arg.startsWith("players=")) {
-                    players = Integer.parseInt(arg.substring("players=".length()));
-
-                    if (players < 2) {
-                        return Optional.empty(); // a sale needs a seller and a buyer
-                    }
-                } else if (arg.startsWith("seed=")) {
-                    seed = Long.parseLong(arg.substring("seed=".length()));
-                } else {
-                    mix = SimulationService.Mix.valueOf(arg.toUpperCase(Locale.ROOT));
+                if (players < 2) {
+                    return Optional.empty(); // a sale needs a seller and a buyer
                 }
             }
 
@@ -242,8 +223,9 @@ public final class SimulateCommand implements CommandHandler {
 
     // Tab completion
 
-    private List<String> candidates(CommandSender sender,
-                                    String[] args) {
+    @Override
+    protected Collection<String> suggestions(CommandSender sender,
+                                             String[] args) {
         if (args.length == 1) {
             return pending.containsKey(sender.getName())
                     ? List.of("confirm", "generate", "clear", "status")
@@ -254,26 +236,9 @@ public final class SimulateCommand implements CommandHandler {
             return List.of();
         }
 
-        if (args.length == 2) {
-            return List.of("100", "500", "1000", "5000");
-        }
-
-        List<String> used = Arrays.stream(args, 2, args.length - 1)
-                .map(arg -> arg.toLowerCase(Locale.ROOT))
-                .toList();
-        List<String> options = new ArrayList<>();
-
-        if (used.stream().noneMatch(TYPES::contains)) {
-            options.addAll(TYPES);
-        }
-
-        for (String flag : List.of("players=", "seed=")) {
-            if (used.stream().noneMatch(arg -> arg.startsWith(flag))) {
-                options.add(flag);
-            }
-        }
-
-        return options;
+        return args.length == 2
+                ? List.of("100", "500", "1000", "5000")
+                : suggestFlags(args, 2, FLAGS, flag -> List.of());
     }
 
     // Internal types

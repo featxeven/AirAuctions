@@ -1,7 +1,8 @@
 package com.ftxeven.airauctions.service;
 
 import com.ftxeven.airauctions.config.ConfigManager;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import org.bukkit.command.CommandSender;
 
 import java.util.HashMap;
@@ -31,7 +32,7 @@ public final class Notices {
         Map<String, String> placeholders = new HashMap<>(base);
         placeholders.putAll(denial.placeholders());
 
-        messenger.send(to, configs.lang().get(denial.langKey()), placeholders);
+        messenger.send(to, Message.of(configs.lang().get(denial.langKey()), placeholders));
     }
 
     // says why when 'outcome' is a refusal, and returns whether it was

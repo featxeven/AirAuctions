@@ -2,6 +2,8 @@ package com.ftxeven.airauctions.service.listing.workflow;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.MainConfig;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
 import com.ftxeven.airauctions.economy.EconomyProvider;
@@ -26,6 +28,7 @@ import org.bukkit.inventory.ItemStack;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Predicate;
 
 public final class BidService {
 
@@ -113,10 +116,14 @@ public final class BidService {
     public void announceCreated(Player seller,
                                 ListingService.Prepared prepared) {
         notify(seller.getUniqueId(), "bids.create.success", prepared.placeholders());
-        UUID excluded = configs.main().bids().flow().announceToSeller()
-                ? null
-                : seller.getUniqueId();
-        messenger.broadcast(configs.lang().get("bids.create.broadcast"), prepared.placeholders(), excluded);
+
+        Predicate<Player> audience = configs.main().bids().flow().announceToSeller()
+                ? Messenger.EVERYONE
+                : player -> !player.getUniqueId().equals(seller.getUniqueId());
+        messenger.broadcast(
+                Message.of(configs.lang().get("bids.create.broadcast"), prepared.placeholders()),
+                audience);
+
         discord.bidCreated((Listing.Bid) prepared.listing(), prepared.placeholders());
     }
 
@@ -488,7 +495,7 @@ public final class BidService {
     private void notify(UUID uuid,
                         String langKey,
                         Map<String, String> placeholders) {
-        messenger.send(uuid, configs.lang().get(langKey), placeholders);
+        messenger.send(Bukkit.getPlayer(uuid), Message.of(configs.lang().get(langKey), placeholders));
     }
 
     // Deletion (admin)
@@ -527,7 +534,7 @@ public final class BidService {
         Map<String, String> placeholders = itemPlaceholders(info);
         placeholders.put("player", listings.adminDisplayName(admin));
         economy.formatInto(placeholders, "refund", info.economy(), bid.currentPrice());
-        messenger.send(bidder, configs.lang().get("bids.end.errors.deleted"), placeholders);
+        notify(bidder, "bids.end.errors.deleted", placeholders);
     }
 
     // Result

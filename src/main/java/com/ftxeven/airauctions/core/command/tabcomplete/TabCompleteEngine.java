@@ -6,6 +6,7 @@ import com.ftxeven.airauctions.core.command.CommandSpec.TabPosition;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
 import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.command.CommandSender;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
@@ -32,13 +33,14 @@ public final class TabCompleteEngine {
 
     public List<String> complete(CommandSender sender,
                                  CommandSpec spec,
+                                 @Nullable String basePermission,
                                  String[] args) {
         if (args.length == 0) {
             return List.of();
         }
 
         String partial = args[args.length - 1];
-        TabSources.Context context = new TabSources.Context(sender, args, spec.actions());
+        TabSources.Context context = new TabSources.Context(sender, args, spec.actions(), basePermission);
         Set<String> suggestions = new LinkedHashSet<>();
 
         for (TabEntry entry : entries(args.length, spec.tabComplete())) {

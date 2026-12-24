@@ -6,7 +6,7 @@ import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.economy.EconomyRegistry;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.Outcome;
-import com.ftxeven.airauctions.util.MiniText;
+import com.ftxeven.airauctions.core.message.MiniText;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
 

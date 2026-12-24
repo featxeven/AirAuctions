@@ -8,11 +8,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 import java.util.UUID;
 
-final class ListingPlaceholders {
+final class ListingSection {
 
     private final ServiceManager services;
 
-    ListingPlaceholders(ServiceManager services) {
+    ListingSection(ServiceManager services) {
         this.services = services;
     }
 

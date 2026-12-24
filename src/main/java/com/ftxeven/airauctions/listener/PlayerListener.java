@@ -4,7 +4,8 @@ import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.util.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.Version;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
@@ -50,10 +51,10 @@ public final class PlayerListener implements Listener {
             return;
         }
 
-        messenger.send(player, configs.lang().get("general.commands.outdated"), Map.of(
+        messenger.send(player, Message.of(configs.lang().get("general.commands.outdated"), Map.of(
                 "current", Version.current(),
                 "latest", Version.getLatest()
-        ));
+        )));
     }
 
     private void notifyDev(Player player) {
