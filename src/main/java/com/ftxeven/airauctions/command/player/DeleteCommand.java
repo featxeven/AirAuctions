@@ -39,7 +39,7 @@ public final class DeleteCommand extends BaseCommand {
         } else if (!confirmed && sender instanceof Player player && requiresConfirmation()) {
             askConfirmation(player, args, listing.get());
         } else {
-            delete(sender, listing.get());
+            services().listings().delete(listing.get(), sender);
         }
     }
 
@@ -51,7 +51,7 @@ public final class DeleteCommand extends BaseCommand {
 
     private boolean isConfirmation(Player player,
                                    List<String> args) {
-        Optional<Pending> pending = services().confirmations().confirm(player.getUniqueId(), key());
+        Optional<Pending> pending = services().confirmations().take(player.getUniqueId(), key());
         return pending.isPresent() && pending.get().args().equals(args);
     }
 
@@ -76,16 +76,6 @@ public final class DeleteCommand extends BaseCommand {
         Map<String, String> placeholders = placeholders(listing);
         placeholders.put("timeout", formatTimeout(timeout));
         feedback().send(player, "listings.delete.confirmation.request", placeholders);
-    }
-
-    // Deletion
-
-    private void delete(CommandSender sender,
-                        Listing listing) {
-        switch (listing) {
-            case Listing.Auction auction -> services().auctions().delete(auction, sender);
-            case Listing.Bid bid -> services().bids().delete(bid, sender);
-        }
     }
 
     private Map<String, String> placeholders(Listing listing) {

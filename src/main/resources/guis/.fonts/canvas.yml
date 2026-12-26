@@ -1,0 +1,57 @@
+# AirAuctions - Dialog canvas fonts
+# Docs: https://airdevelopment.gitbook.io/docs/
+
+# Only needed for CANVAS dialogs.
+
+# The server never sees your resource pack, so this file tells it what is in it.
+# Build the resource pack first, then remove the first '#' of the lines below.
+# 'myserver' must match your pack's namespace. Font names can't contain dots.
+
+# Characters that move the cursor, by pixels (negative = left). Needs -1 and 1.
+#spacing:
+#  font: 'myserver:spacing'
+#  advances:
+#    -1: "\uE000"
+#    -2: "\uE001"
+#    -4: "\uE002"
+#    -8: "\uE003"
+#    -16: "\uE004"
+#    -32: "\uE005"
+#    -64: "\uE006"
+#    -128: "\uE007"
+#    -256: "\uE008"
+#    -512: "\uE009"
+#    1: "\uE010"
+#    2: "\uE011"
+#    4: "\uE012"
+#    8: "\uE013"
+#    16: "\uE014"
+#    32: "\uE015"
+#    64: "\uE016"
+#    128: "\uE017"
+#    256: "\uE018"
+#    512: "\uE019"
+
+# The invisible glyph that answers hover and click.
+#hitbox:
+#  font: 'myserver:hitbox'
+#  glyph: "\uE100"
+
+# Every font a canvas draws with.
+#   shifted  = the copies that draw 1-8 pixels lower ({shift} is that number)
+#   advances = width in pixels of characters that aren't 6 wide
+#fonts:
+#  'minecraft:default':
+#    shifted: 'myserver:text_{shift}'
+#    advances:
+#      2: '!''.,:;i|'
+#      3: '`l'
+#      4: ' "()*I[]t{}'
+#      5: '<>fk'
+#      7: '@~'
+#  'myserver:hitbox':
+#    shifted: 'myserver:hitbox_{shift}'
+#    advances:
+#      2: "\uE100"
+#  'myserver:images':
+#    shifted: 'myserver:images_{shift}'

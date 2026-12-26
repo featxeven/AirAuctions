@@ -1,29 +1,17 @@
 package com.ftxeven.airauctions.core.gui.load;
 
+import com.ftxeven.airauctions.core.condition.ExprEvaluator;
 import com.ftxeven.airauctions.core.gui.config.*;
-import com.ftxeven.airauctions.core.gui.config.DialogConfig.Body;
-import com.ftxeven.airauctions.core.gui.config.DialogConfig.BodyType;
-import com.ftxeven.airauctions.core.gui.config.DialogConfig.ControlType;
-import com.ftxeven.airauctions.core.gui.config.DialogConfig.Input;
-import com.ftxeven.airauctions.core.gui.config.DialogConfig.Validate;
+import com.ftxeven.airauctions.core.gui.config.DialogConfig.*;
 import com.ftxeven.airauctions.core.gui.config.Props.Schema;
-import com.ftxeven.airauctions.core.gui.config.Schemas.BodyFields;
-import com.ftxeven.airauctions.core.gui.config.Schemas.ButtonFields;
-import com.ftxeven.airauctions.core.gui.config.Schemas.InputFields;
-import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
+import com.ftxeven.airauctions.core.gui.config.Schemas.*;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
-import com.ftxeven.airauctions.core.gui.render.Lines;
+import com.ftxeven.airauctions.core.message.Lines;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -33,7 +21,10 @@ import java.util.stream.Stream;
 // reads the 'dialog' section of a GUI
 public final class DialogReader {
 
-    private static final Pattern INPUT_REFERENCE = Pattern.compile("%input_([A-Za-z0-9_.-]+)%");
+    // both ways one is written: '%input_<key>%', and '{input_<key>}' spliced into another
+    private static final Pattern INPUT_REFERENCE = Pattern.compile(
+            "(?<open>[%{])input_(?<key>[A-Za-z0-9_.-]+)[%}]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]+"); // all '%...%' and an input key can hold
     private static final Pattern FORMAT_ARGUMENT = Pattern.compile("%s");
     private static final Pattern LEAVES = Pattern.compile("^\\[\\s*(close|open|back)\\s*]", Pattern.CASE_INSENSITIVE);
     // spaces inside the brackets run too, so they have to be checked too
@@ -67,8 +58,8 @@ public final class DialogReader {
         });
     }
 
-    private static boolean leaves(Tiered button) {
-        return button.variants().stream()
+    private static boolean leaves(Tiered clickable) {
+        return clickable.variants().stream()
                 .flatMap(shape -> shape.get(ButtonFields.ACTIONS, List.<String>of()).stream())
                 .anyMatch(line -> LEAVES.matcher(Lines.strip(line.trim()).trim()).find());
     }
@@ -96,6 +87,7 @@ public final class DialogReader {
                 return null;
             }
 
+            Map<String, List<String>> state = readState(dialog);
             Map<String, Body> body = readNamed(dialog, "body", this::readBody);
             Map<String, Input> inputs = readNamed(dialog, "inputs", this::readInput);
             Map<String, Tiered> buttons = readNamed(dialog, "buttons",
@@ -105,11 +97,11 @@ public final class DialogReader {
             checkButtonCount(type, buttons);
             checkTexts(body, inputs, buttons, exit);
             checkElevated(inputs, buttons, exit);
-            checkEscape(buttons, exit);
+            checkEscape(body, buttons, exit);
 
             return reader.errors() > baseline
                     ? null
-                    : new DialogConfig(type, readColumns(dialog), body, inputs, buttons, exit);
+                    : new DialogConfig(type, readColumns(dialog), state, body, inputs, buttons, exit);
         }
 
         // Shape
@@ -144,7 +136,29 @@ public final class DialogReader {
             return DialogConfig.DEFAULT_COLUMNS;
         }
 
-        // 'body', 'inputs' and 'buttons': a map of named entries, each of them a map
+        // 'state': the values each key can take, the first being where it starts
+        private Map<String, List<String>> readState(ConfigurationSection dialog) {
+            Map<String, List<String>> state = new LinkedHashMap<>();
+            ConfigurationSection sec = reader.sections().map(dialog, "state", context);
+
+            if (sec != null) {
+                for (String key : sec.getKeys(false)) {
+                    checkName(key, context + " state");
+
+                    List<String> values = sec.getStringList(key);
+
+                    if (values.isEmpty()) {
+                        reader.fail(context + ": 'state." + key + "' needs a list of values");
+                    } else {
+                        state.put(key.toLowerCase(Locale.ROOT), List.copyOf(values));
+                    }
+                }
+            }
+
+            return state;
+        }
+
+        // 'body', 'inputs', 'buttons' and 'layers': a map of named entries, each of them a map
         private <T> Map<String, T> readNamed(ConfigurationSection dialog,
                                              String key,
                                              BiFunction<ConfigurationSection, String, T> read) {
@@ -189,11 +203,17 @@ public final class DialogReader {
                 return null;
             }
 
-            Schema schema = type == BodyType.TEXT ? BodyFields.TEXT_SCHEMA : BodyFields.ITEM_SCHEMA;
+            Schema schema = switch (type) {
+                case TEXT -> BodyFields.TEXT_SCHEMA;
+                case ITEM -> BodyFields.ITEM_SCHEMA;
+                case CANVAS -> BodyFields.CANVAS_SCHEMA;
+            };
 
             reader.sections().warnUnknown(resolved, schema.keys(), label);
 
             Tiered tiered = reader.tiered(resolved, TemplateKind.BODY, schema, label);
+
+            checkSource(tiered, label);
 
             if (type == BodyType.TEXT && tiered.base().get(BodyFields.TEXT) == null) {
                 reader.fail(label + " is a TEXT entry without 'text'");
@@ -205,12 +225,44 @@ public final class DialogReader {
                 reader.fail(label + " is an ITEM entry without 'material' or 'source'");
             }
 
-            return new Body(type, tiered);
+            if (type == BodyType.CANVAS && tiered.base().get(BodyFields.SIZE) == null) {
+                reader.fail(label + " is a CANVAS without 'size'");
+            }
+
+            if (type == BodyType.CANVAS && reader.fonts().spacing() == null) {
+                reader.fail(label + " is a CANVAS, which needs 'spacing' in guis/.fonts/");
+            }
+
+            return new Body(type, tiered, type == BodyType.CANVAS ? readLayers(resolved, label) : Map.of());
+        }
+
+        private Map<String, Layer> readLayers(ConfigurationSection parent,
+                                              String owner) {
+            return readNamed(parent, "layers", (entry, name) -> readLayer(entry, owner + " layer '" + name + "'"));
+        }
+
+        private Layer readLayer(ConfigurationSection entry,
+                                String label) {
+            ConfigurationSection resolved = reader.extend(entry, TemplateKind.LAYER, label);
+
+            reader.sections().warnUnknown(resolved, LayerFields.SCHEMA.keys(), label);
+
+            Tiered tiered = reader.tiered(resolved, TemplateKind.LAYER, LayerFields.SCHEMA, label);
+
+            checkSource(tiered, label);
+
+            for (Props shape : tiered.variants()) {
+                checkLayer(shape, label);
+            }
+
+            return new Layer(tiered, readLayers(resolved, label));
         }
 
         private @Nullable Input readInput(ConfigurationSection entry,
                                           String name) {
             String label = context + " input '" + name + "'";
+            checkName(name, context + " input");
+
             ConfigurationSection resolved = reader.extend(entry, TemplateKind.INPUT, label);
 
             reader.sections().warnUnknown(resolved, InputFields.SCHEMA.keys(), label);
@@ -244,6 +296,7 @@ public final class DialogReader {
 
             Tiered tiered = reader.tiered(resolved, TemplateKind.BUTTON, schema, label);
 
+            checkSource(tiered, label);
             checkButton(tiered, label);
 
             return tiered;
@@ -272,6 +325,59 @@ public final class DialogReader {
 
         // Checks that hold whichever tier wins
 
+        private void checkName(String name,
+                               String label) {
+            if (!NAME.matcher(name).matches()) {
+                reader.fail(label + ": '" + name + "' can only hold letters, digits and '_'");
+            }
+        }
+
+        // the page size is read off 'source' and its 'repeat' before anything is resolved, so no tier or placeholder
+        // may change them
+        private void checkSource(Tiered element,
+                                 String label) {
+            Props base = element.base();
+            List<Props> shapes = element.variants();
+
+            if (shapes.stream().allMatch(shape -> shape.get(BodyFields.SOURCE) == null)) {
+                return;
+            }
+
+            boolean fixed = shapes.stream().allMatch(shape ->
+                    Objects.equals(shape.get(BodyFields.SOURCE), base.get(BodyFields.SOURCE))
+                            && Objects.equals(shape.get(BodyFields.REPEAT), base.get(BodyFields.REPEAT)));
+
+            if (!fixed || !Stream.concat(
+                            Stream.of(base.get(BodyFields.SOURCE)),
+                            base.get(BodyFields.REPEAT, List.of()).stream())
+                    .allMatch(DialogConfig::literal)) {
+                reader.fail(label + " has a 'source', so it and 'repeat' can't be set by a tier or hold placeholders");
+            }
+        }
+
+        private void checkLayer(Props shape, String label) {
+            String glyph = shape.get(LayerFields.GLYPH);
+            boolean sized = shape.get(BodyFields.SIZE) != null;
+            boolean answers = shape.get(ButtonFields.TOOLTIP) != null || shape.get(ButtonFields.ACTIONS) != null;
+
+            if (glyph != null && !glyph.isBlank() && !sized) {
+                reader.fail(label + " has a 'glyph' without 'size', which says how wide it is");
+            }
+
+            if (answers && !sized) {
+                reader.fail(label + " has a 'tooltip' or 'actions' without 'size', the box that answers the mouse");
+            }
+
+            if (sized && (answers || shape.get(BodyFields.SOURCE) != null) && reader.fonts().hitbox() == null) {
+                reader.fail(label + " answers the mouse, which needs 'hitbox' in guis/.fonts/");
+            }
+
+            // a canvas is clicked as text, which can't bring what the inputs hold
+            if (shape.get(ButtonFields.ACTIONS, List.<String>of()).stream().anyMatch(DialogReader::mentionsInput)) {
+                reader.fail(label + " uses '%input_<key>%' in its actions, which only a button can");
+            }
+        }
+
         private void checkControl(ControlType type, Props shape, String label) {
             switch (type) {
                 case SELECT -> checkSelect(shape, label);
@@ -298,24 +404,22 @@ public final class DialogReader {
         }
 
         private void checkSlider(Props shape, String label) {
-            String minText = shape.get(InputFields.MIN);
-            String maxText = shape.get(InputFields.MAX);
+            String min = shape.get(InputFields.MIN);
+            String max = shape.get(InputFields.MAX);
 
-            if (minText == null || maxText == null) {
+            if (min == null || max == null) {
                 reader.fail(label + " is a SLIDER without 'min' and 'max'");
                 return;
             }
 
-            Double min = DialogConfig.number(minText);
-            Double max = DialogConfig.number(maxText);
-
-            if (min != null && max != null && max < min) {
+            // what holds a placeholder is NaN here, which no comparison holds for
+            if (ExprEvaluator.calculate(max) < ExprEvaluator.calculate(min)) {
                 reader.fail(label + " has a 'max' lower than its 'min'");
             }
 
-            Double step = DialogConfig.number(shape.get(InputFields.STEP));
+            String step = shape.get(InputFields.STEP);
 
-            if (step != null && step <= 0) {
+            if (step != null && ExprEvaluator.calculate(step) <= 0) {
                 reader.warn(label + " has a 'step' that isn't a positive number, it will be ignored");
             }
 
@@ -328,8 +432,8 @@ public final class DialogReader {
 
         private void checkButton(Tiered button,
                                  String label) {
-            if (button.base().get(ButtonFields.LABEL) == null) {
-                reader.fail(label + " has no 'label'");
+            if (button.base().get(ButtonFields.LABEL) == null && button.base().get(BodyFields.SOURCE) == null) {
+                reader.fail(label + " has no 'label', and no 'source' to take one from");
             }
 
             for (Props shape : button.variants()) {
@@ -390,20 +494,28 @@ public final class DialogReader {
         }
 
         // Every '%input_<key>%' needs an input, and an input is what those are made of: its own fields can't use them.
+        // '{input_<key>}' is read as part of a placeholder, so typed text can't be written that way
         private void checkTexts(Map<String, Body> body,
                                 Map<String, Input> inputs,
                                 Map<String, Tiered> buttons,
                                 @Nullable Tiered exit) {
             Set<String> referenced = new LinkedHashSet<>();
+            Set<String> spliced = new HashSet<>();
             Consumer<String> collect = text -> {
                 Matcher matcher = INPUT_REFERENCE.matcher(text);
 
                 while (matcher.find()) {
-                    referenced.add(matcher.group(1));
+                    referenced.add(matcher.group("key"));
+
+                    if (matcher.group("open").equals("{")) {
+                        spliced.add(matcher.group("key"));
+                    }
                 }
             };
 
+            collect.accept(settings.title());
             body.values().forEach(entry -> entry.tiered().texts(true, collect));
+            body.values().stream().flatMap(Body::walk).forEach(layer -> layer.tiered().texts(true, collect));
             inputs.values().forEach(entry -> entry.tiered().texts(true, collect));
             buttons.values().forEach(entry -> entry.texts(true, collect));
 
@@ -412,8 +524,13 @@ public final class DialogReader {
             }
 
             for (String key : referenced) {
-                if (!inputs.containsKey(key)) {
+                Input input = inputs.get(key);
+
+                if (input == null) {
                     reader.fail(context + " uses '%input_" + key + "%' but has no input named '" + key + "'");
+                } else if (input.type() == ControlType.TEXT && spliced.contains(key)) {
+                    reader.fail(context + " uses '{input_" + key + "}', which would read typed text as a placeholder: "
+                            + "write '%input_" + key + "%'");
                 }
             }
 
@@ -443,15 +560,18 @@ public final class DialogReader {
                                    Map<String, Input> inputs,
                                    String label) {
             for (Props shape : button.variants()) {
-                for (String line : shape.get(ButtonFields.ACTIONS, List.<String>of())) {
+                for (String written : shape.get(ButtonFields.ACTIONS, List.<String>of())) {
+                    // a reference is filled before the line runs, so what it holds is checked too
+                    String line = Placeholders.expandReferences(written);
+
                     if (!CONSOLE.matcher(line).find()) {
                         continue;
                     }
 
-                    Matcher references = INPUT_REFERENCE.matcher(line);
+                    Matcher mentioned = INPUT_REFERENCE.matcher(line);
 
-                    while (references.find()) {
-                        String key = references.group(1);
+                    while (mentioned.find()) {
+                        String key = mentioned.group("key");
                         Input input = inputs.get(key);
 
                         if (input != null
@@ -466,11 +586,14 @@ public final class DialogReader {
         }
 
         // Without Esc, the player needs something on screen that leaves the dialog.
-        private void checkEscape(Map<String, Tiered> buttons, @Nullable Tiered exit) {
+        private void checkEscape(Map<String, Body> body,
+                                 Map<String, Tiered> buttons,
+                                 @Nullable Tiered exit) {
             if (settings.canClose()
                     || settings.afterAction() == GuiSettings.Dialog.AfterAction.CLOSE
                     || exit != null
-                    || buttons.values().stream().anyMatch(DialogReader::leaves)) {
+                    || buttons.values().stream().anyMatch(DialogReader::leaves)
+                    || body.values().stream().flatMap(Body::walk).map(Layer::tiered).anyMatch(DialogReader::leaves)) {
                 return;
             }
 

@@ -2,11 +2,12 @@ package com.ftxeven.airauctions.service.economy;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.ExpansionsConfig;
+import com.ftxeven.airauctions.core.message.MiniText;
 import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.economy.EconomyRegistry;
+import com.ftxeven.airauctions.permission.PermissionTiers;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.Outcome;
-import com.ftxeven.airauctions.core.message.MiniText;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
 
@@ -16,237 +17,219 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
+// currencies: finding them, writing amounts, and the rules for prices and charges
 public final class EconomyService {
 
-    private final EconomyRegistry economy;
+    private final EconomyRegistry registry;
     private final ConfigManager configs;
-    private final PriceValidator prices;
-    private final ChargeCalculator charges;
 
-    public EconomyService(EconomyRegistry economy,
+    public EconomyService(EconomyRegistry registry,
                           ConfigManager configs) {
-        this.economy = economy;
+        this.registry = registry;
         this.configs = configs;
-        this.prices = new PriceValidator(configs);
-        this.charges = new ChargeCalculator(configs);
     }
 
-    // Provider resolution
+    // Providers
 
     public Optional<EconomyProvider> get(String economyId) {
-        return economy.get(economyId);
+        return registry.get(economyId);
     }
 
     public Optional<EconomyProvider> defaultProvider() {
-        return economy.get(configs.expansions().economy().defaultCurrency());
+        return get(config().defaultCurrency());
     }
 
-    // matches a provider by its user-typable 'key' (e.g. "Money") - used for the [economy]
-    // command argument, distinct from the internal storage 'id' (e.g. "vault")
+    public List<EconomyProvider> providers() {
+        return List.copyOf(registry.providers().values());
+    }
+
+    // by the key a player types (such as "Money"), not the stored id (such as "vault")
     public Optional<EconomyProvider> findByKey(String key) {
         String needle = key.trim();
-        return economy.providers().values().stream()
+
+        return providers().stream()
                 .filter(provider -> provider.key().equalsIgnoreCase(needle))
                 .findFirst();
     }
 
     public List<String> economyKeys() {
-        return economy.providers().values().stream().map(EconomyProvider::key).toList();
+        return providers().stream().map(EconomyProvider::key).toList();
     }
 
     public boolean multiCurrency() {
-        return configs.expansions().economy().multiCurrency();
+        return config().multiCurrency();
     }
 
+    // the raw id when that provider is no longer active
     public String displayName(String economyId) {
-        return economy.get(economyId).map(EconomyProvider::displayName).orElse(economyId);
+        return get(economyId).map(EconomyProvider::displayName).orElse(economyId);
     }
 
     // Formatting
 
     public String format(String economyId,
                          double amount) {
-        String number = formattedNumber(economyId, amount, configs.expansions().economy().numberFormat());
-        return economy.get(economyId).map(p -> p.format(number)).orElse(number);
+        String number = number(economyId, amount, config().numberFormat());
+        return get(economyId).map(provider -> provider.format(number)).orElse(number);
     }
 
-    // Writes %key%, %key_plain%, %key_number%  and %key_raw% for an amount that's always present
+    // %key%, %key_plain%, %key_number% and %key_raw%
     public void formatInto(Map<String, String> placeholders,
                            String key,
                            String economyId,
                            double amount) {
-        putAmount(placeholders, key, economyId, OptionalDouble.of(amount), null);
+        String formatted = format(economyId, amount);
+
+        put(placeholders, key, formatted,
+                MiniText.plain(formatted),
+                number(economyId, amount, config().numberFormat()),
+                number(economyId, amount, ExpansionsConfig.NumberFormat.RAW));
     }
 
-    // Writes the same 4 placeholders for a fee/tax charge
+    // the same, showing the lang text of 'emptyKey' when there is no amount
+    public void formatInto(Map<String, String> placeholders,
+                           String key,
+                           String economyId,
+                           OptionalDouble amount,
+                           String emptyKey) {
+        if (amount.isPresent()) {
+            formatInto(placeholders, key, economyId, amount.getAsDouble());
+            return;
+        }
+
+        String empty = configs.lang().get(emptyKey).getFirst();
+        String plain = MiniText.plain(empty);
+        put(placeholders, key, empty, plain, plain, plain);
+    }
+
     public void formatInto(Map<String, String> placeholders,
                            String key,
                            String economyId,
                            ChargeResult charge) {
-        OptionalDouble present = charge.applies()
-                ? OptionalDouble.of(charge.amount())
-                : OptionalDouble.empty();
-        formatInto(placeholders, key, economyId, present, charge.kind().emptyPlaceholderKey());
+        formatCharge(placeholders, key, economyId, charge.kind(), charge.amount());
     }
 
-    // Writes the same 4 placeholders for a fee/tax amount recomputed outside a ChargeResult
-    public void formatInto(Map<String, String> placeholders,
-                           String key,
-                           String economyId,
-                           double amount,
-                           ChargeKind kind) {
-        OptionalDouble present = amount <= 0
-                ? OptionalDouble.empty()
-                : OptionalDouble.of(amount);
-        formatInto(placeholders, key, economyId, present, kind.emptyPlaceholderKey());
+    // %tax% of a sale that has been worked out
+    public void formatTax(Map<String, String> placeholders,
+                          String economyId,
+                          double tax) {
+        formatCharge(placeholders, "tax", economyId, ChargeKind.TAX, tax);
     }
 
-    // Writes the same 4 placeholders for an amount that might not exist yet
-    public void formatInto(Map<String, String> placeholders,
-                           String key,
-                           String economyId,
-                           OptionalDouble amount,
-                           String emptyLangKey) {
-        putAmount(placeholders, key, economyId, amount, emptyLangKey);
-    }
-
-    // writes %economy% (+ %economy_plain%) and %economy_id% for a resolved provider
-    public void formatEconomy(Map<String, String> placeholders,
-                              EconomyProvider provider) {
-        formatEconomy(placeholders, provider.id(), provider.displayName());
-    }
-
-    // Same, resolved by economy id
-    // falls back to the raw id as its own display text if that provider is no longer active
+    // %economy%, %economy_plain% and %economy_id%
     public void formatEconomy(Map<String, String> placeholders,
                               String economyId) {
-        formatEconomy(placeholders, economyId, displayName(economyId));
-    }
+        String name = displayName(economyId);
 
-    private void formatEconomy(Map<String, String> placeholders,
-                               String economyId,
-                               String displayName) {
         placeholders.put("economy_id", economyId);
-        putText(placeholders, "economy", displayName);
+        placeholders.put("economy", name);
+        placeholders.put("economy_plain", MiniText.plain(name));
     }
 
-    // for an already-formatted text value - %key%/%key_plain%.
-    private void putText(Map<String, String> placeholders,
-                         String key,
-                         String formatted) {
-        placeholders.put(key, formatted);
-        placeholders.put(key + "_plain", MiniText.plain(formatted));
+    public void formatEconomy(Map<String, String> placeholders,
+                              EconomyProvider provider) {
+        formatEconomy(placeholders, provider.id());
     }
 
-    // for a numeric amount - %key%/%key_plain%/%key_number%/%key_raw%
-    private void putAmount(Map<String, String> placeholders,
-                           String key,
-                           String economyId,
-                           OptionalDouble amount,
-                           String emptyLangKey) {
-        if (amount.isEmpty()) {
-            String emptyPlain = MiniText.plain(emptyText(emptyLangKey));
-            placeholders.put(key, emptyText(emptyLangKey));
-            placeholders.put(key + "_plain", emptyPlain);
-            placeholders.put(key + "_number", emptyPlain);
-            placeholders.put(key + "_raw", emptyPlain);
-            return;
-        }
-
-        double value = amount.getAsDouble();
-        ExpansionsConfig.Economy config = configs.expansions().economy();
-        String number = formattedNumber(economyId, value, config.numberFormat());
-        String raw = formattedNumber(economyId, value, ExpansionsConfig.NumberFormat.RAW);
-        String formatted = economy.get(economyId).map(p -> p.format(number)).orElse(number);
-
-        placeholders.put(key, formatted);
-        placeholders.put(key + "_plain", MiniText.plain(formatted));
-        placeholders.put(key + "_number", number);
-        placeholders.put(key + "_raw", raw);
-    }
-
-    private String formattedNumber(String economyId,
-                                   double amount,
-                                   ExpansionsConfig.NumberFormat mode) {
-        boolean allowDecimals = economy.get(economyId).map(EconomyProvider::allowDecimals).orElse(true);
-        return NumberConverter.format(
-                amount,
-                mode,
-                configs.expansions().economy().numberFormatSuffixes(),
-                allowDecimals);
-    }
-
-    private String emptyText(String langKey) {
-        return configs.lang().get(langKey).getFirst();
-    }
-
-    // Price validation
+    // Prices
 
     public OptionalDouble parsePrice(String raw,
                                      EconomyProvider provider) {
-        return prices.parse(raw, provider);
+        ExpansionsConfig.Economy config = config();
+        OptionalDouble parsed = NumberConverter.parse(
+                raw, config.allowShorthandInput(), config.numberFormatSuffixes());
+
+        if (parsed.isEmpty()) {
+            return parsed;
+        }
+
+        double value = parsed.getAsDouble();
+
+        if (!provider.allowDecimals() && value != Math.floor(value)) {
+            if (config.decimalHandling() == ExpansionsConfig.DecimalHandling.REJECT) {
+                return OptionalDouble.empty();
+            }
+
+            value = Math.floor(value);
+        }
+
+        return value > 0 ? OptionalDouble.of(value) : OptionalDouble.empty();
     }
 
     public double minPrice() {
-        return prices.min();
+        return config().minPrice();
     }
 
     public double maxPrice() {
-        return prices.max();
+        return config().maxPrice();
     }
 
     public double minPartialPrice() {
-        return prices.minPartial();
+        return config().minPartialPrice();
     }
 
     public boolean meetsMinPrice(double price) {
-        return prices.meetsMin(price);
+        return price >= minPrice();
     }
 
     public boolean meetsMaxPrice(double price) {
-        return prices.meetsMax(price);
+        return maxPrice() < 0 || price <= maxPrice();
     }
 
-    public boolean isPriceInRange(double price) {
-        return prices.isInRange(price);
-    }
+    public Outcome<Void> checkPrice(double price,
+                                    EconomyProvider provider) {
+        boolean tooLow = !meetsMinPrice(price);
 
-    public Outcome<Void> eligibleForPrice(double price,
-                                          EconomyProvider provider) {
-        if (isPriceInRange(price)) {
+        if (!tooLow && meetsMaxPrice(price)) {
             return Outcome.success();
         }
 
-        boolean belowMin = !meetsMinPrice(price);
         Map<String, String> placeholders = new HashMap<>();
-        formatInto(
-                placeholders,
-                belowMin ? "min" : "max",
-                provider.id(),
-                belowMin ? minPrice() : maxPrice());
+        formatInto(placeholders, tooLow ? "min" : "max", provider.id(), tooLow ? minPrice() : maxPrice());
+
         return Outcome.denied(
-                belowMin ? "errors.economy.price-too-low" : "errors.economy.price-too-high",
+                tooLow ? "errors.economy.price-too-low" : "errors.economy.price-too-high",
                 placeholders);
     }
 
     // Charges
 
+    // charged to the seller when a listing is created
     public ChargeResult fee(Permissible seller,
                             EconomyProvider provider,
                             double price) {
-        return charges.fee(seller, provider, price);
+        return resolve(ChargeKind.FEE, config().listingFee(), seller, provider, price);
     }
 
+    // deducted from the seller's payout when a sale completes
     public ChargeResult tax(Permissible seller,
                             EconomyProvider provider,
                             double price) {
-        return charges.tax(seller, provider, price);
+        return resolve(ChargeKind.TAX, config().salesTax(), seller, provider, price);
     }
 
-    public boolean charge(Player seller,
+    // a percentage tax is worked out again on the final price. A negative rate means the stored tax is final
+    public double finalizeTax(EconomyProvider provider,
+                              double taxRate,
+                              double storedTax,
+                              double finalPrice) {
+        return taxRate < 0
+                ? storedTax
+                : amount(provider, config().salesTax(), taxRate, finalPrice, true);
+    }
+
+    public boolean charge(Player payer,
                           EconomyProvider provider,
                           ChargeResult charge) {
-        return charge.waived() || provider.withdraw(seller, charge.amount());
+        return charge.waived() || provider.withdraw(payer, charge.amount());
+    }
+
+    public Outcome<Void> checkFee(Player seller,
+                                  EconomyProvider provider,
+                                  ChargeResult fee) {
+        return fee.waived() || provider.has(seller, fee.amount())
+                ? Outcome.success()
+                : Outcome.denied("errors.economy.insufficient-funds-fee", feeShortfall(seller, provider, fee));
     }
 
     // %amount% is what the payer is short of 'required'. Mutable, for the caller to add to
@@ -267,49 +250,94 @@ public final class EconomyService {
         return placeholders;
     }
 
-    public Outcome<Void> eligibleForFee(Player seller,
-                                        EconomyProvider provider,
-                                        ChargeResult fee) {
-        return fee.waived() || provider.has(seller, fee.amount())
-                ? Outcome.success()
-                : Outcome.denied("errors.economy.insufficient-funds-fee", feeShortfall(seller, provider, fee));
+    // Internals
+
+    private ExpansionsConfig.Economy config() {
+        return configs.expansions().economy();
     }
 
-    public double finalizeTax(EconomyProvider provider,
-                              double taxRate,
-                              double storedTax,
-                              double finalPrice) {
-        return charges.finalizeTax(provider, taxRate, storedTax, finalPrice);
+    private ChargeResult resolve(ChargeKind kind,
+                                 ExpansionsConfig.Charge charge,
+                                 Permissible seller,
+                                 EconomyProvider provider,
+                                 double price) {
+        if (!charge.enabled() || seller.hasPermission(kind.bypassPermission)) {
+            return new ChargeResult(kind, 0, -1, true);
+        }
+
+        double value = PermissionTiers.resolve(seller, kind.bypassPermission, PermissionTiers.Pick.LOWEST)
+                .orElse(charge.defaultValue());
+        boolean percentage = charge.type() == ExpansionsConfig.ChargeType.PERCENTAGE;
+
+        return new ChargeResult(
+                kind, amount(provider, charge, value, price, percentage), percentage ? value : -1, false);
     }
 
-    // Internal types
+    private static double amount(EconomyProvider provider,
+                                 ExpansionsConfig.Charge charge,
+                                 double value,
+                                 double price,
+                                 boolean percentage) {
+        double amount = value;
+
+        if (percentage) {
+            amount = price * (value / 100.0);
+            amount = charge.max() < 0
+                    ? Math.max(amount, charge.min())
+                    : Math.clamp(amount, charge.min(), charge.max());
+        }
+
+        return provider.allowDecimals() ? amount : Math.round(amount);
+    }
+
+    private String number(String economyId,
+                          double amount,
+                          ExpansionsConfig.NumberFormat mode) {
+        boolean decimals = get(economyId).map(EconomyProvider::allowDecimals).orElse(true);
+        return NumberConverter.format(amount, mode, config().numberFormatSuffixes(), decimals);
+    }
+
+    private void formatCharge(Map<String, String> placeholders,
+                              String key,
+                              String economyId,
+                              ChargeKind kind,
+                              double amount) {
+        OptionalDouble present = amount > 0 ? OptionalDouble.of(amount) : OptionalDouble.empty();
+        formatInto(placeholders, key, economyId, present, kind.emptyKey);
+    }
+
+    private static void put(Map<String, String> placeholders,
+                            String key,
+                            String formatted,
+                            String plain,
+                            String number,
+                            String raw) {
+        placeholders.put(key, formatted);
+        placeholders.put(key + "_plain", plain);
+        placeholders.put(key + "_number", number);
+        placeholders.put(key + "_raw", raw);
+    }
+
+    // Types
 
     public enum ChargeKind {
         FEE(Permissions.Bypass.FEE, "placeholders.empty.fee"),
         TAX(Permissions.Bypass.TAX, "placeholders.empty.tax");
 
         private final String bypassPermission;
-        private final String emptyPlaceholderKey;
+        private final String emptyKey;
 
         ChargeKind(String bypassPermission,
-                   String emptyPlaceholderKey) {
+                   String emptyKey) {
             this.bypassPermission = bypassPermission;
-            this.emptyPlaceholderKey = emptyPlaceholderKey;
+            this.emptyKey = emptyKey;
         }
-
-        public String bypassPermission() { return bypassPermission; }
-
-        public String emptyPlaceholderKey() { return emptyPlaceholderKey; }
     }
 
     public record ChargeResult(ChargeKind kind,
                                double amount,
                                double rate,
                                boolean waived) {
-
-        public static ChargeResult waived(ChargeKind kind) {
-            return new ChargeResult(kind, 0, -1, true);
-        }
 
         public boolean applies() {
             return amount > 0;

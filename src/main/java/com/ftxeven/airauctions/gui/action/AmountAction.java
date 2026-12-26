@@ -1,14 +1,14 @@
 package com.ftxeven.airauctions.gui.action;
 
-import com.ftxeven.airauctions.core.gui.action.Action;
+import com.ftxeven.airauctions.core.action.ActionHandler;
 import com.ftxeven.airauctions.core.gui.action.ActionContext;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.service.Denial;
 import com.ftxeven.airauctions.service.Notices;
-import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 // [amount]              asks for a value
 // [amount] +N | -N      steps the current one
 // [amount] to:<value>   sets it, read the way a typed answer is (such as 'to:%input_price%')
-public final class AmountAction implements Action {
+public final class AmountAction implements ActionHandler<ActionContext> {
 
     private static final String SET_PREFIX = "to:";
 

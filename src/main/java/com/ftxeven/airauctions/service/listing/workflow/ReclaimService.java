@@ -1,173 +1,130 @@
 package com.ftxeven.airauctions.service.listing.workflow;
 
-import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Notices;
 import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.util.ItemDelivery;
-import com.ftxeven.airauctions.util.ItemDisplay;
-import com.ftxeven.airauctions.core.message.Messenger;
-import com.ftxeven.airauctions.core.message.Messenger.Message;
 import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// item-handoff a player triggers for themselves: claiming an expired/canceled listing back
-// from the seller side, and collecting a won bid out of storage from the bidder side
+// taking items back: a seller claiming an expired or cancelled listing, a bidder collecting a won one
 public final class ReclaimService {
 
-    private final ConfigManager configs;
     private final ListingService listings;
-    private final Messenger messenger;
+    private final Notices notices;
 
-    public ReclaimService(ConfigManager configs,
-                          ListingService listings,
-                          Messenger messenger) {
-        this.configs = configs;
+    public ReclaimService(ListingService listings,
+                          Notices notices) {
         this.listings = listings;
-        this.messenger = messenger;
-    }
-
-    // Eligibility
-
-    public Outcome<Void> eligibleToReclaim(ReclaimKind kind,
-                                           Player player,
-                                           Listing listing) {
-        if (!ownsAndActive(kind, player, listing)) {
-            return Outcome.denied(Denial.UNAVAILABLE);
-        }
-
-        boolean dropOnFull = configs.main().listings().dropOnFullInventory();
-        if (ItemDelivery.rejects(player, listing.info().item(), listing.deliverableAmount(), dropOnFull)) {
-            return Outcome.denied(kind.key("errors.inventory-full"));
-        }
-
-        return Outcome.success();
-    }
-
-    private boolean ownsAndActive(ReclaimKind kind,
-                                  Player player,
-                                  Listing listing) {
-        return owns(kind, player, listing) && kind.scope().statuses().contains(listing.info().status());
+        this.notices = notices;
     }
 
     // Single
 
-    public Outcome<ReclaimSuccess> reclaim(ReclaimKind kind,
-                                           Player player,
-                                           Listing listing) {
-        if (eligibleToReclaim(kind, player, listing) instanceof Outcome.Denied<Void> denied) {
-            return denied.as();
+    public Outcome<Void> checkReclaim(ReclaimKind kind,
+                                      Player player,
+                                      Listing listing) {
+        if (!owns(kind, player, listing) || !kind.scope().statuses().contains(listing.info().status())) {
+            return Outcome.denied(Denial.UNAVAILABLE);
         }
 
-        Listing.Info info = listing.info();
-        int amount = listing.deliverableAmount();
-        ItemDelivery.Result delivery = listings.deliver(player, listing);
-        if (delivery == ItemDelivery.Result.REJECTED) {
-            // eligibleToReclaim already confirmed this fits
-            return Outcome.denied(kind.key("errors.inventory-full"));
+        return listings.checkRoom(
+                player, listing.info().item(), listing.deliverableAmount(), kind.key("errors.inventory-full"));
+    }
+
+    public Outcome<Void> reclaim(ReclaimKind kind,
+                                 Player player,
+                                 Listing listing) {
+        Outcome<Void> check = checkReclaim(kind, player, listing);
+
+        if (!check.ok()) {
+            return check;
         }
 
-        messenger.send(player, Message.of(
-                configs.lang().get(kind.key("success")),
-                ItemDisplay.placeholders(info.item(), amount, configs.lang())));
-        if (delivery == ItemDelivery.Result.DROPPED) {
-            messenger.send(player, Message.of(configs.lang().get(kind.key("dropped")), Map.of()));
-        }
-
-        return Outcome.success(new ReclaimSuccess(amount, delivery));
+        return listings.handOver(player, listing, kind.key("success"), kind.key("dropped"))
+                ? Outcome.success()
+                : Outcome.denied(kind.key("errors.inventory-full"));
     }
 
     // Bulk
 
     public ReclaimAvailability availability(ReclaimKind kind,
-                                            Player player) {
-        return availability(kind, player, ListingQuery.owned(player.getUniqueId(), kind.scope()));
-    }
-
-    public ReclaimAvailability availability(ReclaimKind kind,
                                             Player player,
                                             ListingQuery query) {
         boolean anyValid = false;
+
         for (Listing listing : listings.findAll(query)) {
             if (!owns(kind, player, listing) || !listings.belongsToScope(listing, kind.scope())) {
-                continue; // not this player's, or already past its purge window
+                continue; // not this player's, or past its purge window
             }
 
             anyValid = true;
-            if (eligibleToReclaim(kind, player, listing).ok()) {
-                return new ReclaimAvailability(true, true); // both facets proven, stop scanning
+
+            if (checkReclaim(kind, player, listing).ok()) {
+                return new ReclaimAvailability(true, true);
             }
         }
 
         return new ReclaimAvailability(anyValid, false);
     }
 
-    public ReclaimAllResult reclaimAll(ReclaimKind kind,
-                                       Player player) {
-        return reclaimAll(kind, player, ListingQuery.owned(player.getUniqueId(), kind.scope()));
-    }
-
-    public ReclaimAllResult reclaimAll(ReclaimKind kind,
-                                       Player player,
-                                       ListingQuery query) {
+    public void reclaimAll(ReclaimKind kind,
+                           Player player,
+                           ListingQuery query) {
         List<Listing> owned = listings.findAll(query).stream()
                 .filter(listing -> owns(kind, player, listing))
                 .toList();
+
         if (owned.isEmpty()) {
-            messenger.send(player, Message.of(configs.lang().get(kind.nothingKey()), Map.of()));
-            return new ReclaimAllResult(0, 0, false);
+            notices.send(player, kind.nothingKey());
+            return;
         }
 
         int reclaimed = 0;
-        boolean anyDropped = false;
+        boolean dropped = false;
 
         for (Listing listing : owned) {
-            if (!eligibleToReclaim(kind, player, listing).ok()) {
+            if (!checkReclaim(kind, player, listing).ok()) {
                 continue;
             }
 
             ItemDelivery.Result delivery = listings.deliver(player, listing);
-            if (delivery == ItemDelivery.Result.REJECTED) {
-                continue; // inventory filled up mid-batch - leave it for next time
-            }
 
-            if (delivery == ItemDelivery.Result.DROPPED) {
-                anyDropped = true;
+            if (delivery != ItemDelivery.Result.REJECTED) {
+                reclaimed++;
+                dropped |= delivery == ItemDelivery.Result.DROPPED;
             }
-
-            reclaimed++;
         }
 
-        if (reclaimed > 0) {
-            messenger.send(player, Message.of(
-                    configs.lang().get(kind.key("success-all")),
-                    Map.of("total", String.valueOf(reclaimed))));
-            if (anyDropped) {
-                messenger.send(player, Message.of(configs.lang().get(kind.key("dropped-all")), Map.of()));
-            }
-        } else {
-            messenger.send(player, Message.of(configs.lang().get(kind.key("errors.inventory-full")), Map.of()));
+        if (reclaimed == 0) {
+            notices.send(player, kind.key("errors.inventory-full"));
+            return;
         }
 
-        return new ReclaimAllResult(owned.size(), reclaimed, anyDropped);
+        notices.send(player, kind.key("success-all"), Map.of("total", String.valueOf(reclaimed)));
+
+        if (dropped) {
+            notices.send(player, kind.key("dropped-all"));
+        }
     }
 
-    private boolean owns(ReclaimKind kind,
-                         Player player,
-                         Listing listing) {
+    private static boolean owns(ReclaimKind kind,
+                                Player player,
+                                Listing listing) {
         return switch (kind) {
             case CLAIM -> listing.info().seller().equals(player.getUniqueId());
             case COLLECT -> listing instanceof Listing.Bid bid && player.getUniqueId().equals(bid.currentBidder());
         };
     }
 
-    // Kind
+    // Types
 
     public enum ReclaimKind {
 
@@ -186,25 +143,22 @@ public final class ReclaimService {
             this.nothingSuffix = nothingSuffix;
         }
 
-        public ListingScope scope() { return scope; }
+        public ListingScope scope() {
+            return scope;
+        }
 
-        public String key(String suffix) { return langPrefix + "." + suffix; }
+        public String key(String suffix) {
+            return langPrefix + "." + suffix;
+        }
 
-        public String nothingKey() { return key(nothingSuffix); }
+        public String nothingKey() {
+            return key(nothingSuffix);
+        }
 
-        public String flagName() { return name().toLowerCase(Locale.ROOT); }
+        public String flagName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
     }
-
-    // Result
-
-    public record ReclaimSuccess(int amount,
-                                 ItemDelivery.Result delivery) {}
-
-    // available = how many listings matched before this call; reclaimed can be lower when
-    // drop-on-full-inventory is off and some items didn't fit
-    public record ReclaimAllResult(int available,
-                                   int reclaimed,
-                                   boolean anyDropped) {}
 
     public record ReclaimAvailability(boolean anyValid,
                                       boolean anyReclaimable) {
@@ -214,11 +168,9 @@ public final class ReclaimService {
                 return Outcome.denied(kind.nothingKey());
             }
 
-            if (!anyReclaimable) {
-                return Outcome.denied(kind.key("errors.inventory-full"));
-            }
-
-            return Outcome.success();
+            return anyReclaimable
+                    ? Outcome.success()
+                    : Outcome.denied(kind.key("errors.inventory-full"));
         }
     }
 }

@@ -16,12 +16,10 @@ import java.util.logging.Logger;
 public record ActionContext(Player viewer,
                             GuiSession session,
                             GuiManager manager,
-                            Messenger messenger,
                             Map<String, String> placeholders,
                             Map<String, String> display,
                             Function<String, String> flagResolver,
-                            String itemKey,
-                            Logger logger
+                            String itemKey
 ) implements ActionScope {
 
     public String guiId() {
@@ -34,8 +32,13 @@ public record ActionContext(Player viewer,
     }
 
     @Override
-    public java.util.List<Player> recipients(String token) {
-        return manager.recipients(token);
+    public Messenger messenger() {
+        return manager.messenger();
+    }
+
+    @Override
+    public Logger logger() {
+        return manager.logger();
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.ftxeven.airauctions.database.cache;
 
+import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.database.cache.sync.CacheSync;
 import com.ftxeven.airauctions.database.query.FacetCounts;
 import com.ftxeven.airauctions.database.query.ListingQuery;
@@ -500,7 +501,7 @@ public final class ListingCache {
     }
 
     private void onRemoteInvalidate(String id) {
-        com.ftxeven.airauctions.util.Scheduler.runAsync(() -> {
+        Scheduler.runAsync(() -> {
             try {
                 Optional<Listing> fresh = repository.find(id);
 

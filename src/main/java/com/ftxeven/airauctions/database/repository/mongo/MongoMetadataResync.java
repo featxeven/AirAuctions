@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.database.repository.mongo;
 
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
-import com.ftxeven.airauctions.util.ItemSerializer;
+import com.ftxeven.airauctions.core.util.ItemSerializer;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.UpdateOneModel;
 import com.mongodb.client.model.Updates;

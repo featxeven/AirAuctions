@@ -3,9 +3,9 @@ package com.ftxeven.airauctions.gui.screen;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.config.Tiered;
-import com.ftxeven.airauctions.core.gui.inventory.Canvas;
 import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
@@ -14,7 +14,6 @@ import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -37,8 +36,9 @@ public abstract class ListingScreen implements DynamicRenderer {
     protected static final String VARIANT_SALE = "sale";
     protected static final String VARIANT_PURCHASE = "purchase";
 
-    // The name a dialog body asks for the featured listing with ('source: listing')
-    private static final String LISTING_SOURCE = "listing";
+    // the names of the screens' lists, as a dialog writes them in 'source'
+    protected static final String LISTING_LIST = "listing";
+    protected static final String BIDDER_LIST = "bidder";
 
     protected final ListingGuiManager guis;
     protected final ServiceManager services;
@@ -56,8 +56,10 @@ public abstract class ListingScreen implements DynamicRenderer {
                               Map<String, String> placeholders,
                               Function<String, String> flags) {
 
-        private @Nullable RenderEntry entry() {
-            return template != null ? new RenderEntry(template, item, placeholders, flags) : null;
+        private List<RenderEntry> entries() {
+            return template != null
+                    ? List.of(new RenderEntry(template, item, placeholders, flags, placeholders.get("id"), null))
+                    : List.of();
         }
     }
 
@@ -71,24 +73,17 @@ public abstract class ListingScreen implements DynamicRenderer {
     public void render(Player viewer, GuiSession session) {
         Featured featured = featured(viewer, session);
 
-        if (featured == null) {
-            return;
+        if (featured != null) {
+            draw(viewer, session, featured.entries(), layout(session).listingSlots());
+            drawShulkerContents(session, featured.item());
         }
-
-        RenderEntry entry = featured.entry();
-
-        if (entry != null) {
-            drawEntries(viewer, session, List.of(entry));
-        }
-
-        drawShulkerContents(session, featured.item());
     }
 
     @Override
-    public final @Nullable RenderEntry entry(Player viewer, GuiSession session, String source) {
-        Featured featured = source.equals(LISTING_SOURCE) ? featured(viewer, session) : null;
+    public List<RenderEntry> entries(Player viewer, GuiSession session, String name) {
+        Featured featured = name.equals(LISTING_LIST) ? featured(viewer, session) : null;
 
-        return featured != null ? featured.entry() : null;
+        return featured != null ? featured.entries() : List.of();
     }
 
     protected LayoutConfig layout(GuiSession session) {
@@ -150,7 +145,12 @@ public abstract class ListingScreen implements DynamicRenderer {
 
     // Pages
 
-    // Queries the session's page, or the last one when that no longer exists, and keeps the result for 'render'
+    // how many entries of the list 'name' a page holds: an inventory has 'slots' for it, a dialog its repeats
+    protected int pageSize(GuiSession session, String name, Set<Integer> slots) {
+        return Math.max(1, session.pageSize(name, slots.size()));
+    }
+
+    // Queries the session's page, or the last one when that no longer exists, and keeps the result for drawing
     protected <T> PageResult<T> queryClamped(GuiSession session, IntFunction<PageResult<T>> query) {
         int page = Math.max(1, session.page());
         PageResult<T> result = query.apply(page);
@@ -203,33 +203,33 @@ public abstract class ListingScreen implements DynamicRenderer {
 
     // Drawing
 
-    // Into the listing slots. Returns the slots left over
-    protected Iterator<Integer> drawEntries(Player viewer, GuiSession session, List<RenderEntry> entries) {
-        return guis.guis().inventories()
-                .drawEntries(viewer, session, entries, layout(session).listingSlots().iterator());
+    protected void draw(Player viewer,
+                        GuiSession session,
+                        List<RenderEntry> entries,
+                        Set<Integer> slots) {
+        guis.guis().inventories().drawEntries(viewer, session, entries, slots.iterator());
     }
 
     private void drawShulkerContents(GuiSession session, ItemStack item) {
-        Set<Integer> shulkerSlots = layout(session).shulkerSlots();
+        Set<Integer> slots = layout(session).shulkerSlots();
 
-        if (shulkerSlots.isEmpty()
+        if (slots.isEmpty()
                 || !(item.getItemMeta() instanceof BlockStateMeta meta)
-                || !(meta.getBlockState() instanceof ShulkerBox shulkerBox)) {
+                || !(meta.getBlockState() instanceof ShulkerBox shulker)) {
             return;
         }
 
-        Canvas canvas = session.canvas();
-        Iterator<Integer> slots = shulkerSlots.iterator();
+        Iterator<Integer> free = slots.iterator();
 
-        for (ItemStack content : shulkerBox.getInventory().getContents()) {
-            if (!slots.hasNext()) {
+        for (ItemStack content : shulker.getInventory().getContents()) {
+            if (!free.hasNext()) {
                 break;
             }
 
-            int slot = slots.next();
+            int slot = free.next();
 
-            if (canvas.contains(slot) && content != null && !content.getType().isAir()) {
-                canvas.set(slot, content.clone());
+            if (content != null && !content.getType().isAir() && session.surface().contains(slot)) {
+                session.surface().set(slot, content.clone());
                 session.claim(slot);
             }
         }

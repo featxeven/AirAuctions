@@ -12,13 +12,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 
 // everything a session draws on: the window and, when the GUI hides it, the area of the viewer's own inventory
-public final class Canvas implements InventoryHolder {
+public final class Surface implements InventoryHolder {
 
     private final ItemStack @Nullable [] playerArea; // null while the viewer sees their own inventory
     private ItemStack @Nullable [] sent;
     private Inventory window;
 
-    public Canvas(GuiSettings.Inventory settings) {
+    public Surface(GuiSettings.Inventory settings) {
         this.window = Bukkit.createInventory(this, settings.rows() * 9);
         this.playerArea = settings.hidePlayerInventory()
                 ? new ItemStack[GuiSettings.Inventory.PLAYER_SLOTS]
@@ -46,7 +46,7 @@ public final class Canvas implements InventoryHolder {
         return slot >= 0 && slot < window.getSize() + (playerArea != null ? playerArea.length : 0);
     }
 
-    // slots outside the canvas are ignored
+    // slots outside the surface are ignored
     public void set(int slot, @Nullable ItemStack item) {
         if (!contains(slot)) {
             return;

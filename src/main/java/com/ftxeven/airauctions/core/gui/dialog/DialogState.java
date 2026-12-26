@@ -35,6 +35,13 @@ public final class DialogState {
         this.current = null;
     }
 
+    // the number of the showing on screen, 0 when there is none
+    public long generation() {
+        Showing showing = current;
+
+        return showing != null ? showing.generation() : 0;
+    }
+
     // The dialog on screen if it is the showing numbered 'generation': null for a click from one that has been replaced
     public @Nullable ResolvedDialog showing(long generation) {
         Showing showing = current;

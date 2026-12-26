@@ -6,7 +6,7 @@ import com.ftxeven.airauctions.core.cache.WriteBehind;
 import com.ftxeven.airauctions.database.DatabaseManager;
 import com.ftxeven.airauctions.database.cache.sync.CacheSync;
 import com.ftxeven.airauctions.database.cache.sync.RedisCacheSync;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.plugin.java.JavaPlugin;
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.HostAndPort;

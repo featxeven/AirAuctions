@@ -11,6 +11,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 
 public final class GuiListener implements Listener {
 
@@ -27,6 +28,13 @@ public final class GuiListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player player) {
+            guis.handleInventoryDrag(event, player);
+        }
+    }
+
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getPlayer() instanceof Player player) {
@@ -34,7 +42,7 @@ public final class GuiListener implements Listener {
         }
     }
 
-    // A dialog button the server has to hear about arrives here.
+    // A dialog button the server has to hear about arrives here
     @EventHandler
     public void onDialogClick(PlayerCustomClickEvent event) {
         if (event.getCommonConnection() instanceof PlayerGameConnection connection) {

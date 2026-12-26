@@ -3,7 +3,7 @@ package com.ftxeven.airauctions.core.command;
 import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
 import com.ftxeven.airauctions.core.command.CommandHandler.Invocation;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabSources;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandMap;

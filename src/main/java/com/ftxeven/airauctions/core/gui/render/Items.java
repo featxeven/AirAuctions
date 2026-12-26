@@ -7,8 +7,9 @@ import com.ftxeven.airauctions.core.gui.config.ItemConfig.ClickType;
 import com.ftxeven.airauctions.core.gui.config.Props;
 import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.airauctions.core.gui.config.Tiered;
+import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.message.Messenger;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Color;
@@ -29,7 +30,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.logging.Logger;
 
 // Items in two stages. 'resolve' settles priority tiers and animation frames against the viewer's placeholders;
 // 'build' turns settled props into an ItemStack. Dialog body items use 'build' with their props directly
@@ -39,18 +39,18 @@ public final class Items {
     private final MaterialResolver materials;
     private final Messenger messenger;
     private final AnimationManager animations; // only its shared tick clock is reused here.
-    private final Logger logger;
+    private final Consumer<String> warn;
 
     public Items(ConditionEvaluator conditions,
                  MaterialResolver materials,
                  Messenger messenger,
                  AnimationManager animations,
-                 Logger logger) {
+                 Consumer<String> warn) {
         this.conditions = conditions;
         this.materials = materials;
         this.messenger = messenger;
         this.animations = animations;
-        this.logger = logger;
+        this.warn = warn;
     }
 
     public record Resolved(Props props,
@@ -102,16 +102,6 @@ public final class Items {
     }
 
     // Stage 2.
-    public ItemStack build(Resolved resolved,
-                           Player viewer,
-                           Map<String, String> placeholders,
-                           boolean trimLore,
-                           String context,
-                           long startTick,
-                           @Nullable ItemStack baseItem) {
-        return build(resolved.props(), viewer, placeholders, resolved.flagResolver(), trimLore, context, startTick, baseItem);
-    }
-
     public ItemStack build(Props props,
                            Player viewer,
                            Map<String, String> placeholders,
@@ -170,9 +160,9 @@ public final class Items {
         List<String> lore = props.get(ItemFields.LORE);
 
         if (lore != null) {
-            List<String> expanded = Lines.expand(viewer, Lines.gate(lore, flagResolver), placeholders);
-
-            meta.lore(messenger.renderLines(viewer, trimLore ? Lines.trim(expanded) : expanded, placeholders, startTick));
+            meta.lore(Lines.expand(viewer, Lines.gate(lore, flagResolver), placeholders, trimLore).stream()
+                    .map(line -> messenger.render(line, startTick))
+                    .toList());
         }
 
         if (props.is(ItemFields.HIDE_TOOLTIP)) {
@@ -205,7 +195,7 @@ public final class Items {
             if (key != null) {
                 meta.setItemModel(key);
             } else {
-                logger.warning("Invalid item-model '" + itemModel + "' in " + context);
+                warn.accept("Invalid item-model '" + itemModel + "' in " + context);
             }
         }
 
@@ -217,7 +207,7 @@ public final class Items {
             if (key != null) {
                 meta.setTooltipStyle(key);
             } else {
-                logger.warning("Invalid tooltip-style '" + tooltipStyle + "' in " + context);
+                warn.accept("Invalid tooltip-style '" + tooltipStyle + "' in " + context);
             }
         }
 
@@ -225,7 +215,7 @@ public final class Items {
             try {
                 meta.addItemFlags(ItemFlag.valueOf(flag.trim().toUpperCase(Locale.ROOT)));
             } catch (IllegalArgumentException e) {
-                logger.warning("Unknown item-flag '" + flag + "' in " + context);
+                warn.accept("Unknown item-flag '" + flag + "' in " + context);
             }
         }
 
@@ -262,7 +252,7 @@ public final class Items {
                 try {
                     level = Integer.parseInt(entry.substring(sep + 1).trim());
                 } catch (NumberFormatException e) {
-                    logger.warning("Invalid enchant level in '" + entry + "' in " + context + ", using 1");
+                    warn.accept("Invalid enchant level in '" + entry + "' in " + context + ", using 1");
                 }
             }
 
@@ -272,7 +262,7 @@ public final class Items {
                     : null;
 
             if (enchant == null) {
-                logger.warning("Unknown enchantment '" + id + "' in " + context);
+                warn.accept("Unknown enchantment '" + id + "' in " + context);
             } else {
                 meta.addEnchant(enchant, level, true);
             }
@@ -285,7 +275,7 @@ public final class Items {
         try {
             setter.accept(Color.fromRGB(Integer.parseInt(hex.startsWith("#") ? hex.substring(1) : hex, 16)));
         } catch (Exception e) {
-            logger.warning("Invalid hex color '" + hex + "' in " + context);
+            warn.accept("Invalid hex color '" + hex + "' in " + context);
         }
     }
 

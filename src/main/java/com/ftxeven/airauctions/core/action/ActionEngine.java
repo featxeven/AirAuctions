@@ -1,11 +1,9 @@
 package com.ftxeven.airauctions.core.action;
 
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
-import com.ftxeven.airauctions.core.gui.render.Lines;
-import com.ftxeven.airauctions.util.Scheduler;
-import com.ftxeven.airauctions.util.WeightedRandom;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
+import com.ftxeven.airauctions.core.message.Lines;
+import com.ftxeven.airauctions.core.util.Scheduler;
+import com.ftxeven.airauctions.core.util.WeightedRandom;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -40,10 +38,10 @@ public final class ActionEngine<C extends ActionScope> {
     private static final CompletableFuture<Void> DONE = CompletableFuture.completedFuture(null);
     private static final CompletableFuture<Boolean> PROCEED = CompletableFuture.completedFuture(true);
     private static final CompletableFuture<Boolean> STOP = CompletableFuture.completedFuture(false);
-    private static final Line INVALID = new Line("", "");
+    private static final Call INVALID = new Call("", "");
 
     private final Map<String, ActionHandler<? super C>> actions = new ConcurrentHashMap<>();
-    private final Map<String, Line> parsed = new ConcurrentHashMap<>();
+    private final Map<String, Call> parsed = new ConcurrentHashMap<>();
     private final ConditionEvaluator conditions;
     private final Logger logger;
     private Members<C> members = (context, name) -> CompletableFuture.completedFuture(List.of());
@@ -77,31 +75,22 @@ public final class ActionEngine<C extends ActionScope> {
                 return;
             }
 
-            Line line = Line.target(raw);
+            Call call = Call.target(raw);
 
-            if (line == null) {
+            if (call == null) {
                 errors.accept("malformed action '" + raw + "', it has to start with '[key]'");
-            } else if (!knows(line.key())) {
-                errors.accept("unknown action '[" + line.key() + "]'");
+            } else if (!knows(call.key())) {
+                errors.accept("unknown action '[" + call.key() + "]'");
             }
         });
     }
 
     // Running
 
-    public CompletableFuture<Void> run(List<String> lines,
-                                       C context) {
-        return run(ActionList.of(lines), context);
-    }
-
     // on the sender's thread, straight away when already there. A failed action is logged and the rest still run
     public CompletableFuture<Void> run(ActionList list,
                                        C context) {
-        boolean here = context.sender() instanceof Player player
-                ? Bukkit.isOwnedByCurrentRegion(player)
-                : Bukkit.isGlobalTickThread();
-
-        if (here) {
+        if (Scheduler.isTargetThread(context.sender())) {
             return walk(list, context, snapshot(context));
         }
 
@@ -195,63 +184,62 @@ public final class ActionEngine<C extends ActionScope> {
 
     private CompletableFuture<Boolean> perform(String raw,
                                                C context) {
-        Line line = parsed.computeIfAbsent(raw, this::parse);
+        Call call = parsed.computeIfAbsent(raw, this::parse);
 
-        return switch (line.key()) {
+        return switch (call.key()) {
             case "" -> PROCEED;
             case REQUIREMENT ->
-                    conditions.evaluate(line.args().strip(), context.placeholderResolver()) ? PROCEED : STOP;
+                    conditions.evaluate(call.args().strip(), context.placeholderResolver()) ? PROCEED : STOP;
             case DELAY -> {
-                delay(line.args(), context);
+                delay(call.args(), context);
                 yield PROCEED;
             }
-            default -> invoke(line, context);
+            default -> invoke(call, context);
         };
     }
 
-    private CompletableFuture<Boolean> invoke(Line line,
+    private CompletableFuture<Boolean> invoke(Call call,
                                               C context) {
-        ActionHandler<? super C> action = actions.get(line.key());
+        ActionHandler<? super C> action = actions.get(call.key());
 
         if (action == null) {
-            logger.warning("Unknown action '[" + line.key() + "]' on " + context.origin());
+            logger.warning("Unknown action '[" + call.key() + "]' on " + context.origin());
             return PROCEED;
         }
 
         try {
-            return action.start(context, line.args()).thenApply(ignored -> true);
+            return action.start(context, call.args()).thenApply(ignored -> true);
         } catch (Exception e) {
             return CompletableFuture.failedFuture(e);
         }
     }
 
-    private Line parse(String raw) {
-        Line line = Line.read(raw);
+    private Call parse(String raw) {
+        Call call = Call.read(raw);
 
-        if (line == null) {
+        if (call == null) {
             logger.warning("Malformed action '" + raw + "' - expected it to start with '[key]'");
             return INVALID;
         }
 
-        return line;
+        return call;
     }
 
     // [delay] ticks [action]
     private void delay(String args,
                        C context) {
-        String written = args.stripLeading();
-        int space = written.indexOf(' ');
-        String ticks = space < 0 ? "" : written.substring(0, space);
+        Call.Delayed delayed = Call.delayed(args);
 
-        if (!TICKS.matcher(ticks).matches()) {
+        if (delayed == null || !TICKS.matcher(delayed.ticks()).matches()) {
             logger.warning("Malformed [delay] action on " + context.origin() + " - expected 'ticks [action]'");
             return;
         }
 
-        // the delayed line keeps its own trailing spaces
-        List<String> delayed = List.of(written.substring(space + 1).stripLeading());
+        List<String> line = List.of(delayed.line());
+        long ticks = Math.max(1, Long.parseLong(delayed.ticks()));
 
-        later(context, () -> run(delayed, context).thenRun(context::onSettled), Math.max(1, Long.parseLong(ticks)));
+        Scheduler.runTargetAwareLater(context.sender(),
+                () -> run(ActionList.of(line), context).thenRun(context::onSettled), ticks);
     }
 
     // each flag is asked once per run
@@ -292,54 +280,36 @@ public final class ActionEngine<C extends ActionScope> {
 
     private static CompletableFuture<Void> nextTick(ActionScope context) {
         CompletableFuture<Void> tick = new CompletableFuture<>();
-        later(context, () -> tick.complete(null), 1L);
+        Scheduler.runTargetAwareLater(context.sender(), () -> tick.complete(null), 1);
 
         return tick;
     }
 
-    private static void later(ActionScope context,
-                              Runnable task,
-                              long ticks) {
-        if (context.sender() instanceof Player player) {
-            Scheduler.runEntityLater(player, task, ticks);
-        } else {
-            Scheduler.runGlobalLater(task, ticks);
-        }
-    }
-
     // Types
 
-    public record Line(String key,
+    // a '[key] args' line, taken apart
+    public record Call(String key,
                        String args) {
 
-        // the action a line ends up running, behind its flags and '[delay] N'. For checking a file as it loads
-        public static @Nullable Line target(String raw) {
-            String rest = raw.strip();
+        private record Delayed(String ticks,
+                               String line) {
+        }
 
-            while (rest.startsWith("=") || rest.startsWith("!=")) {
-                int space = rest.indexOf(' ');
+        // what a line ends up running, behind its flags and any '[delay] N'. Null when it isn't well formed
+        public static @Nullable Call target(String raw) {
+            Call call = read(Lines.strip(raw.strip()));
 
-                if (space < 0) {
-                    return null;
-                }
-
-                rest = rest.substring(space + 1).stripLeading();
+            if (call == null || !call.key.equals(DELAY)) {
+                return call;
             }
 
-            Line line = read(rest);
+            Delayed delayed = delayed(call.args);
 
-            if (line == null || !line.key().equals(DELAY)) {
-                return line;
-            }
-
-            String args = line.args().stripLeading();
-            int space = args.indexOf(' ');
-
-            return space < 0 ? null : target(args.substring(space + 1));
+            return delayed != null ? target(delayed.line()) : null;
         }
 
         // null when it isn't '[key] ...'. The one space after ']' separates, the rest is the args, as written
-        private static @Nullable Line read(String raw) {
+        private static @Nullable Call read(String raw) {
             String line = raw.stripLeading();
             int close = line.startsWith("[") ? line.indexOf(']') : -1;
 
@@ -349,9 +319,19 @@ public final class ActionEngine<C extends ActionScope> {
 
             int from = line.startsWith(" ", close + 1) ? close + 2 : close + 1;
 
-            return new Line(
+            return new Call(
                     line.substring(1, close).trim().toLowerCase(Locale.ROOT),
                     line.substring(from));
+        }
+
+        // the two halves of what follows '[delay]'. The line keeps its own trailing spaces
+        private static @Nullable Delayed delayed(String args) {
+            String written = args.stripLeading();
+            int space = written.indexOf(' ');
+
+            return space < 0
+                    ? null
+                    : new Delayed(written.substring(0, space), written.substring(space + 1).stripLeading());
         }
     }
 }

@@ -2,17 +2,20 @@ package com.ftxeven.airauctions.service.listing;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.MainConfig;
+import com.ftxeven.airauctions.core.util.Cooldowns;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.economy.EconomyProvider;
+import com.ftxeven.airauctions.model.ListingDraft;
 import com.ftxeven.airauctions.model.ListingScope;
+import com.ftxeven.airauctions.model.ListingType;
 import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.permission.PermissionTiers;
 import com.ftxeven.airauctions.permission.Permissions;
+import com.ftxeven.airauctions.service.Denial;
 import com.ftxeven.airauctions.service.Outcome;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.match.ItemMatcher;
 import com.ftxeven.airauctions.service.player.PlayerService;
-import com.ftxeven.airauctions.util.Cooldowns;
-import com.ftxeven.airauctions.util.Scheduler;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -21,11 +24,12 @@ import org.bukkit.inventory.meta.Damageable;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-// everything that decides whether a listing may be created
+// the rules: what may be listed, how many listings fit, and what may be searched for
 public final class ListingValidator {
 
     private final ConfigManager configs;
@@ -49,26 +53,30 @@ public final class ListingValidator {
 
     // Whole listing
 
-    // all a new listing has to pass apart from the slot limits, which count listings (see checkListingLimits)
-    public Outcome<Void> eligibleToList(Player seller,
-                                        ItemStack item,
-                                        int amount,
-                                        double price,
-                                        EconomyProvider provider,
-                                        @Nullable Integer bidDurationSeconds) {
-        return validate(seller, item, amount)
-                .then(() -> bidDurationSeconds == null
-                        ? Outcome.success()
-                        : validateDuration(seller, bidDurationSeconds))
-                .then(() -> economy.eligibleForPrice(price, provider))
-                .then(() -> economy.eligibleForFee(seller, provider, economy.fee(seller, provider, price)));
+    // everything but the slot limits, which count listings (see checkLimits)
+    public Outcome<Void> checkList(Player seller,
+                                   ListingDraft draft) {
+        EconomyProvider provider = economy.get(draft.economyId()).orElse(null);
+
+        if (provider == null) {
+            return Outcome.denied(Denial.UNAVAILABLE);
+        }
+
+        double price = draft.price();
+
+        return checkItem(seller, draft.itemSnapshot(), draft.amount())
+                .then(() -> draft.type() == ListingType.BID
+                        ? checkDuration(seller, draft.bidDurationSeconds())
+                        : Outcome.success())
+                .then(() -> economy.checkPrice(price, provider))
+                .then(() -> economy.checkFee(seller, provider, economy.fee(seller, provider, price)));
     }
 
     // Seller and item
 
-    public Outcome<Void> validate(Player seller,
-                                  ItemStack item,
-                                  int amount) {
+    public Outcome<Void> checkItem(Player seller,
+                                   ItemStack item,
+                                   int amount) {
         MainConfig.Restrictions restrictions = configs.main().restrictions();
 
         if (!seller.hasPermission(Permissions.Bypass.GAMEMODES)
@@ -77,6 +85,7 @@ public final class ListingValidator {
         }
 
         String world = seller.getWorld().getName();
+
         if (!seller.hasPermission(Permissions.Bypass.WORLDS) && restrictions.blockedWorlds().contains(world)) {
             return Outcome.denied("errors.limits.blocked-world", Map.of("world", world));
         }
@@ -94,22 +103,27 @@ public final class ListingValidator {
         }
 
         int minAmount = configs.main().listings().minAmount();
+
         if (minAmount > 0 && amount < minAmount) {
             return Outcome.denied("errors.economy.amount-too-low", Map.of("min", String.valueOf(minAmount)));
         }
 
         int cooldown = configs.main().listings().cooldown();
+
         if (cooldown > 0 && !seller.hasPermission(Permissions.Bypass.COOLDOWN)) {
             double remaining = cooldowns.remainingSeconds(seller.getUniqueId(), cooldown);
+
             if (remaining > 0) {
-                return Outcome.denied("errors.limits.cooldown", Map.of("timeout", TimeFormatter.duration(
-                        Duration.ofSeconds((long) Math.ceil(remaining)),
-                        configs.main().formatting(),
-                        configs.lang())));
+                return Outcome.denied("errors.limits.cooldown",
+                        Map.of("timeout", duration((long) Math.ceil(remaining))));
             }
         }
 
         return Outcome.success();
+    }
+
+    public void markListed(UUID uuid) {
+        cooldowns.start(uuid);
     }
 
     // Bid duration
@@ -117,40 +131,35 @@ public final class ListingValidator {
     public DurationBounds durationBounds(Player seller) {
         MainConfig.Bids bids = configs.main().bids();
         int max = (int) PermissionTiers.resolveUnlimitedTier(
-                seller,
-                Permissions.Bypass.DURATION_TIME,
-                bids.maxDuration());
+                seller, Permissions.Bypass.DURATION_TIME, bids.maxDuration());
+
         return new DurationBounds(bids.minDuration(), max);
     }
 
     // null stands for a duration that couldn't be read
-    public Outcome<Void> validateDuration(Player seller,
-                                          @Nullable Integer seconds) {
+    public Outcome<Void> checkDuration(Player seller,
+                                       @Nullable Integer seconds) {
         DurationBounds bounds = durationBounds(seller);
+
         if (seconds != null && bounds.contains(seconds)) {
             return Outcome.success();
         }
 
         return Outcome.denied("bids.create.errors.invalid-duration", Map.of(
-                "min", TimeFormatter.duration(
-                        Duration.ofSeconds(bounds.min()),
-                        configs.main().formatting(),
-                        configs.lang()),
+                "min", duration(bounds.min()),
                 "max", TimeFormatter.durationOrUnlimited(
-                        bounds.max(),
-                        configs.main().formatting(),
-                        configs.lang())));
+                        bounds.max(), configs.main().formatting(), configs.lang())));
     }
 
     // Slot limits
 
-    public Outcome<Void> withinLimits(UUID seller) {
+    public Outcome<Void> checkLimits(UUID seller) {
         return limits(seller, maxActiveListings(seller), configs.main().listings().maxExpired());
     }
 
     // the same, counted off the main thread. 'then' runs on the seller's own
-    public void checkListingLimits(Player seller,
-                                   Consumer<Outcome<Void>> then) {
+    public void checkLimitsAsync(Player seller,
+                                 Consumer<Outcome<Void>> then) {
         UUID uuid = seller.getUniqueId();
         int activeLimit = maxActiveListings(uuid);
         int expiredLimit = configs.main().listings().maxExpired();
@@ -166,80 +175,68 @@ public final class ListingValidator {
         });
     }
 
+    public int maxActiveListings(UUID uuid) {
+        Player online = Bukkit.getPlayer(uuid);
+        double base = online != null
+                ? PermissionTiers.resolveUnlimitedTier(
+                online, Permissions.Bypass.LIMIT, configs.main().listings().maxActive())
+                : configs.main().listings().maxActive();
+
+        return base < 0
+                ? -1
+                : (int) base + players.find(uuid).map(PlayerData::extraSlots).orElse(0);
+    }
+
+    // -1 when unlimited
+    public int availableSlots(UUID uuid) {
+        int max = maxActiveListings(uuid);
+        return max < 0 ? -1 : Math.max(0, max - listings.slotsInUse(uuid));
+    }
+
+    // Search
+
+    // the query as it is searched for, null when nothing was written
+    public Outcome<String> checkSearch(@Nullable String raw) {
+        String query = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        int max = configs.main().restrictions().maxSearchLength();
+
+        if (max >= 0 && query.length() > max) {
+            return Outcome.denied("errors.limits.search-too-long", Map.of(
+                    "length", String.valueOf(query.length()),
+                    "limit", String.valueOf(max)));
+        }
+
+        return Outcome.success(query.isEmpty() ? null : query);
+    }
+
+    // Internals
+
     private Outcome<Void> limits(UUID seller,
                                  int activeLimit,
                                  int expiredLimit) {
-        return activeLimit(seller, activeLimit)
-                .then(() -> expiredLimit(seller, expiredLimit));
+        Outcome<Void> active = activeLimit < 0
+                ? Outcome.success()
+                : limit("errors.limits.limit-reached", listings.slotsInUse(seller), activeLimit);
+
+        return active.then(() -> expiredLimit < 0
+                ? Outcome.success()
+                : limit("errors.limits.expired-limit-reached",
+                listings.count(seller, ListingScope.EXPIRED), expiredLimit));
     }
 
-    private Outcome<Void> activeLimit(UUID seller,
-                                      int limit) {
-        if (limit < 0) {
-            return Outcome.success();
-        }
-
-        int used = listings.slotsInUse(seller);
-        return used >= limit
-                ? Outcome.denied("errors.limits.limit-reached", countOf(used, limit))
-                : Outcome.success();
-    }
-
-    private Outcome<Void> expiredLimit(UUID seller,
+    private static Outcome<Void> limit(String langKey,
+                                       int used,
                                        int limit) {
-        if (limit < 0) {
-            return Outcome.success();
-        }
-
-        int expired = listings.count(seller, ListingScope.EXPIRED);
-        return expired >= limit
-                ? Outcome.denied("errors.limits.expired-limit-reached", countOf(expired, limit))
-                : Outcome.success();
+        return used < limit
+                ? Outcome.success()
+                : Outcome.denied(langKey, Map.of("count", String.valueOf(used), "limit", String.valueOf(limit)));
     }
 
-    private static Map<String, String> countOf(int count,
-                                               int limit) {
-        return Map.of("count", String.valueOf(count), "limit", String.valueOf(limit));
+    private String duration(long seconds) {
+        return TimeFormatter.duration(Duration.ofSeconds(seconds), configs.main().formatting(), configs.lang());
     }
 
-    public int maxActiveListings(UUID uuid) {
-        Player online = Bukkit.getPlayer(uuid);
-
-        double base = online != null
-                ? PermissionTiers.resolveUnlimitedTier(
-                online,
-                Permissions.Bypass.LIMIT,
-                configs.main().listings().maxActive())
-                : configs.main().listings().maxActive();
-
-        if (base < 0) {
-            return -1;
-        }
-
-        int extra = players.find(uuid).map(PlayerData::extraSlots).orElse(0);
-        return (int) base + extra;
-    }
-
-    public int availableSlots(UUID uuid) {
-        int max = maxActiveListings(uuid);
-        if (max < 0) {
-            return -1;
-        }
-
-        return Math.max(0, max - listings.slotsInUse(uuid));
-    }
-
-    // Cooldown
-
-    public void markListed(UUID uuid) {
-        cooldowns.hit(uuid);
-    }
-
-    public void clearCooldown(UUID uuid) {
-        cooldowns.clear(uuid);
-    }
-
-    private boolean isDamaged(ItemStack item) {
+    private static boolean isDamaged(ItemStack item) {
         return item.getItemMeta() instanceof Damageable damageable && damageable.getDamage() > 0;
     }
 

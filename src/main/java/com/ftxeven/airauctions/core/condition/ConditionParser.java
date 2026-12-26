@@ -1,9 +1,38 @@
 package com.ftxeven.airauctions.core.condition;
 
+import com.ftxeven.airauctions.core.condition.Condition.Expr;
+import com.ftxeven.airauctions.core.condition.Condition.Expr.ArithOperator;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.ftxeven.airauctions.core.condition.Condition.Expr.ArithOperator.*;
+
+// reads '%level% >= 5 AND (%world% == nether OR %rank% =~ vip)', or the prefix form 'OR %a% == 1 %b% == 2'
 public final class ConditionParser {
+
+    private enum Type {
+        VALUE,
+        PLACEHOLDER,
+        SYMBOL,
+        COMPARISON
+    }
+
+    private record Token(Type type,
+                         String text) {
+
+        // a symbol or a keyword, which a placeholder never is
+        private boolean is(String word) {
+            return type != Type.PLACEHOLDER && text.equalsIgnoreCase(word);
+        }
+    }
+
+    private record Split(Expr right,
+                         @Nullable Expr next) {
+    }
+
+    private static final Token END = new Token(Type.SYMBOL, "");
 
     private final List<Token> tokens;
     private int pos;
@@ -13,126 +42,125 @@ public final class ConditionParser {
     }
 
     public static Condition parse(String raw) {
-        List<Token> tokens = tokenize(raw);
+        ConditionParser parser = new ConditionParser(tokenize(raw));
+        Condition condition = parser.root();
+        parser.expectEnd();
 
-        if (tokens.isEmpty()) {
-            throw new SyntaxException("Empty condition");
-        }
-
-        return new ConditionParser(tokens).parseTopLevel();
+        return condition;
     }
 
-    // Bare arithmetic expression, no comparison / AND / OR - used by placeholder "math" entries
-    public static Condition.Expr parseExpression(String raw) {
-        List<Token> tokens = tokenize(raw);
-
-        if (tokens.isEmpty()) {
-            throw new SyntaxException("Empty expression");
-        }
-
-        return parseWhole(tokens);
+    // arithmetic on its own, without comparisons
+    public static Expr parseExpression(String raw) {
+        return expression(tokenize(raw));
     }
 
-    // Parses the whole slice as one arithmetic expression, failing if anything is left over
-    private static Condition.Expr parseWhole(List<Token> slice) {
-        ConditionParser parser = new ConditionParser(slice);
-        Condition.Expr expr = parser.parseArithExpr();
+    // Conditions
 
-        if (parser.pos != slice.size()) {
-            throw new SyntaxException("Unexpected trailing content near '" + slice.get(parser.pos).text() + "'");
+    private Condition root() {
+        if (take("AND")) {
+            return new Condition.And(prefixed());
         }
 
-        return expr;
+        return take("OR") ? new Condition.Or(prefixed()) : or();
     }
 
-    // Grammar
+    private Condition or() {
+        List<Condition> parts = new ArrayList<>(List.of(and()));
 
-    private Condition parseTopLevel() {
-        Token first = tokens.getFirst();
-
-        if (isWord(first, "AND")) {
-            pos = 1;
-            return parsePrefixForm(true);
+        while (take("OR")) {
+            parts.add(and());
         }
 
-        if (isWord(first, "OR")) {
-            pos = 1;
-            return parsePrefixForm(false);
-        }
-
-        Condition result = parseOrExpr();
-
-        if (pos != tokens.size()) {
-            throw new SyntaxException("Unexpected trailing content near '" + tokens.get(pos).text() + "'");
-        }
-
-        return result;
+        return parts.size() == 1 ? parts.getFirst() : new Condition.Or(parts);
     }
 
-    private Condition parsePrefixForm(boolean and) {
+    private Condition and() {
+        List<Condition> parts = new ArrayList<>(List.of(atom()));
+
+        while (take("AND")) {
+            parts.add(atom());
+        }
+
+        return parts.size() == 1 ? parts.getFirst() : new Condition.And(parts);
+    }
+
+    private Condition atom() {
+        // a '(' opens either a group of conditions or a sum, as in '(%a% + 1) * 2 > 5'
+        if (!peek().is("(") || !groupsConditions()) {
+            return comparison();
+        }
+
+        pos++;
+        Condition inner = or();
+        expect(")");
+
+        return inner;
+    }
+
+    private Condition comparison() {
+        return new Condition.Comparison(sum(), operator(next()), sum());
+    }
+
+    // whether the '(' ahead holds a comparison, AND or OR before it closes
+    private boolean groupsConditions() {
+        boolean conditions = false;
+        int depth = 0;
+
+        for (int i = pos; i < tokens.size(); i++) {
+            Token token = tokens.get(i);
+
+            if (token.is("(")) {
+                depth++;
+            } else if (token.is(")")) {
+                if (--depth == 0) {
+                    return conditions;
+                }
+            } else if (token.type() == Type.COMPARISON || token.is("AND") || token.is("OR")) {
+                conditions = true;
+            }
+        }
+
+        throw new SyntaxException("Unbalanced parentheses");
+    }
+
+    // Prefix form
+
+    private List<Condition> prefixed() {
         List<Integer> operators = new ArrayList<>();
 
         for (int i = pos; i < tokens.size(); i++) {
-            if (tokens.get(i).type() == TokenType.COMPARE_OP) {
+            if (tokens.get(i).type() == Type.COMPARISON) {
                 operators.add(i);
             }
         }
 
         if (operators.size() < 2) {
-            throw new SyntaxException((and ? "AND" : "OR") + " prefix form requires at least two comparisons");
+            throw new SyntaxException("The AND / OR prefix form needs at least two comparisons");
         }
 
         List<Condition> comparisons = new ArrayList<>(operators.size());
-        Condition.Expr left = parseSlice(pos, operators.getFirst());
+        Expr left = expression(tokens.subList(pos, operators.getFirst()));
 
         for (int i = 0; i < operators.size(); i++) {
-            int operatorIndex = operators.get(i);
-            Condition.Operator operator = operatorOf(tokens.get(operatorIndex));
+            int at = operators.get(i);
+            Split split = i + 1 < operators.size()
+                    ? split(at + 1, operators.get(i + 1))
+                    : new Split(expression(tokens.subList(at + 1, tokens.size())), null);
 
-            Condition.Expr right;
-            Condition.Expr next = null;
-
-            if (i == operators.size() - 1) {
-                right = parseSlice(operatorIndex + 1, tokens.size());
-            } else {
-                Split split = splitBetween(operatorIndex + 1, operators.get(i + 1));
-                right = split.right();
-                next = split.next();
-            }
-
-            comparisons.add(new Condition.Comparison(
-                    left,
-                    operator,
-                    right
-            ));
-
-            left = next;
+            comparisons.add(new Condition.Comparison(left, operator(tokens.get(at)), split.right()));
+            left = split.next();
         }
 
         pos = tokens.size();
-
-        return and
-                ? new Condition.And(comparisons)
-                : new Condition.Or(comparisons);
+        return comparisons;
     }
 
-    private record Split(Condition.Expr right,
-                         Condition.Expr next
-    ) {}
-
-    // 'from' is the first token after one comparison operator, 'to' is the next operator. Splits what lies between
-    // into the right operand of the first comparison and the left operand of the second, preferring the longest
-    // right operand
-    private Split splitBetween(int from,
-                               int to) {
-        for (int boundary = to - 1; boundary > from; boundary--) {
-            Condition.Expr right = trySlice(from, boundary);
-
-            if (right == null) {
-                continue;
-            }
-
-            Condition.Expr next = trySlice(boundary, to);
+    // nothing marks where a right side ends and the next left side begins: the longest right side wins
+    private Split split(int from,
+                        int to) {
+        for (int at = to - 1; at > from; at--) {
+            Expr right = attempt(from, at);
+            Expr next = right != null ? attempt(at, to) : null;
 
             if (next != null) {
                 return new Split(right, next);
@@ -143,349 +171,188 @@ public final class ConditionParser {
                 + "' ends and the next one begins");
     }
 
-    private Condition.Expr parseSlice(int from,
-                                      int to) {
-        return parseWhole(tokens.subList(from, to));
-    }
-
-    private Condition.Expr trySlice(int from,
-                                    int to) {
+    private @Nullable Expr attempt(int from,
+                                   int to) {
         try {
-            return parseSlice(from, to);
+            return expression(tokens.subList(from, to));
         } catch (SyntaxException e) {
             return null;
         }
     }
 
-    private Condition parseOrExpr() {
-        List<Condition> parts = new ArrayList<>();
-        parts.add(parseAndExpr());
+    // Arithmetic
 
-        while (isWord(peek(), "OR")) {
-            pos++;
-            parts.add(parseAndExpr());
-        }
+    private static Expr expression(List<Token> tokens) {
+        ConditionParser parser = new ConditionParser(tokens);
+        Expr expr = parser.sum();
+        parser.expectEnd();
 
-        return parts.size() == 1 ? parts.getFirst() : new Condition.Or(parts);
+        return expr;
     }
 
-    private Condition parseAndExpr() {
-        List<Condition> parts = new ArrayList<>();
-        parts.add(parseAtom());
+    private Expr sum() {
+        Expr left = product();
 
-        while (isWord(peek(), "AND")) {
-            pos++;
-            parts.add(parseAtom());
+        for (ArithOperator op = takeAny(ADD, SUBTRACT); op != null; op = takeAny(ADD, SUBTRACT)) {
+            left = new Expr.BinaryOp(left, op, product());
         }
 
-        return parts.size() == 1 ? parts.getFirst() : new Condition.And(parts);
+        return left;
     }
 
-    private Condition parseAtom() {
-        if (peekType() == TokenType.LPAREN) {
-            ParenSpan span = scanParen(pos);
+    private Expr product() {
+        Expr left = factor();
 
-            if (span.logical()) {
-                pos++;
-                Condition inner = parseOrExpr();
-                expect(TokenType.RPAREN);
-
-                return inner;
-            }
+        for (ArithOperator op = takeAny(MULTIPLY, DIVIDE, MODULO); op != null; op = takeAny(MULTIPLY, DIVIDE, MODULO)) {
+            left = new Expr.BinaryOp(left, op, factor());
         }
 
-        return parseComparison();
+        return left;
     }
 
-    private Condition parseComparison() {
-        Condition.Expr left = parseArithExpr();
-        Condition.Operator operator = expectCompareOp();
-        Condition.Expr right = parseArithExpr();
-
-        return new Condition.Comparison(
-                left,
-                operator,
-                right
-        );
-    }
-
-    private Condition.Expr parseArithExpr() {
-        Condition.Expr left = parseTerm();
-
-        while (true) {
-            Token t = peek();
-
-            if (isArith(t, "+")) {
-                pos++;
-                left = new Condition.Expr.BinaryOp(
-                        left,
-                        Condition.Expr.ArithOperator.ADD,
-                        parseTerm()
-                );
-            } else if (isArith(t, "-")) {
-                pos++;
-                left = new Condition.Expr.BinaryOp(
-                        left,
-                        Condition.Expr.ArithOperator.SUBTRACT,
-                        parseTerm()
-                );
-            } else {
-                return left;
-            }
-        }
-    }
-
-    private Condition.Expr parseTerm() {
-        Condition.Expr left = parseFactor();
-
-        while (true) {
-            Token t = peek();
-
-            if (isArith(t, "*")) {
-                pos++;
-                left = new Condition.Expr.BinaryOp(
-                        left,
-                        Condition.Expr.ArithOperator.MULTIPLY,
-                        parseFactor()
-                );
-            } else if (isArith(t, "/")) {
-                pos++;
-                left = new Condition.Expr.BinaryOp(
-                        left,
-                        Condition.Expr.ArithOperator.DIVIDE,
-                        parseFactor()
-                );
-            } else if (isWord(t, "MOD")) {
-                pos++;
-                left = new Condition.Expr.BinaryOp(
-                        left,
-                        Condition.Expr.ArithOperator.MODULO,
-                        parseFactor()
-                );
-            } else {
-                return left;
-            }
-        }
-    }
-
-    private Condition.Expr parseFactor() {
-        Token t = advance();
-
-        if (isArith(t, "-")) {
-            return new Condition.Expr.BinaryOp(
-                    new Condition.Expr.Literal("0"),
-                    Condition.Expr.ArithOperator.SUBTRACT,
-                    parseFactor()
-            );
+    private Expr factor() {
+        if (take("-")) {
+            return new Expr.BinaryOp(new Expr.Literal("0"), SUBTRACT, factor());
         }
 
-        return switch (t.type()) {
-            case LPAREN -> {
-                Condition.Expr inner = parseArithExpr();
-                expect(TokenType.RPAREN);
-                yield inner;
-            }
-            case PLACEHOLDER -> new Condition.Expr.Placeholder(t.text());
-            case NUMBER, WORD -> new Condition.Expr.Literal(t.text());
-            default -> throw new SyntaxException("Expected a value, found '" + t.text() + "'");
+        if (take("(")) {
+            Expr inner = sum();
+            expect(")");
+
+            return inner;
+        }
+
+        Token token = next();
+
+        return switch (token.type()) {
+            case VALUE -> new Expr.Literal(token.text());
+            case PLACEHOLDER -> new Expr.Placeholder(token.text());
+            default -> throw new SyntaxException("Expected a value, found '" + token.text() + "'");
         };
     }
 
-    // Paren disambiguation
-
-    private record ParenSpan(boolean logical) {}
-
-    private ParenSpan scanParen(int openIndex) {
-        int depth = 0;
-        boolean logical = false;
-
-        for (int i = openIndex; i < tokens.size(); i++) {
-            Token t = tokens.get(i);
-
-            if (t.type() == TokenType.LPAREN) {
-                depth++;
-            } else if (t.type() == TokenType.RPAREN) {
-                depth--;
-
-                if (depth == 0) {
-                    return new ParenSpan(logical);
-                }
-            } else if (depth >= 1 && (t.type() == TokenType.COMPARE_OP || isWord(t, "AND") || isWord(t, "OR"))) {
-                logical = true;
-            }
-        }
-
-        throw new SyntaxException("Unbalanced parentheses");
-    }
-
-    // Token helpers
+    // Cursor
 
     private Token peek() {
-        return pos < tokens.size() ? tokens.get(pos) : null;
+        return pos < tokens.size() ? tokens.get(pos) : END;
     }
 
-    private TokenType peekType() {
-        Token t = peek();
-        return t != null ? t.type() : null;
-    }
-
-    private Token advance() {
+    private Token next() {
         if (pos >= tokens.size()) {
-            throw new SyntaxException("Condition ended unexpectedly");
+            throw new SyntaxException("Ended unexpectedly");
         }
 
         return tokens.get(pos++);
     }
 
-    private void expect(TokenType type) {
-        Token t = advance();
-
-        if (t.type() != type) {
-            throw new SyntaxException("Expected " + type + " but found '" + t.text() + "'");
-        }
-    }
-
-    private static boolean isWord(Token t,
-                                  String text) {
-        return t != null && t.type() == TokenType.WORD && t.text().equalsIgnoreCase(text);
-    }
-
-    private static boolean isArith(Token t,
-                                   String symbol) {
-        return t != null && t.type() == TokenType.ARITH_OP && t.text().equals(symbol);
-    }
-
-    private Condition.Operator expectCompareOp() {
-        return operatorOf(advance());
-    }
-
-    private static Condition.Operator operatorOf(Token t) {
-        if (t.type() != TokenType.COMPARE_OP) {
-            throw new SyntaxException("Expected a comparison operator, found '" + t.text() + "'");
+    private boolean take(String word) {
+        if (!peek().is(word)) {
+            return false;
         }
 
-        return switch (t.text()) {
-            case "==" -> Condition.Operator.EQUALS;
-            case "!=" -> Condition.Operator.NOT_EQUALS;
-            case "=~" -> Condition.Operator.EQUALS_CI;
-            case "!~" -> Condition.Operator.NOT_EQUALS_CI;
-            case ">" -> Condition.Operator.GREATER;
-            case "<" -> Condition.Operator.LESS;
-            case ">=" -> Condition.Operator.GREATER_OR_EQUAL;
-            case "<=" -> Condition.Operator.LESS_OR_EQUAL;
-            case "<>" -> Condition.Operator.CONTAINS;
-            case "!<>" -> Condition.Operator.NOT_CONTAINS;
-            case "|-" -> Condition.Operator.STARTS_WITH;
-            case "-|" -> Condition.Operator.ENDS_WITH;
-            default -> throw new SyntaxException("Unknown operator '" + t.text() + "'");
-        };
+        pos++;
+        return true;
     }
 
-    // Lexing
-
-    private static final String[] COMPARE_OPS = {
-            "!<>",
-            "==",
-            "!=",
-            "=~",
-            "!~",
-            ">=",
-            "<=",
-            "<>",
-            "|-",
-            "-|",
-            ">",
-            "<"
-    };
-
-    private enum TokenType {
-        NUMBER,
-        PLACEHOLDER,
-        WORD,
-        COMPARE_OP,
-        ARITH_OP,
-        LPAREN,
-        RPAREN
-    }
-
-    private record Token(TokenType type,
-                         String text
-    ) {}
-
-    private static List<Token> tokenize(String input) {
-        List<Token> tokens = new ArrayList<>();
-        int i = 0;
-        int len = input.length();
-
-        while (i < len) {
-            char c = input.charAt(i);
-
-            if (Character.isWhitespace(c)) {
-                i++;
-            } else if (c == '(') {
-                tokens.add(new Token(TokenType.LPAREN, "("));
-                i++;
-            } else if (c == ')') {
-                tokens.add(new Token(TokenType.RPAREN, ")"));
-                i++;
-            } else if (c == '%') {
-                int end = input.indexOf('%', i + 1);
-
-                if (end < 0) {
-                    throw new SyntaxException("Unterminated placeholder in: " + input);
-                }
-
-                tokens.add(new Token(TokenType.PLACEHOLDER, input.substring(i + 1, end)));
-                i = end + 1;
-            } else if (matchCompareOp(input, i) != null) {
-                String op = matchCompareOp(input, i);
-                tokens.add(new Token(TokenType.COMPARE_OP, op));
-                i += op.length();
-            } else if (c == '+' || c == '*' || c == '/' || c == '-') {
-                tokens.add(new Token(TokenType.ARITH_OP, String.valueOf(c)));
-                i++;
-            } else if (Character.isDigit(c)) {
-                int start = i;
-
-                while (i < len && (Character.isDigit(input.charAt(i)) || input.charAt(i) == '.')) {
-                    i++;
-                }
-
-                tokens.add(new Token(TokenType.NUMBER, input.substring(start, i)));
-            } else if (isWordChar(c)) {
-                int start = i;
-
-                while (i < len && isWordChar(input.charAt(i))) {
-                    i++;
-                }
-
-                tokens.add(new Token(TokenType.WORD, input.substring(start, i)));
-            } else {
-                throw new SyntaxException("Unexpected character '" + c + "' in: " + input);
-            }
-        }
-
-        return tokens;
-    }
-
-    private static String matchCompareOp(String input,
-                                         int at) {
-        for (String op : COMPARE_OPS) {
-            if (input.regionMatches(at, op, 0, op.length())) {
-                return op;
+    private @Nullable ArithOperator takeAny(ArithOperator... wanted) {
+        for (ArithOperator operator : wanted) {
+            if (take(operator.symbol())) {
+                return operator;
             }
         }
 
         return null;
     }
 
+    private void expect(String symbol) {
+        Token token = next();
+
+        if (!token.is(symbol)) {
+            throw new SyntaxException("Expected '" + symbol + "' but found '" + token.text() + "'");
+        }
+    }
+
+    private void expectEnd() {
+        if (pos < tokens.size()) {
+            throw new SyntaxException("Unexpected trailing content near '" + tokens.get(pos).text() + "'");
+        }
+    }
+
+    private static Condition.Operator operator(Token token) {
+        if (token.type() != Type.COMPARISON) {
+            throw new SyntaxException("Expected a comparison operator, found '" + token.text() + "'");
+        }
+
+        return Condition.Operator.at(token.text(), 0);
+    }
+
+    // Lexing
+
+    private static List<Token> tokenize(String input) {
+        List<Token> tokens = new ArrayList<>();
+        int i = 0;
+
+        while (i < input.length()) {
+            char c = input.charAt(i);
+
+            if (Character.isWhitespace(c)) {
+                i++;
+                continue;
+            }
+
+            Condition.Operator comparison = Condition.Operator.at(input, i);
+            Token token;
+            int end;
+
+            if (c == '%') {
+                end = input.indexOf('%', i + 1) + 1;
+
+                if (end == 0) {
+                    throw new SyntaxException("Unterminated placeholder in: " + input);
+                }
+
+                token = new Token(Type.PLACEHOLDER, input.substring(i + 1, end - 1));
+            } else if (comparison != null) {
+                end = i + comparison.symbol().length();
+                token = new Token(Type.COMPARISON, comparison.symbol());
+            } else if ("()+-*/".indexOf(c) >= 0) {
+                end = i + 1;
+                token = new Token(Type.SYMBOL, String.valueOf(c));
+            } else if (isWordChar(c)) {
+                end = wordEnd(input, i);
+                token = new Token(Type.VALUE, input.substring(i, end));
+            } else {
+                throw new SyntaxException("Unexpected character '" + c + "' in: " + input);
+            }
+
+            tokens.add(token);
+            i = end;
+        }
+
+        return tokens;
+    }
+
+    // a number ends at '-' or '/', so that '5-3' subtracts. Anything else, such as '30d' or 'a-b', is one word
+    private static int wordEnd(String input,
+                               int start) {
+        int end = start;
+
+        while (end < input.length() && (Character.isDigit(input.charAt(end)) || input.charAt(end) == '.')) {
+            end++;
+        }
+
+        boolean number = end > start && (end == input.length()
+                || !(Character.isLetter(input.charAt(end)) || "_:".indexOf(input.charAt(end)) >= 0));
+
+        while (!number && end < input.length() && isWordChar(input.charAt(end))) {
+            end++;
+        }
+
+        return end;
+    }
+
     private static boolean isWordChar(char c) {
-        return Character.isLetterOrDigit(c)
-                || c == '_'
-                || c == '.'
-                || c == ':'
-                || c == '/'
-                || c == '-';
+        return Character.isLetterOrDigit(c) || "_.:/-".indexOf(c) >= 0;
     }
 
     public static final class SyntaxException extends RuntimeException {

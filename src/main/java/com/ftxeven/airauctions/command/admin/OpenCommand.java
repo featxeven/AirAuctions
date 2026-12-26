@@ -6,37 +6,48 @@ import com.ftxeven.airauctions.core.command.argument.FlagTokens;
 import com.ftxeven.airauctions.core.command.argument.Targets;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.render.ListingOptions;
-import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 final class OpenCommand extends Subcommand {
 
     private static final List<String> FILTERS = List.of("category", "type", "economy");
     private static final List<String> SORTS = List.of("active", "unclaimed", "history");
-    private static final List<FlagTokens.Flag> FLAGS = Stream.concat(FILTERS.stream(), Stream.of("sort", "target"))
-            .map(FlagTokens.Flag::any)
-            .toList();
+    private static final int MAX_ARGS = 2 + FILTERS.size() + 2; // <gui-id> <player>, the filters, -sort and -target
     private static final int MAX_SUGGESTIONS = 20;
 
     private final AirAuctions plugin;
     private final Targets targets;
+    private final List<FlagTokens.Flag<String>> filters;
+    private final FlagTokens.Flag<String> sort;
+    private final FlagTokens.Flag<String> target;
+    private final List<FlagTokens.Flag<?>> flags;
 
     OpenCommand(AirAuctions plugin,
                 Feedback feedback,
                 Targets targets) {
         super(feedback, "open",
                 "<gui-id> <player> [-category:id] [-type:id] [-economy:id] [-sort:id] [-target:name]",
-                Arity.between(2, 2 + FLAGS.size()));
+                Arity.between(2, MAX_ARGS));
         this.plugin = plugin;
         this.targets = targets;
+        this.filters = FILTERS.stream()
+                .map(dimension -> FlagTokens.Flag.text(dimension, () -> filterIds(dimension)))
+                .toList();
+        this.sort = FlagTokens.Flag.text("sort", this::sortIds);
+        this.target = FlagTokens.Flag.text("target", Subcommand::onlineNames);
+        this.flags = Stream.<FlagTokens.Flag<?>>concat(filters.stream(), Stream.of(sort, target)).toList();
     }
 
     @Override
@@ -57,49 +68,45 @@ final class OpenCommand extends Subcommand {
             return;
         }
 
-        readFlags(args, 2, FLAGS).ifPresentOrElse(
-                flags -> open(sender, viewer, guiId, flags),
-                () -> sendUsage(invocation));
-    }
+        if (!(FlagTokens.parse(args, 2, flags) instanceof FlagTokens.Result.Parsed(FlagTokens.Values values))) {
+            sendUsage(invocation);
+            return;
+        }
 
-    private void open(CommandSender sender,
-                      Player viewer,
-                      String guiId,
-                      Map<String, String> flags) {
-        String targetName = flags.get("target");
+        String targetName = values.get(target);
 
         if (targetName == null) {
-            show(viewer, guiId, flags, null);
+            show(viewer, guiId, values, null);
         } else {
-            targets.find(sender, targetName, target -> show(viewer, guiId, flags, target));
+            targets.find(sender, targetName, known -> show(viewer, guiId, values, known));
         }
     }
 
     private void show(Player viewer,
                       String guiId,
-                      Map<String, String> flags,
-                      @Nullable Targets.Known target) {
+                      FlagTokens.Values values,
+                      @Nullable Targets.Known known) {
         Map<String, Object> attributes = new HashMap<>();
         Map<String, String> placeholders = new HashMap<>();
 
-        for (String filter : FILTERS) {
-            String value = flags.get(filter);
+        for (FlagTokens.Flag<String> filter : filters) {
+            String value = values.get(filter);
 
             if (value != null) {
-                attributes.put(SessionKeys.filter(filter), value);
+                attributes.put(SessionKeys.filter(filter.key()), value);
             }
         }
 
         // one sort flag, for whichever dimension the GUI sorts by
-        String sort = flags.get("sort");
+        String order = values.get(sort);
 
-        if (sort != null) {
-            SORTS.forEach(dimension -> attributes.put(SessionKeys.sort(dimension), sort));
+        if (order != null) {
+            SORTS.forEach(dimension -> attributes.put(SessionKeys.sort(dimension), order));
         }
 
-        if (target != null) {
-            attributes.put(GuiSession.ATTR_TARGET, target.uuid());
-            placeholders.put("seller", target.name());
+        if (known != null) {
+            attributes.put(GuiSession.ATTR_TARGET, known.uuid());
+            placeholders.put("seller", known.name());
         }
 
         // the viewer may not be the sender: open on the viewer's own thread
@@ -107,8 +114,7 @@ final class OpenCommand extends Subcommand {
                 viewer,
                 guiId,
                 placeholders,
-                OpenOptions.entry(attributes, List.of())
-        ));
+                OpenOptions.entry(attributes, List.of())));
     }
 
     @Override
@@ -123,27 +129,18 @@ final class OpenCommand extends Subcommand {
         return switch (args.length) {
             case 1 -> plugin.guis().ids();
             case 2 -> onlineNames();
-            default -> suggestFlags(args, 2, FLAGS, this::values);
+            default -> FlagTokens.suggest(args, 2, flags);
         };
     }
 
-    private List<String> values(String flag) {
-        return switch (flag) {
-            case "target" -> onlineNames();
-            case "sort" -> List.copyOf(sortKeys());
-            default -> FILTERS.contains(flag)
-                    ? List.copyOf(ListingOptions.filters(plugin.configs(), flag).keySet())
-                    : List.of();
-        };
+    private List<String> filterIds(String dimension) {
+        return List.copyOf(ListingOptions.filters(plugin.configs(), dimension).keySet());
     }
 
-    private Set<String> sortKeys() {
-        var sort = plugin.configs().main().listings().sort();
-
-        Set<String> keys = new LinkedHashSet<>(sort.active().keySet());
-        keys.addAll(sort.unclaimed().keySet());
-        keys.addAll(sort.history().keySet());
-
-        return keys;
+    private List<String> sortIds() {
+        return SORTS.stream()
+                .flatMap(dimension -> ListingOptions.sorts(plugin.configs(), dimension).keySet().stream())
+                .distinct()
+                .toList();
     }
 }

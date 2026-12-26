@@ -1,18 +1,15 @@
-package com.ftxeven.airauctions.gui;
+package com.ftxeven.airauctions.model;
 
-import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.render.ListingFlags;
-import com.ftxeven.airauctions.model.ListingType;
 import org.bukkit.inventory.ItemStack;
-import org.jetbrains.annotations.Nullable;
 
+// a listing that doesn't exist yet: what a seller is about to put up. Price and economy can still change
 public final class ListingDraft {
 
     private final ListingType type;
     private final ItemStack itemSnapshot;
     private final int slot;
     private final int amount;
-    private final @Nullable Integer bidDurationSeconds; // Null for AUCTION, always set for BID
+    private final int bidDurationSeconds; // -1 for an auction
 
     private double price;
     private String economyId;
@@ -21,7 +18,7 @@ public final class ListingDraft {
                          ItemStack itemSnapshot,
                          int slot,
                          int amount,
-                         @Nullable Integer bidDurationSeconds,
+                         int bidDurationSeconds,
                          double price,
                          String economyId) {
         this.type = type;
@@ -38,7 +35,7 @@ public final class ListingDraft {
                                        int amount,
                                        double price,
                                        String economyId) {
-        return new ListingDraft(ListingType.AUCTION, itemSnapshot, slot, amount, null, price, economyId);
+        return new ListingDraft(ListingType.AUCTION, itemSnapshot, slot, amount, -1, price, economyId);
     }
 
     public static ListingDraft bid(ItemStack itemSnapshot,
@@ -47,15 +44,11 @@ public final class ListingDraft {
                                    int durationSeconds,
                                    double price,
                                    String economyId) {
-        return new ListingDraft(
-                ListingType.BID,
-                itemSnapshot,
-                slot,
-                amount,
-                durationSeconds,
-                price,
-                economyId
-        );
+        return new ListingDraft(ListingType.BID, itemSnapshot, slot, amount, durationSeconds, price, economyId);
+    }
+
+    public ListingDraft copy() {
+        return new ListingDraft(type, itemSnapshot, slot, amount, bidDurationSeconds, price, economyId);
     }
 
     public ListingType type() {
@@ -75,7 +68,7 @@ public final class ListingDraft {
     }
 
     public int bidDurationSeconds() {
-        return bidDurationSeconds != null ? bidDurationSeconds : -1;
+        return bidDurationSeconds;
     }
 
     public double price() {
@@ -97,11 +90,6 @@ public final class ListingDraft {
     public ItemStack asStack() {
         ItemStack stack = itemSnapshot.clone();
         stack.setAmount(amount);
-
         return stack;
-    }
-
-    public ListingFlags.CreationDraft toFlagDraft(EconomyProvider provider) {
-        return new ListingFlags.CreationDraft(itemSnapshot, amount, price, provider, bidDurationSeconds);
     }
 }

@@ -1,5 +1,6 @@
 package com.ftxeven.airauctions.core.gui.config;
 
+import com.ftxeven.airauctions.core.config.SectionValues;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig.Multiline;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig.NumberKind;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig.Validate;
@@ -7,25 +8,20 @@ import com.ftxeven.airauctions.core.gui.config.ItemConfig.ClickType;
 import com.ftxeven.airauctions.core.gui.config.Props.Field;
 import com.ftxeven.airauctions.core.gui.config.Props.Schema;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
-import com.ftxeven.airauctions.core.gui.load.Sections;
 import com.ftxeven.airauctions.core.gui.load.ConfigReader;
-import com.ftxeven.airauctions.config.MapLists;
+import com.ftxeven.airauctions.core.gui.load.Sections;
+import net.kyori.adventure.key.Key;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-// every configurable field of an item, a dialog body entry, an input and a button, declared once. A field says its
-// key, its type and how it is read
+// every configurable field of an item, a dialog body entry, a canvas layer, an input and a button, declared once.
+// A field says its key, its type and how it is read
 public final class Schemas {
 
     private Schemas() {
@@ -73,6 +69,14 @@ public final class Schemas {
 
         public static final Schema SCHEMA = APPEARANCE.plus(COOLDOWN, COOLDOWN_MESSAGE, ACTIONS, ANIMATION);
 
+        // every key 'actions' understands
+        private static final Set<String> CLICK_KEYS = Stream.concat(
+                        Stream.of("any"),
+                        Arrays.stream(ClickType.values())
+                                .flatMap(type -> Stream.of(type.key(), type.group()))
+                                .filter(Objects::nonNull))
+                .collect(Collectors.toUnmodifiableSet());
+
         private ItemFields() {
         }
 
@@ -85,6 +89,8 @@ public final class Schemas {
             if (block == null) {
                 return null;
             }
+
+            reader.sections().warnUnknown(block, CLICK_KEYS, label + " actions");
 
             Map<String, List<String>> raw = new LinkedHashMap<>();
 
@@ -124,9 +130,14 @@ public final class Schemas {
                 return null;
             }
 
-            List<Props> frames = MapLists.parseAll(block.getMapList("frames"), (entry, index) -> {
+            reader.sections().warnUnknown(block, Set.of("interval", "loop", "frames"), label + " animation");
+
+            List<Props> frames = SectionValues.parseAll(block.getMapList("frames"), (entry, index) -> {
                 String where = label + " animation frame #" + index;
-                return reader.props(reader.extend(entry, TemplateKind.ITEM, where), SCHEMA, where);
+                ConfigurationSection frame = reader.extend(entry, TemplateKind.ITEM, where);
+
+                reader.sections().warnUnknown(frame, SCHEMA.nestedKeys("priority"), where);
+                return reader.props(frame, SCHEMA, where);
             });
 
             if (frames.isEmpty()) {
@@ -150,16 +161,26 @@ public final class Schemas {
         public static final Field<DialogConfig.Description> DESCRIPTION = Field.custom("description", BodyFields::description);
         public static final Field<Boolean> SHOW_DECORATIONS = Field.bool("show-decorations");
         public static final Field<Boolean> HIDDEN = Field.bool("hidden");
-        // the name of something the screen draws, which an ITEM entry then starts from instead of a 'material'
+        // a count of copies, or '[columns, rows]'
+        public static final Field<List<String>> REPEAT = Field.numbers("repeat", 1, 2);
+        // a list the screen holds, each copy taking the entry of its number. An ITEM entry starts from its item
+        // instead of a 'material', buttons and canvas layers take its click, hover and placeholders
         public static final Field<String> SOURCE = Field.text("source");
+        // '[width, height]' of a canvas, or of a layer on one
+        public static final Field<List<String>> SIZE = Field.numbers("size", 2, 2);
+        // the resource pack's font that a canvas, or a layer on one, draws with
+        public static final Field<Key> FONT = Field.font("font");
 
-        public static final Schema TEXT_SCHEMA = Schema.of(TEXT, WIDTH, HIDDEN).typed();
+        public static final Schema TEXT_SCHEMA = Schema.of(TEXT, WIDTH, HIDDEN, REPEAT, SOURCE).typed();
         public static final Schema ITEM_SCHEMA = ItemFields.APPEARANCE
-                .plus(ITEM_WIDTH, HEIGHT, DESCRIPTION, SHOW_DECORATIONS, HIDDEN, SOURCE)
+                .plus(ITEM_WIDTH, HEIGHT, DESCRIPTION, SHOW_DECORATIONS, HIDDEN, REPEAT, SOURCE)
                 .typed();
+        public static final Schema CANVAS_SCHEMA = new Schema(
+                List.of(SIZE, FONT, HIDDEN), Set.of("template", "priority", "type", "layers"));
 
-        // what a body template may hold: either kind of entry can start from it
-        public static final Set<String> KEYS = Stream.concat(TEXT_SCHEMA.keys().stream(), ITEM_SCHEMA.keys().stream())
+        // what a body template may hold: any kind of entry can start from it
+        public static final Set<String> KEYS = Stream.of(TEXT_SCHEMA, ITEM_SCHEMA, CANVAS_SCHEMA)
+                .flatMap(schema -> schema.keys().stream())
                 .collect(Collectors.toUnmodifiableSet());
 
         private BodyFields() {
@@ -176,6 +197,7 @@ public final class Schemas {
             }
 
             String where = label + " description";
+            reader.sections().warnUnknown(block, Set.of("text", "width"), where);
 
             return new DialogConfig.Description(
                     block.isSet("text")
@@ -183,6 +205,37 @@ public final class Schemas {
                             : null,
                     reader.range(block, "width", 1, 1024, where)
             );
+        }
+    }
+
+    // one layer of a CANVAS. What it shares with body entries and buttons is declared there
+    public static final class LayerFields {
+
+        public static final Field<List<String>> AT = Field.numbers("at", 2, 2);
+        // the character(s) of an image in the resource pack's font, as wide as 'size' says
+        public static final Field<String> GLYPH = Field.alias("glyph");
+        public static final Field<DialogConfig.Align> ALIGN = Field.custom("align", (reader, sec, key, label) ->
+                reader.sections().enumOr(sec, key, DialogConfig.Align.class, DialogConfig.Align.LEFT, key, label));
+        public static final Field<List<String>> GAP = Field.numbers("gap", 1, 2);
+
+        public static final Schema SCHEMA = new Schema(List.of(
+                AT,
+                BodyFields.SIZE,
+                GLYPH,
+                BodyFields.TEXT,
+                ALIGN,
+                BodyFields.FONT,
+                BodyFields.REPEAT,
+                GAP,
+                BodyFields.SOURCE,
+                ButtonFields.TOOLTIP,
+                ButtonFields.ACTIONS,
+                ButtonFields.COOLDOWN,
+                ButtonFields.COOLDOWN_MESSAGE,
+                ButtonFields.HIDDEN
+        ), Set.of("template", "priority", "layers"));
+
+        private LayerFields() {
         }
     }
 
@@ -236,6 +289,7 @@ public final class Schemas {
             }
 
             String where = label + " multiline";
+            reader.sections().warnUnknown(block, Set.of("max-lines", "height"), where);
 
             return new Multiline(
                     reader.range(block, "max-lines", 1, Integer.MAX_VALUE, where),
@@ -273,6 +327,8 @@ public final class Schemas {
             }
 
             String where = label + " validate";
+            reader.sections().warnUnknown(block, Set.of("required", "pattern", "number", "min", "max", "error"), where);
+
             NumberKind number = null;
 
             if (block.isSet("number")) {
@@ -337,11 +393,15 @@ public final class Schemas {
                 VALIDATE,
                 COOLDOWN,
                 COOLDOWN_MESSAGE,
-                HIDDEN
+                HIDDEN,
+                BodyFields.REPEAT,
+                BodyFields.SOURCE
         );
 
-        // the footer button only leaves the dialog: the client carries out nothing for it, and it has no cooldown
-        public static final Schema EXIT = SCHEMA.minus("cooldown", "cooldown-message", "url", "copy", "suggest");
+        // the footer button only leaves the dialog: the client carries out nothing for it, it has no cooldown, and
+        // there is only one of it
+        public static final Schema EXIT = SCHEMA.minus(
+                "cooldown", "cooldown-message", "url", "copy", "suggest", "repeat", "source");
 
         private ButtonFields() {
         }

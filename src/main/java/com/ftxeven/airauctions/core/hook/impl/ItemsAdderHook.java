@@ -15,14 +15,12 @@ public final class ItemsAdderHook implements ItemHook {
     @Override
     public @Nullable String rawId(ItemStack item) {
         var stack = CustomStack.byItemStack(item);
-
         return stack != null ? stack.getNamespacedID() : null;
     }
 
     @Override
     public @Nullable ItemStack buildItem(String id) {
         var stack = CustomStack.getInstance(id);
-
         return stack != null ? stack.getItemStack() : null;
     }
 }

@@ -1,16 +1,22 @@
 package com.ftxeven.airauctions.service.player;
 
 import com.destroystokyo.paper.profile.ProfileProperty;
+import com.ftxeven.airauctions.core.cache.WriteBehind;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.database.DatabaseManager;
 import com.ftxeven.airauctions.database.cache.CacheManager;
 import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.service.economy.EconomyService;
-import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 public final class PlayerService {
 
@@ -26,7 +32,7 @@ public final class PlayerService {
         this.economy = economy;
     }
 
-    // Profile lookups
+    // Lookups
 
     public Optional<PlayerData> find(UUID uuid) {
         return cache.players().find(uuid);
@@ -40,7 +46,7 @@ public final class PlayerService {
         return cache.players().findAll(uuids);
     }
 
-    // falls back to the raw uuid so %seller%/%buyer%/%bidder% never renders blank
+    // the raw uuid when unknown, so a name is never blank
     public String name(UUID uuid) {
         return find(uuid).map(PlayerData::name).orElse(uuid.toString());
     }
@@ -53,18 +59,19 @@ public final class PlayerService {
         return database.players().findAllUuids();
     }
 
-    // Join handling
+    // Joining
 
-    public void handleJoin(Player player,
-                           Runnable afterJoin) {
+    // 'onLoaded' runs off the main thread
+    public void join(Player player,
+                     Runnable onLoaded) {
         UUID uuid = player.getUniqueId();
         String name = player.getName();
-        PlayerData.Skin skin = captureSkin(player);
+        PlayerData.Skin skin = skinOf(player);
 
         Scheduler.runAsync(() -> {
             database.players().upsert(uuid, name, skin);
             database.players().find(uuid).ifPresent(cache.players()::warm);
-            afterJoin.run();
+            onLoaded.run();
         });
     }
 
@@ -74,7 +81,85 @@ public final class PlayerService {
         database.players().find(uuid).ifPresent(cache.players()::warm);
     }
 
-    private PlayerData.Skin captureSkin(Player player) {
+    // Extra slots
+
+    public SlotAdjustment adjustExtraSlots(UUID uuid,
+                                           int delta) {
+        if (delta < 0) {
+            delta = -Math.min(-delta, find(uuid).map(PlayerData::extraSlots).orElse(0));
+        }
+
+        int total = database.players().adjustExtraSlots(uuid, delta);
+        cache.players().invalidate(uuid);
+
+        return new SlotAdjustment(Math.abs(delta), total);
+    }
+
+    // Money owed: paid on the spot to online players, otherwise kept until they join
+
+    public void payout(UUID recipient,
+                       String economyId,
+                       double amount) {
+        give(recipient, economyId, amount, Owed.EARNINGS);
+    }
+
+    public void refund(UUID recipient,
+                       String economyId,
+                       double amount) {
+        give(recipient, economyId, amount, Owed.REFUNDS);
+    }
+
+    // pays what was kept for a player, by currency
+    public void claim(UUID uuid,
+                      Owed owed,
+                      Map<String, Double> amounts) {
+        write(uuid, "clear pending " + owed, () -> {
+            switch (owed) {
+                case EARNINGS -> database.players().clearPendingEarnings(uuid);
+                case REFUNDS -> database.players().clearPendingRefunds(uuid);
+            }
+        });
+
+        amounts.forEach((economyId, amount) -> give(uuid, economyId, amount, owed));
+    }
+
+    // Internals
+
+    private void give(UUID recipient,
+                      String economyId,
+                      double amount,
+                      Owed owed) {
+        Optional<EconomyProvider> provider = economy.get(economyId);
+
+        if (provider.isPresent()
+                && Bukkit.getPlayer(recipient) != null
+                && provider.get().deposit(Bukkit.getOfflinePlayer(recipient), amount)) {
+            return;
+        }
+
+        write(recipient, "record pending " + owed + " of " + amount + " " + economyId, () -> {
+            switch (owed) {
+                case EARNINGS -> database.players().addPendingEarnings(recipient, economyId, amount);
+                case REFUNDS -> database.players().addPendingRefunds(recipient, economyId, amount);
+            }
+        });
+    }
+
+    private void write(UUID uuid,
+                       String description,
+                       WriteBehind.Write write) {
+        cache.writes().append(() -> {
+            try {
+                write.execute();
+            } catch (Exception e) {
+                throw new Exception("Could not " + description + " for " + uuid, e);
+            }
+
+            cache.players().invalidate(uuid);
+        });
+    }
+
+    private static PlayerData.Skin skinOf(Player player) {
         for (ProfileProperty property : player.getPlayerProfile().getProperties()) {
             if ("textures".equals(property.getName())
                     && property.getSignature() != null && !property.getSignature().isEmpty()) {
@@ -85,87 +170,12 @@ public final class PlayerService {
         return PlayerData.Skin.EMPTY;
     }
 
-    // Extra slots
+    // Types
 
-    public SlotAdjustment adjustExtraSlots(UUID uuid,
-                                           int delta) {
-        if (delta < 0) {
-            int current = find(uuid).map(PlayerData::extraSlots).orElse(0);
-            delta = -Math.min(-delta, current);
-        }
-
-        int total = database.players().adjustExtraSlots(uuid, delta);
-        cache.players().invalidate(uuid);
-        return new SlotAdjustment(Math.abs(delta), total);
+    public enum Owed {
+        EARNINGS,
+        REFUNDS
     }
-
-    // Payouts + Refunds
-
-    public void payout(UUID recipient,
-                       String economyId,
-                       double amount) {
-        give(recipient, economyId, amount, false);
-    }
-
-    public void refund(UUID recipient,
-                       String economyId,
-                       double amount) {
-        give(recipient, economyId, amount, true);
-    }
-
-    private void give(UUID recipient,
-                      String economyId,
-                      double amount,
-                      boolean isRefund) {
-        Optional<EconomyProvider> provider = economy.get(economyId);
-        boolean deposited = provider.isPresent()
-                && Bukkit.getPlayer(recipient) != null
-                && provider.get().deposit(Bukkit.getOfflinePlayer(recipient), amount);
-        if (deposited) {
-            return;
-        }
-
-        cache.writes().append(() -> {
-            try {
-                if (isRefund) {
-                    database.players().addPendingRefunds(recipient, economyId, amount);
-                } else {
-                    database.players().addPendingEarnings(recipient, economyId, amount);
-                }
-            } catch (Exception e) {
-                throw new Exception("Could not record pending " + (isRefund ? "refund" : "earnings")
-                        + " of " + amount + " " + economyId + " for " + recipient, e);
-            }
-
-            cache.players().invalidate(recipient);
-        });
-    }
-
-    public void clearPendingEarnings(UUID uuid) {
-        cache.writes().append(() -> {
-            try {
-                database.players().clearPendingEarnings(uuid);
-            } catch (Exception e) {
-                throw new Exception("Could not clear pending earnings for " + uuid, e);
-            }
-
-            cache.players().invalidate(uuid);
-        });
-    }
-
-    public void clearPendingRefunds(UUID uuid) {
-        cache.writes().append(() -> {
-            try {
-                database.players().clearPendingRefunds(uuid);
-            } catch (Exception e) {
-                throw new Exception("Could not clear pending refunds for " + uuid, e);
-            }
-
-            cache.players().invalidate(uuid);
-        });
-    }
-
-    // Result
 
     public record SlotAdjustment(int applied, int total) {}
 }

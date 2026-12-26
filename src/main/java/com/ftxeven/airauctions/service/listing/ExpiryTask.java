@@ -5,7 +5,7 @@ import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.service.listing.workflow.AuctionService;
 import com.ftxeven.airauctions.service.listing.workflow.BidService;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 
 import java.util.concurrent.TimeUnit;

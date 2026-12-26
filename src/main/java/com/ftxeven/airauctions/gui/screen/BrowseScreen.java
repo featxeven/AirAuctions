@@ -26,7 +26,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,7 +50,9 @@ public final class BrowseScreen extends ListingScreen {
         }
     }
 
-    // What a search looks through, by the screen it was started from. Anything else searches the market.
+    private static final String SLOT_AVAILABLE = "available";
+
+    // What a search looks through, by the screen it was started from. Anything else searches the market
     private static final Map<String, Source> SEARCHABLE = Map.of(
             GuiIds.PLAYER_ACTIVE, Source.ACTIVE,
             GuiIds.TARGET_ACTIVE, Source.ACTIVE,
@@ -63,7 +64,7 @@ public final class BrowseScreen extends ListingScreen {
             GuiIds.TARGET_HISTORY, Source.HISTORY
     );
 
-    // Null for the search screen, whose source depends on where it was opened from.
+    // Null for the search screen, whose source depends on where it was opened from
     private final @Nullable Source fixed;
 
     private BrowseScreen(ListingGuiManager guis, @Nullable Source fixed) {
@@ -102,10 +103,16 @@ public final class BrowseScreen extends ListingScreen {
 
     @Override
     public void render(Player viewer, GuiSession session) {
+        draw(viewer, session, entries(viewer, session, LISTING_LIST), layout(session).listingSlots());
+    }
+
+    // the entries of the page, then tiles for listings that could still be made in the room left
+    @Override
+    public List<RenderEntry> entries(Player viewer, GuiSession session, String name) {
         PageResult<?> result = session.attribute(SessionKeys.PAGE_RESULT, PageResult.class);
 
-        if (result == null || layout(session).listing() == null) {
-            return;
+        if (!name.equals(LISTING_LIST) || result == null || layout(session).listing() == null) {
+            return List.of();
         }
 
         Source source = source(session);
@@ -124,11 +131,11 @@ public final class BrowseScreen extends ListingScreen {
             }
         }
 
-        Iterator<Integer> free = drawEntries(viewer, session, entries);
-
         if (fixed != null && source.scope != null && owner != null) {
-            drawAvailableSlots(viewer, session, owner, free);
+            entries.addAll(availableSlots(session, owner, pageSize(session) - entries.size()));
         }
+
+        return entries;
     }
 
     // Source
@@ -148,7 +155,7 @@ public final class BrowseScreen extends ListingScreen {
     }
 
     private int pageSize(GuiSession session) {
-        return Math.max(1, layout(session).listingSlots().size());
+        return pageSize(session, LISTING_LIST, layout(session).listingSlots());
     }
 
     // Listings
@@ -224,7 +231,7 @@ public final class BrowseScreen extends ListingScreen {
         }
     }
 
-    // %expired_listings% and %storage_listings% on the active screens.
+    // %expired_listings% and %storage_listings% on the active screens
     private void writeOtherCounts(GuiSession session, UUID owner, Set<ListingScope> scopes) {
         for (ListingScope scope : ListingScope.values()) {
             if (scope == ListingScope.ACTIVE) {
@@ -253,29 +260,22 @@ public final class BrowseScreen extends ListingScreen {
                 slotKind(scope));
     }
 
-    private void drawAvailableSlots(Player viewer,
-                                    GuiSession session,
-                                    UUID owner,
-                                    Iterator<Integer> free) {
+    private List<RenderEntry> availableSlots(GuiSession session, UUID owner, int room) {
         LayoutConfig.AvailableSlots available = layout(session).availableSlots();
 
-        if (!available.enabled() || !free.hasNext()) {
-            return;
+        if (!available.enabled() || room <= 0) {
+            return List.of();
         }
 
         int max = services.validator().maxActiveListings(owner);
-        int remaining = max < 0
-                ? Integer.MAX_VALUE
-                : Math.max(0, max - services.listings().slotsInUse(owner));
-
-        if (remaining == 0) {
-            return;
-        }
+        int count = max < 0
+                ? room
+                : Math.min(room, Math.max(0, max - services.listings().slotsInUse(owner)));
 
         RenderEntry tile = new RenderEntry(
-                available.template(), null, session.placeholders(), session.flagResolver(), null, "available");
+                available.template(), null, session.placeholders(), session.flagResolver(), null, SLOT_AVAILABLE);
 
-        guis.guis().inventories().drawEntries(viewer, session, Collections.nCopies(remaining, tile), free);
+        return Collections.nCopies(count, tile);
     }
 
     // History

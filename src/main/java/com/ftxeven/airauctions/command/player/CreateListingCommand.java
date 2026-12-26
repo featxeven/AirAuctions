@@ -6,13 +6,11 @@ import com.ftxeven.airauctions.core.command.argument.ArgLayout;
 import com.ftxeven.airauctions.core.command.argument.ArgLayout.Presence;
 import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.gui.GuiIds;
-import com.ftxeven.airauctions.gui.ListingDraft;
 import com.ftxeven.airauctions.gui.SessionKeys;
+import com.ftxeven.airauctions.model.ListingDraft;
 import com.ftxeven.airauctions.service.Denial;
 import com.ftxeven.airauctions.service.Notices;
 import com.ftxeven.airauctions.service.economy.EconomyService;
-import com.ftxeven.airauctions.service.listing.ListingService;
-import com.ftxeven.airauctions.service.listing.ListingValidator;
 import com.ftxeven.airauctions.util.ItemDisplay;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -21,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-// The flow behind "/ah sell" and "/ah bid": parse, validate, confirm, create.
+// The flow behind "/ah sell" and "/ah bid": parse, confirm, create.
 // E is whatever a listing type takes after its price
 public abstract class CreateListingCommand<E> extends BaseCommand {
 
@@ -46,21 +44,10 @@ public abstract class CreateListingCommand<E> extends BaseCommand {
     protected abstract Optional<E> parseExtra(Player seller,
                                               @Nullable String token);
 
-    protected @Nullable Integer bidDuration(E extra) {
-        return null;
-    }
-
     protected abstract Map<String, String> previewPlaceholders(Player seller,
                                                                E extra);
 
-    protected abstract Optional<ListingService.Prepared> prepare(Player seller,
-                                                                 ItemStack item,
-                                                                 Request<E> request);
-
     protected abstract ListingDraft draft(Request<E> request);
-
-    protected abstract void announce(Player seller,
-                                     ListingService.Prepared prepared);
 
     // CommandHandler
 
@@ -85,10 +72,10 @@ public abstract class CreateListingCommand<E> extends BaseCommand {
     public final void execute(Invocation invocation) {
         Player player = invocation.player();
         List<String> args = List.of(invocation.args());
-        Optional<Request<E>> pending = services().confirmations().confirm(player.getUniqueId(), key());
+        Optional<Request<E>> pending = services().confirmations().take(player.getUniqueId(), key());
 
         if (pending.isPresent() && pending.get().args().equals(args)) {
-            confirm(player, pending.get());
+            create(player, pending.get());
         } else {
             request(player, invocation.args());
         }
@@ -147,10 +134,6 @@ public abstract class CreateListingCommand<E> extends BaseCommand {
             return;
         }
 
-        if (notices().report(player, services().validator().validate(player, held, amount.getAsInt()))) {
-            return;
-        }
-
         Request<E> request = new Request<>(
                 List.of(args),
                 held.clone(),
@@ -161,41 +144,42 @@ public abstract class CreateListingCommand<E> extends BaseCommand {
                 extra.get()
         );
 
-        services().validator().checkListingLimits(player, limits -> {
-            if (!notices().report(player, limits)) {
-                proceed(player, request);
-            }
-        });
-    }
-
-    private void proceed(Player player,
-                         Request<E> request) {
-        EconomyService economy = services().economy();
-        EconomyService.ChargeResult fee = economy.fee(player, request.provider(), request.price());
-
-        if (notices().report(player, economy.eligibleForFee(player, request.provider(), fee))) {
-            return;
-        }
-
+        // creating runs every check itself
         if (!flow().requireConfirmation()) {
             create(player, request);
             return;
         }
 
+        // checked up front too, so nobody is asked to confirm what would be refused
         ListingDraft draft = draft(request);
+
+        if (notices().report(player, services().validator().checkList(player, draft), itemPlaceholders(request))) {
+            return;
+        }
+
+        services().validator().checkLimitsAsync(player, limits -> {
+            if (!notices().report(player, limits, itemPlaceholders(request))) {
+                openConfirmation(player, request, draft);
+            }
+        });
+    }
+
+    private void openConfirmation(Player player,
+                                  Request<E> request,
+                                  ListingDraft draft) {
         String guiId = GuiIds.draft(draft.type());
 
         if (guiEnabled(guiId)) {
             openGui(player, guiId, Map.of(SessionKeys.DRAFT, draft));
         } else {
-            askConfirmation(player, request, fee);
+            askConfirmation(player, request);
         }
     }
 
     private void askConfirmation(Player player,
-                                 Request<E> request,
-                                 EconomyService.ChargeResult fee) {
+                                 Request<E> request) {
         EconomyService economy = services().economy();
+        EconomyService.ChargeResult fee = economy.fee(player, request.provider(), request.price());
         int timeout = flow().confirmationTimeout();
 
         services().confirmations().request(
@@ -203,15 +187,10 @@ public abstract class CreateListingCommand<E> extends BaseCommand {
                 key(),
                 timeout,
                 request,
-                () -> feedback().send(
-                        player,
-                        langPrefix + ".confirmation.expired",
-                        ItemDisplay.placeholders(request.item(), request.amount(), configs().lang())
-                )
+                () -> feedback().send(player, langPrefix + ".confirmation.expired", itemPlaceholders(request))
         );
 
-        Map<String, String> placeholders =
-                ItemDisplay.placeholders(request.item(), request.amount(), configs().lang());
+        Map<String, String> placeholders = itemPlaceholders(request);
         economy.formatInto(placeholders, "price", request.provider().id(), request.price());
         economy.formatInto(placeholders, "fee", request.provider().id(), fee);
         placeholders.putAll(previewPlaceholders(player, request.extra()));
@@ -220,44 +199,13 @@ public abstract class CreateListingCommand<E> extends BaseCommand {
         feedback().send(player, langPrefix + ".confirmation.request", placeholders);
     }
 
-    // anything may have changed while the request waited, so every check runs again
-    private void confirm(Player player,
-                         Request<E> request) {
-        ListingValidator validator = services().validator();
-
-        if (notices().report(player, validator.eligibleToList(
-                player,
-                request.item(),
-                request.amount(),
-                request.price(),
-                request.provider(),
-                bidDuration(request.extra())
-        ))) {
-            return;
-        }
-
-        validator.checkListingLimits(player, limits -> {
-            if (!notices().report(player, limits)) {
-                create(player, request);
-            }
-        });
-    }
-
     private void create(Player player,
                         Request<E> request) {
-        services().listings().finalizeCreation(
-                player,
-                request.item(),
-                request.amount(),
-                request.slot(),
-                request.provider(),
-                services().economy().fee(player, request.provider(), request.price()),
-                item -> prepare(player, item, request),
-                prepared -> {
-                    services().validator().markListed(player.getUniqueId());
-                    announce(player, prepared);
-                }
-        );
+        services().creation().create(player, draft(request), itemPlaceholders(request));
+    }
+
+    private Map<String, String> itemPlaceholders(Request<E> request) {
+        return ItemDisplay.placeholders(request.item(), request.amount(), configs().lang());
     }
 
     // Parsing
@@ -285,7 +233,7 @@ public abstract class CreateListingCommand<E> extends BaseCommand {
             return price;
         }
 
-        return notices().report(player, economy.eligibleForPrice(price.getAsDouble(), provider))
+        return notices().report(player, economy.checkPrice(price.getAsDouble(), provider))
                 ? OptionalDouble.empty()
                 : price;
     }

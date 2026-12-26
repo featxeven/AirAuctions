@@ -14,7 +14,7 @@ import com.ftxeven.airauctions.core.command.tabcomplete.TabSources;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
 import com.ftxeven.airauctions.gui.GuiIds;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 
 import java.util.List;
 

@@ -1,40 +1,50 @@
 package com.ftxeven.airauctions.core.animation;
 
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.command.CommandSender;
-import org.bukkit.plugin.java.JavaPlugin;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
+// the '<anim:name>' and '<anim:name:loops>' tags of a text ('<a:...>' for short): the tick clock they run on, what
+// each one shows and the loops that redraw them
 public final class AnimationManager {
 
-    private final Supplier<Map<String, Animation>> animations;
-    private final JavaPlugin plugin;
-    private final AtomicLong tick = new AtomicLong();
-    private ScheduledTask task;
+    // a backslash in front keeps a tag as text
+    public static final Pattern TAG = Pattern.compile("(?<!\\\\)<(?:anim|a):([a-zA-Z0-9_-]+)(?::(\\d{1,4}))?>");
 
-    public AnimationManager(JavaPlugin plugin, Supplier<Map<String, Animation>> animations) {
-        this.plugin = plugin;
+    private final Logger logger;
+    private final Supplier<Map<String, Animation>> animations;
+    private final AtomicLong tick = new AtomicLong();
+    private @Nullable ScheduledTask clock;
+
+    public AnimationManager(Logger logger,
+                            Supplier<Map<String, Animation>> animations) {
+        this.logger = logger;
         this.animations = animations;
     }
 
+    // Clock
+
     public void start() {
-        task = Scheduler.runGlobalTimer(tick::incrementAndGet, 1, 1);
+        stop();
+        clock = Scheduler.runGlobalTimer(tick::incrementAndGet, 1, 1);
     }
 
     public void stop() {
-        if (task != null) {
-            task.cancel();
-            task = null;
+        if (clock != null) {
+            clock.cancel();
+            clock = null;
         }
     }
 
@@ -42,203 +52,114 @@ public final class AnimationManager {
         return tick.get();
     }
 
+    // Text
+
     public boolean has(String key) {
         return animations.get().containsKey(key);
     }
 
+    // whether 'text' changes over time
     public boolean isAnimated(String text) {
-        return AnimationTag.PATTERN.matcher(text).find();
+        return moving(text).findAny().isPresent();
     }
 
+    // each tag as the frame it shows, counting from 'startTick'. Unknown names stay as written
     public String resolve(String text,
                           long startTick) {
-        Matcher matcher = AnimationTag.PATTERN.matcher(text);
-        StringBuilder out = new StringBuilder();
-        long now = currentTick();
-
-        while (matcher.find()) {
-            String key = matcher.group(1);
-            Animation animation = animations.get().get(key);
-            String replacement = animation == null
-                    ? matcher.group()
-                    : frame(key, animation, now, startTick, matcher.group(2));
-
-            matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
+        if (text.indexOf('<') < 0) {
+            return text;
         }
 
-        matcher.appendTail(out);
-        return out.toString();
-    }
+        Map<String, Animation> known = animations.get();
+        long elapsed = Math.max(0, currentTick() - startTick);
 
-    public String resolve(String text) {
-        return resolve(text, 0);
+        return TAG.matcher(text).replaceAll(tag -> {
+            Animation animation = known.get(tag.group(1));
+
+            return Matcher.quoteReplacement(animation != null
+                    ? animation.frame(tag.group(1), elapsed, loops(tag))
+                    : tag.group());
+        });
     }
 
     public List<String> resolve(List<String> lines,
                                 long startTick) {
-        List<String> resolved = new ArrayList<>(lines.size());
-
-        for (String line : lines) {
-            resolved.add(resolve(line, startTick));
-        }
-
-        return resolved;
+        return lines.stream().map(line -> resolve(line, startTick)).toList();
     }
 
-    public long duration(String text) {
-        Matcher matcher = AnimationTag.PATTERN.matcher(text);
-        long longest = 0;
-
-        while (matcher.find()) {
-            String loopsGroup = matcher.group(2);
-
-            if (loopsGroup == null) {
-                continue;
-            }
-
-            Animation animation = animations.get().get(matcher.group(1));
-
-            if (animation == null || animation.frames().size() == 1) {
-                continue;
-            }
-
-            long ticks = Integer.parseInt(loopsGroup)
-                    * animation.mode().cycleLength(animation.frames().size())
-                    * animation.interval();
-
-            longest = Math.max(longest, ticks);
-        }
-
-        return longest;
-    }
-
+    // the shortest interval among the animations of 'text' that move, -1 when none does
     public int minInterval(String text) {
-        Matcher matcher = AnimationTag.PATTERN.matcher(text);
-        int smallest = -1;
-
-        while (matcher.find()) {
-            Animation animation = animations.get().get(matcher.group(1));
-
-            if (animation == null || animation.frames().size() == 1) {
-                continue;
-            }
-
-            smallest = smallest < 0 ? animation.interval() : Math.min(smallest, animation.interval());
-        }
-
-        return smallest;
+        return moving(text).mapToInt(use -> use.animation().interval()).min().orElse(-1);
     }
 
+    // the ticks until every counted loop of 'text' has played out, 0 when there is none
+    public long duration(String text) {
+        return moving(text)
+                .filter(use -> use.loops() != Animation.FOREVER)
+                .mapToLong(use -> use.animation().length(use.loops()))
+                .max()
+                .orElse(0);
+    }
+
+    // gives one loop to each tag without a count, for text that has to end, such as a chat message
     public String ensureLoopCount(String text,
                                   String context) {
-        Matcher matcher = AnimationTag.PATTERN.matcher(text);
-
-        if (!matcher.find()) {
-            return text;
-        }
-
-        matcher.reset();
-
-        StringBuilder result = new StringBuilder();
-        int last = 0;
-
-        while (matcher.find()) {
-            result.append(text, last, matcher.start());
-
-            if (matcher.group(2) == null) {
-                plugin.getLogger().warning("Animation tag " + matcher.group()
-                        + " used in " + context + " without a loop count, defaulting to 1");
-
-                result.append("<anim:").append(matcher.group(1)).append(":1>");
-            } else {
-                result.append(matcher.group());
+        return TAG.matcher(text).replaceAll(tag -> {
+            if (tag.group(2) != null) {
+                return tag.group();
             }
 
-            last = matcher.end();
-        }
-
-        result.append(text, last, text.length());
-        return result.toString();
+            logger.warning("Animation tag " + tag.group() + " used in " + context
+                    + " without a loop count, defaulting to 1");
+            return "<anim:" + tag.group(1) + ":1>";
+        });
     }
 
-    // redraws once per tick for a fixed span, then calls onComplete and stops
-    public ScheduledTask scheduleRedrawLoop(CommandSender target,
-                                            long refStart,
-                                            long durationTicks,
-                                            LongConsumer onTick,
-                                            Runnable onComplete) {
-        AtomicReference<ScheduledTask> holder = new AtomicReference<>();
-        AtomicBoolean finished = new AtomicBoolean();
+    // Redrawing
 
-        ScheduledTask task = Scheduler.runTargetAwareTimer(
-                target,
-                () -> {
-                    long elapsed = currentTick() - refStart;
+    // runs 'frame' every tick on the target's thread with the ticks since 'startTick'. Once 'durationTicks' have passed
+    // it stops and runs 'end'. Null when nothing was scheduled
+    public @Nullable ScheduledTask scheduleRedrawLoop(CommandSender target,
+                                                      long startTick,
+                                                      long durationTicks,
+                                                      LongConsumer frame,
+                                                      Runnable end) {
+        return Scheduler.runTargetAwareTimer(target, task -> {
+            long elapsed = currentTick() - startTick;
 
-                    if (elapsed >= durationTicks) {
-                        if (finished.compareAndSet(false, true)) {
-                            onComplete.run();
-                        }
-
-                        ScheduledTask running = holder.getAndSet(null);
-
-                        if (running != null) {
-                            running.cancel();
-                        }
-
-                        return;
-                    }
-
-                    onTick.accept(elapsed);
-                },
-                0,
-                1
-        );
-
-        if (task == null) {
-            return null; // target is gone; nothing was scheduled
-        }
-
-        holder.set(task);
-
-        if (finished.get()) {
-            task.cancel(); // completed before its recorded
-        }
-
-        return task;
+            if (elapsed < durationTicks) {
+                frame.accept(elapsed);
+            } else {
+                task.cancel();
+                end.run();
+            }
+        }, 1, 1);
     }
 
-    // redraws once per tick forever, until the caller cancels the returned task
-    public ScheduledTask scheduleInfiniteRedrawLoop(CommandSender target,
-                                                    long refStart,
-                                                    LongConsumer onTick) {
-        return Scheduler.runTargetAwareTimer(
-                target,
-                () -> onTick.accept(currentTick() - refStart),
-                0,
-                1
-        );
+    // the same until the caller cancels the task
+    public @Nullable ScheduledTask scheduleInfiniteRedrawLoop(CommandSender target,
+                                                              long startTick,
+                                                              LongConsumer frame) {
+        return scheduleRedrawLoop(target, startTick, Long.MAX_VALUE, frame, () -> {});
     }
 
-    private String frame(String key,
-                         Animation animation,
-                         long now,
-                         long startTick,
-                         String loopsGroup) {
-        List<String> frames = animation.frames();
+    // Internals
 
-        if (frames.size() == 1) {
-            return frames.getFirst();
-        }
+    private record Use(Animation animation,
+                       int loops) {
+    }
 
-        Animation.Mode mode = animation.mode();
-        long step = Math.max(0, now - startTick) / animation.interval();
+    // the tags of 'text' that name an animation with more than one frame
+    private Stream<Use> moving(String text) {
+        Map<String, Animation> known = animations.get();
 
-        if (loopsGroup != null
-                && step >= Integer.parseInt(loopsGroup) * mode.cycleLength(frames.size())) {
-            return frames.get(mode.settledIndex(frames.size()));
-        }
+        return TAG.matcher(text).results()
+                .flatMap(tag -> Stream.ofNullable(known.get(tag.group(1)))
+                        .filter(Animation::moves)
+                        .map(animation -> new Use(animation, loops(tag))));
+    }
 
-        return frames.get(mode.frameIndex(key, step, frames.size()));
+    private static int loops(MatchResult tag) {
+        return tag.group(2) != null ? Integer.parseInt(tag.group(2)) : Animation.FOREVER;
     }
 }

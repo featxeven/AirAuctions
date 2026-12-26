@@ -1,9 +1,9 @@
 package com.ftxeven.airauctions.config;
 
-import com.ftxeven.airauctions.core.animation.AnimationTag;
+import com.ftxeven.airauctions.core.animation.AnimationManager;
 import com.ftxeven.airauctions.core.message.ReferenceExpander;
 import com.ftxeven.airauctions.core.message.MiniText;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 public final class LangConfig {
 
     public static final String DEFAULT_LANG = "en_US";
-    private static final Pattern ANIMATION = AnimationTag.PATTERN;
+    private static final Pattern ANIMATION = AnimationManager.TAG;
 
     private final JavaPlugin plugin;
     private final AnimationsConfig animations;

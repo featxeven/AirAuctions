@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.core.message;
 
 import com.ftxeven.airauctions.core.animation.AnimationManager;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;

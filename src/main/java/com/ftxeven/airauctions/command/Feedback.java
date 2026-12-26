@@ -4,7 +4,7 @@ import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.command.CommandDispatcher;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.message.Messenger.Message;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;

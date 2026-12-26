@@ -2,7 +2,7 @@ package com.ftxeven.airauctions.economy.impl;
 
 import com.ftxeven.airauctions.config.ExpansionsConfig.PlaceholderSettings;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;

@@ -5,12 +5,14 @@ import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.action.ActionContext;
 import com.ftxeven.airauctions.core.gui.action.Actions;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -67,9 +69,18 @@ public final class DialogClickHandler {
     private @Nullable Answer accept(Player viewer,
                                     GuiSession session,
                                     ResolvedDialog shown,
-                                    DialogView.ClickId click,
+                                    DialogView.ClickId id,
                                     @Nullable DialogResponseView response) {
-        Map<String, String> values = shown.read(response);
+        ResolvedDialog.Click clicked = shown.click(id.id());
+
+        if (clicked == null) {
+            return null;
+        }
+
+        // a canvas is clicked as text, which brings nothing of what the inputs hold: the last known values stand
+        Map<String, String> values = clicked instanceof ResolvedDialog.Layer
+                ? session.dialog().values()
+                : shown.read(response);
 
         if (values == null) {
             return null;
@@ -78,19 +89,27 @@ public final class DialogClickHandler {
         // From here on a [refresh] keeps what was typed
         session.dialog().values(values);
 
-        // settled against what was just submitted: a priority tier can stop showing the button
+        // settled against what was just submitted: a priority tier can stop showing what was clicked
         manager.prepare(viewer, session);
 
         ResolvedDialog current = dialogs.resolve(viewer, session, values, Map.of());
-        ResolvedDialog.Button button = current != null ? current.button(click.button()) : null;
+        ResolvedDialog.Click click = current != null ? current.click(id.id()) : null;
 
-        if (button == null) {
+        // the screen's entry it stood for can have left, or another one taken its place
+        boolean stale = RenderEntry.replaced(clicked.entryId(), click != null ? click.entryId() : null);
+
+        if (click == null || stale) {
             dialogs.show(viewer, session, values, Map.of());
+
+            if (stale) {
+                manager.staleClick(viewer, session);
+            }
+
             return null;
         }
 
         // The rules are the ones the player saw: they were settled when the dialog was shown.
-        if (button.validate()) {
+        if (click.validate()) {
             Map<String, String> errors = shown.errors(values);
 
             if (!errors.isEmpty()) {
@@ -99,7 +118,7 @@ public final class DialogClickHandler {
             }
         }
 
-        if (manager.coolingDown(viewer, session, cooldownKey(shown, button), button.cooldown(), button.cooldownMessage())) {
+        if (manager.coolingDown(viewer, session, cooldownKey(shown, click), click.cooldown(), click.cooldownMessage())) {
             if (shown.afterAction() != GuiSettings.Dialog.AfterAction.NONE) {
                 dialogs.show(viewer, session, values, Map.of());
             }
@@ -107,25 +126,31 @@ public final class DialogClickHandler {
             return null;
         }
 
-        return new Answer(shown, current, button, click.exit(), click.generation());
+        return new Answer(shown, current, click, id.exit(), id.generation());
     }
 
     private void run(Player viewer,
                      GuiSession session,
                      Answer answer) {
         ResolvedDialog current = answer.current();
-        ResolvedDialog.Button button = answer.button();
+        ResolvedDialog.Click click = answer.click();
 
-        ActionContext context = manager.context(
-                viewer,
-                session,
-                "<button:" + button.name() + ">",
-                current.placeholders(),
-                current.display(),
-                current.flagResolver()
-        );
+        Map<String, String> placeholders = new LinkedHashMap<>(current.placeholders());
+        Map<String, String> display = new LinkedHashMap<>(current.display());
 
-        CompletableFuture<Void> done = actions.start(button.actions(), context);
+        // only actions the dialog writes itself were checked against its inputs, so no others see what was typed
+        if (!click.readsInputs()) {
+            placeholders.keySet().removeIf(key -> key.startsWith(ResolvedDialog.INPUT_PREFIX));
+            display.keySet().removeIf(key -> key.startsWith(ResolvedDialog.INPUT_PREFIX));
+        }
+
+        placeholders.putAll(click.vars());
+        display.putAll(click.vars());
+
+        String itemKey = "<click:" + click.name() + ">";
+        ActionContext context = new ActionContext(viewer, session, manager, placeholders, display, click.flags(current.flagResolver()), itemKey);
+
+        CompletableFuture<Void> done = actions.start(click.actions(), context);
 
         if (done.isDone()) {
             conclude(viewer, session, answer);
@@ -146,7 +171,7 @@ public final class DialogClickHandler {
 
         Scheduler.runEntityLater(viewer, () -> {
             if (!concluded.get()) {
-                logger.warning("The actions of button '" + button.name() + "' in GUI '" + answer.shown().guiId()
+                logger.warning("The actions of '" + click.name() + "' in GUI '" + answer.shown().guiId()
                         + "' took longer than dialog.action-timeout (" + timeout + " ticks), carrying on without them");
                 finish.run();
             }
@@ -179,16 +204,16 @@ public final class DialogClickHandler {
         }
     }
 
-    // tracked per player, GUI and button
+    // tracked per player, GUI and button or layer
     private static String cooldownKey(ResolvedDialog shown,
-                                      ResolvedDialog.Button button) {
-        return "dialog:" + shown.guiId() + ":" + button.name();
+                                      ResolvedDialog.Click click) {
+        return "dialog:" + shown.guiId() + ":" + click.name();
     }
 
     // 'shown' is the dialog the player clicked in, 'current' the same dialog settled against what they submitted
     private record Answer(ResolvedDialog shown,
                           ResolvedDialog current,
-                          ResolvedDialog.Button button,
+                          ResolvedDialog.Click click,
                           boolean exit,
                           long generation
     ) {

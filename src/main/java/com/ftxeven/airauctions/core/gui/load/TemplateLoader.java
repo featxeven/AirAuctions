@@ -2,22 +2,12 @@ package com.ftxeven.airauctions.core.gui.load;
 
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.logging.Logger;
-import java.util.stream.Stream;
 
 public final class TemplateLoader {
 
@@ -35,7 +25,7 @@ public final class TemplateLoader {
     public TemplateLoader(Logger logger,
                           Path guisFolder) {
         this.logger = logger;
-        this.sections = new Sections(logger);
+        this.sections = new Sections(logger::warning);
         this.guisFolder = guisFolder;
 
         for (TemplateKind kind : TemplateKind.values()) {
@@ -45,46 +35,18 @@ public final class TemplateLoader {
     }
 
     public boolean load() {
-        Path folder = guisFolder.resolve(FOLDER);
-
-        if (!Files.isDirectory(folder)) {
-            return true;
-        }
-
-        List<Path> files;
-
-        try (Stream<Path> walk = Files.walk(folder)) {
-            files = walk
-                    .filter(path -> path.toString().endsWith(".yml"))
-                    .sorted()
-                    .toList();
-        } catch (IOException e) {
-            logger.severe("Could not walk guis/" + FOLDER + " folder: " + e.getMessage());
-            return false;
-        }
-
-        files.forEach(this::collect);
+        boolean read = SharedFolder.read(guisFolder, FOLDER, logger, this::collect);
         sources.forEach((kind, byName) -> byName.keySet().forEach(name -> resolve(kind, name)));
 
-        return ok;
+        return read && ok;
     }
 
     public Map<TemplateKind, Map<String, ConfigurationSection>> templates() {
         return templates;
     }
 
-    private void collect(Path file) {
-        String label = guisFolder.relativize(file).toString().replace(File.separatorChar, '/');
-        YamlConfiguration yaml = new YamlConfiguration();
-
-        try {
-            yaml.load(file.toFile());
-        } catch (IOException | InvalidConfigurationException e) {
-            logger.severe("Could not read template file '" + label + "': " + e.getMessage());
-            ok = false;
-            return;
-        }
-
+    private void collect(YamlConfiguration yaml,
+                         String label) {
         for (String key : yaml.getKeys(false)) {
             TemplateKind kind = TemplateKind.ofKey(key);
 
@@ -158,10 +120,42 @@ public final class TemplateLoader {
             }
         }
 
+        if (kind == TemplateKind.LAYER) {
+            breakLoops(result);
+        }
+
         resolving.remove(name);
         templates.get(kind).put(name, result);
 
         return result;
+    }
+
+    // the layers inside a layer template use templates too, and one that leads back to it would never end:
+    // it is reported like any other loop, and that layer does without its template
+    private void breakLoops(ConfigurationSection layer) {
+        ConfigurationSection layers = layer.getConfigurationSection("layers");
+
+        if (layers == null) {
+            return;
+        }
+
+        for (String key : layers.getKeys(false)) {
+            ConfigurationSection child = layers.getConfigurationSection(key);
+
+            if (child == null) {
+                continue;
+            }
+
+            String used = child.getString("template");
+
+            if (used != null
+                    && sources.get(TemplateKind.LAYER).containsKey(used)
+                    && resolve(TemplateKind.LAYER, used) == null) {
+                child.set("template", null);
+            }
+
+            breakLoops(child);
+        }
     }
 
     private record Source(ConfigurationSection section,

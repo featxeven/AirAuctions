@@ -1,6 +1,10 @@
 package com.ftxeven.airauctions.service.player;
 
 import com.ftxeven.airauctions.config.ConfigManager;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.message.Messenger.Message;
+import com.ftxeven.airauctions.core.message.Placeholders;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
@@ -9,22 +13,33 @@ import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.service.listing.workflow.BidService;
 import com.ftxeven.airauctions.util.ItemDisplay;
-import com.ftxeven.airauctions.core.message.Messenger;
-import com.ftxeven.airauctions.core.message.Messenger.Message;
-import com.ftxeven.airauctions.util.Placeholders;
-import com.ftxeven.airauctions.util.Scheduler;
 import org.bukkit.entity.Player;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+// what a player is told on joining: money kept for them and bids they won
 public final class NotificationService {
+
+    // a kind of money owed, and how the join message writes it
+    private record Section(PlayerService.Owed owed,
+                           String langPrefix,
+                           String single,
+                           String multiple,
+                           Function<PlayerData, Map<String, Double>> amounts) {}
+
+    private static final List<Section> SECTIONS = List.of(
+            new Section(PlayerService.Owed.EARNINGS, "notifications.earnings", "earned", "earnings",
+                    PlayerData::pendingEarnings),
+            new Section(PlayerService.Owed.REFUNDS, "notifications.refunds", "refund", "refunds",
+                    PlayerData::pendingRefunds));
 
     private final ConfigManager configs;
     private final PlayerService players;
@@ -47,13 +62,8 @@ public final class NotificationService {
         this.messenger = messenger;
     }
 
-    public void scheduleNotifications(Player player) {
-        int delay = configs.main().notifications().joinDelay();
-        if (delay < 0) {
-            Scheduler.runEntity(player, () -> send(player));
-        } else {
-            Scheduler.runEntityLater(player, () -> send(player), delay);
-        }
+    public void schedule(Player player) {
+        Scheduler.runEntityLater(player, () -> send(player), configs.main().notifications().joinDelay());
     }
 
     private void send(Player player) {
@@ -62,75 +72,101 @@ public final class NotificationService {
         }
 
         UUID uuid = player.getUniqueId();
-        Optional<PlayerData> data = players.find(uuid);
-        Map<String, Double> earnings = data.map(PlayerData::pendingEarnings).orElse(Map.of());
-        Map<String, Double> refunds = data.map(PlayerData::pendingRefunds).orElse(Map.of());
-        List<Listing.Bid> due = dueForReminder(uuid);
+        List<Listing.Bid> won = dueForReminder(uuid);
+        Map<Section, Map<String, Double>> owed = new LinkedHashMap<>();
 
-        if (earnings.isEmpty() && refunds.isEmpty() && due.isEmpty()) {
+        players.find(uuid).ifPresent(data -> SECTIONS.forEach(section -> {
+            Map<String, Double> amounts = section.amounts().apply(data);
+
+            if (!amounts.isEmpty()) {
+                owed.put(section, amounts);
+            }
+        }));
+
+        if (owed.isEmpty() && won.isEmpty()) {
             return;
         }
 
         List<String> lines = new ArrayList<>(configs.lang().get("notifications.header"));
         Map<String, String> placeholders = new HashMap<>();
 
-        if (!earnings.isEmpty()) {
-            appendPending(earnings, "notifications.earnings", "earned", "earnings", lines, placeholders);
-        }
+        owed.forEach((section, amounts) -> appendOwed(section, amounts, lines, placeholders));
 
-        if (!refunds.isEmpty()) {
-            appendPending(refunds, "notifications.refunds", "refund", "refunds", lines, placeholders);
-        }
-
-        if (!due.isEmpty()) {
-            appendWonBids(due, lines, placeholders);
-            due.forEach(bid -> listings.markBidReminderShown(bid.info().id()));
+        if (!won.isEmpty()) {
+            appendWon(won, lines, placeholders);
+            won.forEach(bid -> listings.markBidReminderShown(bid.info().id()));
         }
 
         messenger.send(player, Message.of(lines, placeholders));
+        owed.forEach((section, amounts) -> players.claim(uuid, section.owed(), amounts));
+    }
 
-        if (!earnings.isEmpty()) {
-            deliverPendingEarnings(uuid, earnings);
+    // Money owed
+
+    private void appendOwed(Section section,
+                            Map<String, Double> amounts,
+                            List<String> lines,
+                            Map<String, String> placeholders) {
+        if (amounts.size() == 1) {
+            Map.Entry<String, Double> only = amounts.entrySet().iterator().next();
+            lines.addAll(configs.lang().get(section.langPrefix() + ".single"));
+            economy.formatInto(placeholders, section.single(), only.getKey(), only.getValue());
+            return;
         }
 
-        if (!refunds.isEmpty()) {
-            deliverPendingRefunds(uuid, refunds);
-        }
+        String template = configs.lang().get(section.langPrefix() + ".entry").getFirst();
+        String separator = configs.lang().get(section.langPrefix() + ".separator").getFirst();
+
+        lines.addAll(configs.lang().get(section.langPrefix() + ".multiple"));
+        placeholders.put(section.multiple(), amounts.entrySet().stream()
+                .map(entry -> {
+                    Map<String, String> values = new HashMap<>();
+                    economy.formatInto(values, "amount", entry.getKey(), entry.getValue());
+                    values.put("economy", economy.displayName(entry.getKey()));
+                    return Placeholders.apply(null, template, values);
+                })
+                .collect(Collectors.joining(separator)));
     }
 
     // Won bids
 
     private List<Listing.Bid> dueForReminder(UUID uuid) {
-        List<Listing.Bid> wonBids = listings.findAll(ListingQuery.owned(uuid, ListingScope.STORAGE)).stream()
-                .map(listing -> (Listing.Bid) listing) // STORAGE is bid-only
-                .toList();
-
         int repeatTimes = configs.main().notifications().repeatTimes();
-        if (repeatTimes < 0) {
-            return wonBids;
-        }
 
-        return wonBids.stream().filter(bid -> bid.remindersShown() < repeatTimes).toList();
+        return listings.findAll(ListingQuery.owned(uuid, ListingScope.STORAGE)).stream()
+                .filter(Listing.Bid.class::isInstance)
+                .map(Listing.Bid.class::cast)
+                .filter(bid -> repeatTimes < 0 || bid.remindersShown() < repeatTimes)
+                .toList();
     }
 
-    private void appendWonBids(List<Listing.Bid> due,
-                               List<String> lines,
-                               Map<String, String> placeholders) {
-        if (due.size() == 1) {
-            Listing.Bid bid = due.getFirst();
+    private void appendWon(List<Listing.Bid> won,
+                           List<String> lines,
+                           Map<String, String> placeholders) {
+        if (won.size() == 1) {
+            Listing.Bid bid = won.getFirst();
             lines.addAll(configs.lang().get("notifications.won-bids.single"));
-            placeholders.putAll(wonBidPlaceholders(bid));
+            placeholders.putAll(wonPlaceholders(bid));
             placeholders.put("purges", bids.purgesPlaceholder(bid.info().endedAt()));
-        } else {
-            lines.addAll(configs.lang().get("notifications.won-bids.multiple"));
-            placeholders.put("total", String.valueOf(due.size()));
-            placeholders.put("bids", joinedWonBids(due));
-            placeholders.put("purges", bids.purgesPlaceholder(soonestPurge(due)));
+            return;
         }
+
+        String template = configs.lang().get("notifications.won-bids.entry").getFirst();
+        String separator = configs.lang().get("notifications.won-bids.separator").getFirst();
+        Instant soonest = won.stream()
+                .map(bid -> bid.info().endedAt())
+                .min(Instant::compareTo)
+                .orElseThrow();
+
+        lines.addAll(configs.lang().get("notifications.won-bids.multiple"));
+        placeholders.put("total", String.valueOf(won.size()));
+        placeholders.put("bids", won.stream()
+                .map(bid -> Placeholders.apply(null, template, wonPlaceholders(bid)))
+                .collect(Collectors.joining(separator)));
+        placeholders.put("purges", bids.purgesPlaceholder(soonest));
     }
 
-    // shared by both the single-bid message above and each %bids% entry below
-    private Map<String, String> wonBidPlaceholders(Listing.Bid bid) {
+    private Map<String, String> wonPlaceholders(Listing.Bid bid) {
         Listing.Info info = bid.info();
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("amount", String.valueOf(info.amount()));
@@ -140,68 +176,5 @@ public final class NotificationService {
         economy.formatInto(placeholders, "price", info.economy(), bid.startingPrice());
         economy.formatInto(placeholders, "offer", info.economy(), bid.currentPrice());
         return placeholders;
-    }
-
-    private String joinedWonBids(List<Listing.Bid> due) {
-        String template = configs.lang().get("notifications.won-bids.entry").getFirst();
-        String separator = configs.lang().get("notifications.won-bids.separator").getFirst();
-
-        return due.stream()
-                .map(bid -> Placeholders.apply(null, template, wonBidPlaceholders(bid)))
-                .collect(Collectors.joining(separator));
-    }
-
-    // earliest endedAt purges soonest
-    private Instant soonestPurge(List<Listing.Bid> due) {
-        return due.stream().map(bid -> bid.info().endedAt()).min(Instant::compareTo).orElseThrow();
-    }
-
-    // Pending payouts (earnings / refunds)
-
-    private void appendPending(Map<String, Double> pending,
-                               String langPrefix,
-                               String singlePlaceholder,
-                               String multiplePlaceholder,
-                               List<String> lines,
-                               Map<String, String> placeholders) {
-        if (pending.size() == 1) {
-            Map.Entry<String, Double> only = pending.entrySet().iterator().next();
-            lines.addAll(configs.lang().get(langPrefix + ".single"));
-            economy.formatInto(placeholders, singlePlaceholder, only.getKey(), only.getValue());
-        } else {
-            lines.addAll(configs.lang().get(langPrefix + ".multiple"));
-            placeholders.put(multiplePlaceholder, joinedPending(pending, langPrefix));
-        }
-    }
-
-    private String joinedPending(Map<String, Double> pending,
-                                 String langPrefix) {
-        String template = configs.lang().get(langPrefix + ".entry").getFirst();
-        String separator = configs.lang().get(langPrefix + ".separator").getFirst();
-
-        return pending.entrySet().stream()
-                .map(entry -> {
-                    Map<String, String> placeholders = new HashMap<>();
-                    economy.formatInto(placeholders, "amount", entry.getKey(), entry.getValue());
-                    placeholders.put("economy", economy.displayName(entry.getKey()));
-                    return Placeholders.apply(null, template, placeholders);
-                })
-                .collect(Collectors.joining(separator));
-    }
-
-    private void deliverPendingEarnings(UUID uuid,
-                                        Map<String, Double> earnings) {
-        Scheduler.runAsync(() -> {
-            players.clearPendingEarnings(uuid);
-            earnings.forEach((economyId, amount) -> players.payout(uuid, economyId, amount));
-        });
-    }
-
-    private void deliverPendingRefunds(UUID uuid,
-                                       Map<String, Double> refunds) {
-        Scheduler.runAsync(() -> {
-            players.clearPendingRefunds(uuid);
-            refunds.forEach((economyId, amount) -> players.refund(uuid, economyId, amount));
-        });
     }
 }

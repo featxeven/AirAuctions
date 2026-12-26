@@ -3,14 +3,14 @@ package com.ftxeven.airauctions.gui.render;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.FilterConfig;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.ListingDraft;
+import com.ftxeven.airauctions.model.ListingDraft;
 import com.ftxeven.airauctions.model.*;
 import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.workflow.AuctionService;
 import com.ftxeven.airauctions.service.listing.workflow.BidService;
 import com.ftxeven.airauctions.core.message.MiniText;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
@@ -285,7 +285,7 @@ public final class ListingPlaceholders {
         EconomyService.ChargeResult fee = economy.fee(seller, provider, draft.price());
 
         economy.formatInto(map, "fee", provider.id(), fee);
-        map.put("can_afford_fee", String.valueOf(economy.eligibleForFee(seller, provider, fee).ok()));
+        map.put("can_afford_fee", String.valueOf(economy.checkFee(seller, provider, fee).ok()));
     }
 
     // History

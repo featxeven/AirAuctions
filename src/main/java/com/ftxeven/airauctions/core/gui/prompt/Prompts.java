@@ -9,7 +9,7 @@ import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog;
 import com.ftxeven.airauctions.core.gui.load.PromptReader;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.message.Messenger.Message;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.event.packet.UncheckedSignChangeEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -249,14 +249,7 @@ public final class Prompts {
                            Map<String, String> typed,
                            Map<String, String> errors) {
         ActionContext context = request.context();
-        DialogSource source = new DialogSource(
-                "prompt/" + request.name(),
-                prompt.config(),
-                prompt.settings(),
-                context.display(),
-                context.session().openTick(),
-                context.flagResolver()
-        );
+        DialogSource source = new DialogSource("prompt/" + request.name(), prompt.config(), prompt.settings(), context.display(), context.session().openTick(), context.flagResolver(), name -> null);
 
         ResolvedDialog shown = context.manager().dialogs().show(request.viewer(), source, typed, errors,
                 (dialog, button) -> DialogAction.customClick(

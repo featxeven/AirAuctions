@@ -4,36 +4,44 @@ import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.ScreenView;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.nbt.api.BinaryTagHolder;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
-// The DIALOG renderer. Every showing of a session's dialog gets a generation, which its buttons carry back as
-// '<namespace>:dialog/<generation>/<button>', so clicks from a replaced dialog can be ignored
+// The DIALOG renderer. Every showing of a session's dialog gets a generation, which its clicks carry back as
+// '<namespace>:dialog/<generation>/<id>', so clicks from a replaced dialog can be ignored
 public final class DialogView implements ScreenView {
 
     private static final String CLICK_PREFIX = "dialog/";
-    private static final String EXIT = "exit";
 
     private final GuiManager manager;
     private final DialogResolver resolver;
     private final DialogBuilder builder;
     private final String namespace;
+    private final Consumer<String> warn;
     private final AtomicLong generations = new AtomicLong();
 
     public DialogView(GuiManager manager,
                       DialogResolver resolver,
                       DialogBuilder builder,
-                      String namespace) {
+                      String namespace,
+                      Consumer<String> warn) {
         this.manager = manager;
         this.resolver = resolver;
         this.builder = builder;
         this.namespace = namespace;
+        this.warn = warn;
     }
 
     // Lifecycle
@@ -49,7 +57,13 @@ public final class DialogView implements ScreenView {
         }
 
         manager.remember(viewer, session);
-        return show(viewer, session, Map.of(), Map.of());
+
+        if (!show(viewer, session, Map.of(), Map.of())) {
+            return false;
+        }
+
+        autoRefresh(viewer, session);
+        return true;
     }
 
     @Override
@@ -94,21 +108,7 @@ public final class DialogView implements ScreenView {
                         GuiSession session,
                         Map<String, String> carried,
                         Map<String, String> errors) {
-        DialogSource source = source(viewer, session);
-
-        if (source == null) {
-            return false;
-        }
-
-        long generation = generations.incrementAndGet();
-        ResolvedDialog shown = show(viewer, source, carried, errors, keyed(generation));
-
-        if (shown == null) {
-            return false;
-        }
-
-        session.dialog().show(shown, generation);
-        return true;
+        return send(viewer, session, carried, errors, generations.incrementAndGet());
     }
 
     // Shows a dialog that belongs to no session (a prompt). Null when it can't be shown
@@ -118,7 +118,7 @@ public final class DialogView implements ScreenView {
                                          Map<String, String> errors,
                                          DialogBuilder.ClickRoute route) {
         ResolvedDialog resolved = resolver.resolve(viewer, source, carried, errors);
-        Dialog dialog = builder.build(viewer, source, resolved, route);
+        Dialog dialog = builder.build(viewer, resolved, route);
 
         if (dialog == null) {
             return null;
@@ -128,26 +128,100 @@ public final class DialogView implements ScreenView {
         return resolved;
     }
 
-    // The session's dialog, with what its screen draws behind the body.
+    private boolean send(Player viewer,
+                         GuiSession session,
+                         Map<String, String> carried,
+                         Map<String, String> errors,
+                         long generation) {
+        DialogSource source = source(viewer, session);
+        ResolvedDialog shown = source != null ? show(viewer, source, carried, errors, keyed(generation)) : null;
+
+        if (shown == null) {
+            return false;
+        }
+
+        session.dialog().show(shown, generation);
+        return true;
+    }
+
+    // Timers
+
+    private void autoRefresh(Player viewer,
+                             GuiSession session) {
+        int interval = session.definition().settings().dialog().refreshInterval();
+
+        if (interval < 1 || !session.active()) {
+            return;
+        }
+
+        session.refreshTask(Scheduler.runEntityTimer(
+                viewer, () -> resend(viewer, session), interval, interval));
+    }
+
+    // keeps the generation, so that a click already on its way still counts
+    private void resend(Player viewer,
+                        GuiSession session) {
+        DialogState state = session.dialog();
+        long generation = state.generation();
+        ResolvedDialog shown = state.showing(generation);
+
+        if (shown == null || !session.active() || session.awaitingPrompt() || state.answering() || viewer.isDead()) {
+            return;
+        }
+
+        InventoryType window = viewer.getOpenInventory().getType();
+
+        // a window opened over the dialog took its place, and closing that window mustn't bring it back
+        if (window != InventoryType.CRAFTING && window != InventoryType.CREATIVE) {
+            state.hide();
+            return;
+        }
+
+        if (!shown.resendable()) {
+            warn.accept("GUI '" + shown.guiId() + "' sets dialog.refresh-interval, which needs after-action: NONE, "
+                    + "no inputs, no 'url' or 'suggest' button, and 'can-close: false' or an 'exit' button");
+            return;
+        }
+
+        manager.prepare(viewer, session);
+        send(viewer, session, state.values(), Map.of(), generation);
+    }
+
+    // The session's dialog, with the lists its screen holds
     private @Nullable DialogSource source(Player viewer,
                                           GuiSession session) {
         DynamicRenderer screen = manager.dynamicRenderer(session.definition().id());
 
         return DialogSource.of(session, screen != null
-                ? name -> screen.entry(viewer, session, name)
+                ? name -> screen.entries(viewer, session, name)
                 : name -> null);
     }
 
     // Click keys
 
     private DialogBuilder.ClickRoute keyed(long generation) {
-        return (dialog, button) -> button.reported()
-                ? DialogAction.customClick(clickKey(generation, button.index()), null)
-                : null;
+        return new DialogBuilder.ClickRoute() {
+            @Override
+            public @Nullable DialogAction route(ResolvedDialog dialog,
+                                                ResolvedDialog.Button button) {
+                return button.reported()
+                        ? DialogAction.customClick(clickKey(generation, button.id()), null)
+                        : null;
+            }
+
+            @Override
+            public Component clickable(Component drawn,
+                                       ResolvedDialog.Layer layer) {
+                return layer.actions().isEmpty()
+                        ? drawn
+                        : drawn.clickEvent(ClickEvent.custom(
+                        clickKey(generation, layer.id()), BinaryTagHolder.binaryTagHolder("{}")));
+            }
+        };
     }
 
-    private Key clickKey(long generation, int button) {
-        return Key.key(namespace, CLICK_PREFIX + generation + "/" + (button < 0 ? EXIT : String.valueOf(button)));
+    private Key clickKey(long generation, String id) {
+        return Key.key(namespace, CLICK_PREFIX + generation + "/" + id);
     }
 
     // null for a key that isn't one of this view's.
@@ -163,26 +237,18 @@ public final class DialogView implements ScreenView {
         }
 
         try {
-            long generation = Long.parseLong(parts[0]);
-
-            if (parts[1].equals(EXIT)) {
-                return new ClickId(generation, -1);
-            }
-
-            int button = Integer.parseInt(parts[1]);
-
-            return button >= 0 ? new ClickId(generation, button) : null;
+            return new ClickId(Long.parseLong(parts[0]), parts[1]);
         } catch (NumberFormatException e) {
             return null;
         }
     }
 
-    // 'button' is the position among the dialog's 'buttons', -1 for 'exit'.
+    // 'id' is that of a footer button or a canvas layer
     public record ClickId(long generation,
-                          int button) {
+                          String id) {
 
         public boolean exit() {
-            return button < 0;
+            return id.equals(ResolvedDialog.Button.EXIT);
         }
     }
 }

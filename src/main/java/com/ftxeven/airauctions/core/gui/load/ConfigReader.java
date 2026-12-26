@@ -1,31 +1,31 @@
 package com.ftxeven.airauctions.core.gui.load;
 
+import com.ftxeven.airauctions.core.condition.ExprEvaluator;
+import com.ftxeven.airauctions.core.config.SectionValues;
 import com.ftxeven.airauctions.core.gui.config.*;
 import com.ftxeven.airauctions.core.gui.config.Props.Field;
 import com.ftxeven.airauctions.core.gui.config.Props.Schema;
 import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.airauctions.core.gui.config.Tiered.Tier;
-import com.ftxeven.airauctions.config.MapLists;
+import net.kyori.adventure.key.Key;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 
-// turns configuration sections into Props and Tiered, against the shared aliases and templates. One instance per load
+// turns configuration sections into Props and Tiered, against the shared aliases, templates and fonts.
+// One instance per load
 public final class ConfigReader {
 
     private final Logger logger;
     private final AliasExpander aliases;
     private final Sections sections;
     private final Map<TemplateKind, Map<String, ConfigurationSection>> templates;
+    private final Fonts fonts;
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
     private final AtomicInteger errors = new AtomicInteger();
 
@@ -35,6 +35,7 @@ public final class ConfigReader {
         this.aliases = new AliasExpander(shared.aliases(), logger);
         this.sections = new Sections(this::warn);
         this.templates = shared.templates();
+        this.fonts = shared.fonts();
     }
 
     public Logger logger() {
@@ -47,6 +48,10 @@ public final class ConfigReader {
 
     public Sections sections() {
         return sections;
+    }
+
+    public Fonts fonts() {
+        return fonts;
     }
 
     // Reporting
@@ -85,6 +90,40 @@ public final class ConfigReader {
         }
 
         return clamped;
+    }
+
+    // between 'min' and 'max' numbers, each written as a number, as arithmetic or with placeholders. Null when what
+    // is written can't be that
+    public @Nullable List<String> numbers(ConfigurationSection sec,
+                                          String key,
+                                          int min,
+                                          int max,
+                                          String label) {
+        List<String> values = aliases.expandAll(Sections.lines(sec, key), label + " " + key);
+
+        if (values.size() >= min && values.size() <= max && values.stream()
+                .allMatch(value -> !DialogConfig.literal(value) || Double.isFinite(ExprEvaluator.calculate(value)))) {
+            return values;
+        }
+
+        warn("Invalid '" + key + ": " + values + "' in " + label + " (needs "
+                + (min == max ? String.valueOf(min) : min + " or " + max) + " numbers), ignoring it");
+        return null;
+    }
+
+    // a font guis/.fonts/ declares, without which what it draws can't be measured or placed
+    public @Nullable Key font(ConfigurationSection sec,
+                              String key,
+                              String label) {
+        String written = aliases.expand(sec.getString(key, ""), label + " " + key);
+        Key font = Key.parseable(written) ? Key.key(written) : null;
+
+        if (font == null || fonts.get(font) == null) {
+            fail(label + " has '" + key + ": " + written + "', which isn't a font declared in guis/.fonts/");
+            return null;
+        }
+
+        return font;
     }
 
     public ConfigurationSection extend(ConfigurationSection entry,
@@ -159,7 +198,7 @@ public final class ConfigReader {
                              TemplateKind kind,
                              Schema schema,
                              String label) {
-        return MapLists.<Tier>parseAll(raw, (entry, index) -> {
+        return SectionValues.<Tier>parseAll(raw, (entry, index) -> {
             List<String> conditions = entry.getStringList("conditions");
 
             if (conditions.isEmpty()) {
@@ -169,6 +208,8 @@ public final class ConfigReader {
 
             String where = label + " priority tier #" + index;
             ConfigurationSection resolved = extend(entry, kind, where);
+
+            sections.warnUnknown(resolved, schema.nestedKeys("layers", "conditions"), where);
 
             return new Tier(conditions, props(resolved, schema, where), chains(resolved, kind, schema, where));
         });
@@ -197,6 +238,12 @@ public final class ConfigReader {
             logger.warning("Item '" + key + "' in GUI '" + guiId + "' has no valid slots, it will never render");
         }
 
-        return new ItemConfig(key, slots, itemTemplate(sec, label));
+        Set<String> allowed = new HashSet<>(ItemConfig.KEYS);
+        allowed.add("slots");
+
+        ConfigurationSection resolved = extend(sec, TemplateKind.ITEM, label);
+        sections.warnUnknown(resolved, allowed, label);
+
+        return new ItemConfig(key, slots, tiered(resolved, TemplateKind.ITEM, ItemFields.SCHEMA, label));
     }
 }

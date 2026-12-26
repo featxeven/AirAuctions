@@ -2,8 +2,6 @@ package com.ftxeven.airauctions.service.listing;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.cache.WriteBehind;
-import com.ftxeven.airauctions.core.message.Messenger;
-import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.database.DatabaseManager;
 import com.ftxeven.airauctions.database.cache.CacheManager;
 import com.ftxeven.airauctions.database.cache.ListingCache;
@@ -11,28 +9,35 @@ import com.ftxeven.airauctions.database.query.FacetCounts;
 import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
-import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.model.ListingStatus;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.Denial;
+import com.ftxeven.airauctions.service.Notices;
 import com.ftxeven.airauctions.service.Outcome;
+import com.ftxeven.airauctions.service.discord.DiscordService;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.player.PlayerService;
-import com.ftxeven.airauctions.util.*;
-import org.bukkit.Bukkit;
+import com.ftxeven.airauctions.util.ItemDelivery;
+import com.ftxeven.airauctions.util.ItemDisplay;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import java.time.Instant;
-import java.util.*;
-import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.UUID;
 
+// stored listings: reading them, moving them between states, handing them over and getting rid of them
 public final class ListingService {
 
     private final DatabaseManager database;
@@ -41,7 +46,8 @@ public final class ListingService {
     private final EconomyService economy;
     private final ListingMetadataService metadata;
     private final PlayerService players;
-    private final Messenger messenger;
+    private final Notices notices;
+    private final DiscordService discord;
 
     public ListingService(DatabaseManager database,
                           CacheManager cache,
@@ -49,20 +55,26 @@ public final class ListingService {
                           EconomyService economy,
                           ListingMetadataService metadata,
                           PlayerService players,
-                          Messenger messenger) {
+                          Notices notices,
+                          DiscordService discord) {
         this.database = database;
         this.cache = cache;
         this.configs = configs;
         this.economy = economy;
         this.metadata = metadata;
         this.players = players;
-        this.messenger = messenger;
+        this.notices = notices;
+        this.discord = discord;
     }
 
     // Lookup
 
     public Optional<Listing> find(String id) {
         return cache.listings().find(id);
+    }
+
+    public Optional<Listing.Bid> findBid(String id) {
+        return find(id).filter(Listing.Bid.class::isInstance).map(Listing.Bid.class::cast);
     }
 
     public List<String> findRecentIds(int limit) {
@@ -86,9 +98,10 @@ public final class ListingService {
         return cache.listings().count(bounded(ListingQuery.owned(owner, scope)));
     }
 
-    // combined count across every non-history scope (active + expired + storage)
+    // across every scope (active, expired and storage)
     public int totalCount(UUID owner) {
         int total = 0;
+
         for (ListingScope scope : ListingScope.values()) {
             total += count(owner, scope);
         }
@@ -96,22 +109,25 @@ public final class ListingService {
         return total;
     }
 
-    private ListingQuery bounded(ListingQuery query) {
-        return query.validAsOf(Instant.now(), configs.main()::purgeDelaySeconds);
+    public PageResult<BidEntry> bidEntries(String listingId,
+                                           int page,
+                                           int pageSize) {
+        return cache.listings().bidEntries(listingId, page, pageSize)
+                .orElseGet(() -> database.listings().bidEntries(listingId, page, pageSize));
     }
 
     public List<Listing.Info> dueToExpire() {
         return cache.listings().dueToExpire(Instant.now());
     }
 
+    // Scopes and slots
+
     public boolean belongsToScope(Listing listing,
                                   ListingScope scope) {
         Listing.Info info = listing.info();
-        if (!scope.statuses().contains(info.status())) {
-            return false;
-        }
 
-        return ListingCache.isValid(info, scope, configs.main().purgeDelaySeconds(scope), Instant.now());
+        return scope.statuses().contains(info.status())
+                && ListingCache.isValid(info, scope, configs.main().purgeDelaySeconds(scope), Instant.now());
     }
 
     public Optional<ListingScope> resolveScope(Listing listing) {
@@ -124,26 +140,21 @@ public final class ListingService {
         return Optional.empty();
     }
 
-    // Slots
-
-    // every scope a player's own active GUI draws listings from: ACTIVE itself, plus whatever
-    // listings.show-in-active adds
+    // what a player's own active GUI draws: ACTIVE, plus whatever listings.show-in-active adds
     public Set<ListingScope> activeGridScopes() {
         EnumSet<ListingScope> scopes = EnumSet.of(ListingScope.ACTIVE);
         scopes.addAll(configs.main().listings().showInActive());
         return scopes;
     }
 
-    // a listing holds one of a player's listing slots for as long as it is drawn in their active grid, so slots are
-    // counted over exactly the scopes that grid draws. Each scope finds its owner its own way (the seller for
-    // ACTIVE and EXPIRED, the winning bidder for STORAGE), which ListingCache resolves per scope
+    // a listing holds a slot for as long as it is drawn in the active grid
     public int slotsInUse(UUID owner) {
         ListingQuery.Builder query = ListingQuery.builder(ListingScope.ACTIVE, 1).owner(owner);
         activeGridScopes().forEach(query::include);
         return cache.listings().count(bounded(query.build()));
     }
 
-    // Creation support
+    // Changes
 
     @SuppressWarnings("unchecked")
     public <T extends Listing> T create(T listing) {
@@ -156,31 +167,23 @@ public final class ListingService {
         return metadata.resolve(item);
     }
 
-    public Map<String, String> creationPlaceholders(Player seller,
-                                                    ItemStack item,
-                                                    int amount,
-                                                    String economyId,
-                                                    double price,
-                                                    EconomyService.ChargeResult fee) {
-        Map<String, String> placeholders = ItemDisplay.placeholders(item, amount, configs.lang());
-        placeholders.put("seller", seller.getName());
-        economy.formatInto(placeholders, "price", economyId, price);
-        economy.formatInto(placeholders, "fee", economyId, fee);
-        return placeholders;
-    }
-
-    // Stock
-
+    // the stock left, empty when there wasn't enough. An auction with none left is over
     public OptionalInt reduceStock(String id,
                                    int amount) {
         OptionalInt remaining = cache.listings().tryReduceStock(id, amount);
-        remaining.ifPresent(ignored -> persistAsync(
-                () -> database.listings().reduceAuctionAmount(id, amount),
-                "stock reduction for listing " + id));
+
+        if (remaining.isPresent()) {
+            persistAsync(
+                    () -> database.listings().reduceAuctionAmount(id, amount),
+                    "stock reduction for listing " + id);
+
+            if (remaining.getAsInt() <= 0) {
+                transition(id, ListingStatus.ENDED);
+            }
+        }
+
         return remaining;
     }
-
-    // Bidding
 
     public OptionalInt placeBid(Listing.Bid expected,
                                 UUID bidder,
@@ -188,17 +191,12 @@ public final class ListingService {
                                 Instant newExpiresAt) {
         String id = expected.info().id();
         OptionalInt totalBidders = cache.listings().tryPlaceBid(expected, bidder, offer, newExpiresAt);
+
         totalBidders.ifPresent(ignored -> persistAsync(
                 () -> database.listings().placeBid(id, bidder, offer, newExpiresAt),
                 "bid on listing " + id));
-        return totalBidders;
-    }
 
-    public PageResult<BidEntry> bidEntries(String listingId,
-                                           int page,
-                                           int pageSize) {
-        return cache.listings().bidEntries(listingId, page, pageSize)
-                .orElseGet(() -> database.listings().bidEntries(listingId, page, pageSize));
+        return totalBidders;
     }
 
     public void markBidReminderShown(String id) {
@@ -208,230 +206,173 @@ public final class ListingService {
                 "reminder counter for listing " + id);
     }
 
-    // Status transitions
-
     public Optional<Instant> transition(String id,
                                         ListingStatus status) {
         Optional<Instant> endedAt = cache.listings().tryTransition(id, status);
+
         endedAt.ifPresent(instant -> persistAsync(
                 () -> database.listings().updateStatus(id, status, instant),
                 "status update for listing " + id));
+
         return endedAt;
     }
 
-    // Cancellation
+    // Cancelling
 
-    public boolean ownsActive(UUID seller,
-                              Listing.Info info) {
-        return info.seller().equals(seller) && info.status() == ListingStatus.ACTIVE;
-    }
+    public Outcome<Void> checkCancel(Player seller,
+                                     Listing listing) {
+        Listing.Info info = listing.info();
 
-    public Outcome<Void> eligibleToCancel(Player seller,
-                                          Listing listing) {
-        if (!ownsActive(seller.getUniqueId(), listing.info())) {
+        if (!info.seller().equals(seller.getUniqueId()) || info.status() != ListingStatus.ACTIVE) {
             return Outcome.denied(Denial.UNAVAILABLE);
         }
 
-        if (listing instanceof Listing.Bid bid && bid.currentBidder() != null) {
+        if (listing instanceof Listing.Bid bid && bid.hasLeader()) {
             return Outcome.denied("bids.cancel.errors.has-bids");
         }
 
-        if (!configs.main().listings().instantCancel()) {
-            return Outcome.success();
+        return configs.main().listings().instantCancel()
+                ? checkRoom(seller, info.item(), listing.deliverableAmount(), "listings.cancel.errors.inventory-full")
+                : Outcome.success();
+    }
+
+    public Outcome<Void> cancel(Player seller,
+                                Listing listing) {
+        Outcome<Void> check = checkCancel(seller, listing);
+
+        if (!check.ok()) {
+            return check;
         }
 
-        boolean dropOnFull = configs.main().listings().dropOnFullInventory();
-        if (ItemDelivery.rejects(seller, listing.info().item(), listing.deliverableAmount(), dropOnFull)) {
-            return Outcome.denied("listings.cancel.errors.inventory-full");
+        if (configs.main().listings().instantCancel()) {
+            return handOver(seller, listing, "listings.cancel.instant.success", "listings.cancel.instant.dropped")
+                    ? Outcome.success()
+                    : Outcome.denied("listings.cancel.errors.inventory-full");
         }
+
+        Listing.Info info = listing.info();
+
+        if (transition(info.id(), ListingStatus.CANCELLED).isEmpty()) {
+            return Outcome.denied(Denial.UNAVAILABLE);
+        }
+
+        notices.send(seller, "listings.cancel.success",
+                ItemDisplay.placeholders(info.item(), listing.deliverableAmount(), configs.lang()));
 
         return Outcome.success();
     }
 
-    // shared by both listing types
-    public Outcome<CancelSuccess> cancel(Player seller,
-                                         Listing listing) {
-        if (eligibleToCancel(seller, listing) instanceof Outcome.Denied<Void> denied) {
-            return denied.as();
-        }
+    // Handing items over
 
-        Listing.Info info = listing.info();
-        int amount = listing.deliverableAmount();
-
-        if (!configs.main().listings().instantCancel()) {
-            if (transition(info.id(), ListingStatus.CANCELLED).isEmpty()) {
-                return Outcome.denied(Denial.UNAVAILABLE);
-            }
-
-            messenger.send(seller, Message.of(
-                    configs.lang().get("listings.cancel.success"),
-                    ItemDisplay.placeholders(info.item(), amount, configs.lang())));
-            return Outcome.success(new CancelSuccess(amount, Optional.empty()));
-        }
-
-        ItemDelivery.Result delivery = deliver(seller, listing);
-        if (delivery == ItemDelivery.Result.REJECTED) {
-            // eligibleToCancel already confirmed this fits
-            return Outcome.denied("listings.cancel.errors.inventory-full");
-        }
-
-        messenger.send(seller, Message.of(
-                configs.lang().get("listings.cancel.instant.success"),
-                ItemDisplay.placeholders(info.item(), amount, configs.lang())));
-        if (delivery == ItemDelivery.Result.DROPPED) {
-            messenger.send(seller, Message.of(configs.lang().get("listings.cancel.instant.dropped"), Map.of()));
-        }
-
-        return Outcome.success(new CancelSuccess(amount, Optional.of(delivery)));
+    public Outcome<Void> checkRoom(Player player,
+                                   ItemStack item,
+                                   int amount,
+                                   String deniedKey) {
+        return ItemDelivery.rejects(player, item, amount, dropsOnFull())
+                ? Outcome.denied(deniedKey)
+                : Outcome.success();
     }
 
-    // Deletion
-
-    public Outcome<Void> eligibleToDelete(Player admin) {
-        return admin.hasPermission(Permissions.command("delete"))
-                ? Outcome.success()
-                : Outcome.denied(Denial.UNAVAILABLE);
+    public ItemDelivery.Result give(Player player,
+                                    ItemStack item,
+                                    int amount) {
+        return ItemDelivery.give(player, item, amount, dropsOnFull());
     }
 
-    public void delete(Listing listing) {
-        String id = listing.info().id();
-        cache.listings().remove(id);
-        persistAsync(() -> database.listings().delete(id), "deletion of listing " + id);
-    }
-
+    // gives what the listing holds, and takes it off the books unless it didn't fit
     public ItemDelivery.Result deliver(Player player,
                                        Listing listing) {
-        boolean dropOnFull = configs.main().listings().dropOnFullInventory();
-        ItemDelivery.Result result = ItemDelivery.give(
-                player,
-                listing.info().item(),
-                listing.deliverableAmount(),
-                dropOnFull);
+        ItemDelivery.Result result = give(player, listing.info().item(), listing.deliverableAmount());
+
         if (result != ItemDelivery.Result.REJECTED) {
-            delete(listing);
+            remove(listing);
         }
 
         return result;
     }
 
-    public void notifySellerOfDeletion(Listing.Info info,
-                                       CommandSender admin) {
-        if (!deletionFeedbackAllowed(admin, info.seller())) {
-            return;
+    // 'deliver', telling the player how it went. False when it didn't fit
+    public boolean handOver(Player player,
+                            Listing listing,
+                            String successKey,
+                            String droppedKey) {
+        int amount = listing.deliverableAmount();
+        ItemDelivery.Result result = deliver(player, listing);
+
+        if (result == ItemDelivery.Result.REJECTED) {
+            return false;
         }
 
-        Map<String, String> placeholders = ItemDisplay.placeholders(info.item(), info.amount(), configs.lang());
-        placeholders.put("player", adminDisplayName(admin));
-        messenger.send(Bukkit.getPlayer(info.seller()),
-                Message.of(configs.lang().get("listings.delete.notify-seller"), placeholders));
+        notices.send(player, successKey,
+                ItemDisplay.placeholders(listing.info().item(), amount, configs.lang()));
+
+        if (result == ItemDelivery.Result.DROPPED) {
+            notices.send(player, droppedKey);
+        }
+
+        return true;
     }
 
-    public void notifyAdminOfDeletion(Listing.Info info,
-                                      CommandSender admin) {
+    // Deleting
+
+    public Outcome<Void> checkDelete(Player admin) {
+        return admin.hasPermission(Permissions.command("delete"))
+                ? Outcome.success()
+                : Outcome.denied(Denial.UNAVAILABLE);
+    }
+
+    // an admin removing a listing: a leading bidder is refunded, and whoever it concerns hears about it
+    public void delete(Listing listing,
+                       CommandSender admin) {
+        Listing.Info info = listing.info();
+        remove(listing);
+
+        String adminName = admin instanceof Player
+                ? admin.getName()
+                : configs.lang().get("general.console-name").getFirst();
+        String sellerName = players.name(info.seller());
+
         Map<String, String> placeholders = ItemDisplay.placeholders(info.item(), info.amount(), configs.lang());
         placeholders.put("id", info.id());
-        placeholders.put("seller", players.name(info.seller()));
-        messenger.send(admin, Message.of(configs.lang().get("listings.delete.success"), placeholders));
-    }
+        placeholders.put("seller", sellerName);
+        placeholders.put("player", adminName);
 
-    public boolean deletionFeedbackAllowed(CommandSender admin,
-                                           UUID target) {
-        if (admin instanceof Player player) {
-            return !player.getUniqueId().equals(target);
+        notices.send(admin, "listings.delete.success", placeholders);
+
+        if (hears(admin, info.seller())) {
+            notices.send(info.seller(), "listings.delete.notify-seller", placeholders);
         }
 
-        return configs.main().general().consoleFeedback();
-    }
+        if (listing instanceof Listing.Bid bid && bid.hasLeader() && info.status() == ListingStatus.ACTIVE) {
+            players.refund(bid.currentBidder(), info.economy(), bid.currentPrice());
 
-    public String adminDisplayName(CommandSender admin) {
-        return admin instanceof Player player
-                ? player.getName()
-                : configs.lang().get("general.console-name").getFirst();
-    }
-
-    // Creation - finalize
-
-    public void finalizeCreation(Player seller,
-                                 ItemStack snapshot,
-                                 int amount,
-                                 int slot,
-                                 EconomyProvider provider,
-                                 EconomyService.ChargeResult fee,
-                                 Function<ItemStack, Optional<Prepared>> prepare,
-                                 Consumer<Prepared> onListed) {
-        Map<String, String> refusal = economy.feeShortfall(seller, provider, fee);
-        Runnable itemChanged = () ->
-                messenger.send(seller, Message.of(configs.lang().get("errors.item.changed"), refusal));
-
-        if (!ItemWithdrawal.has(seller.getInventory(), snapshot, amount)) {
-            itemChanged.run();
-            return;
-        }
-
-        ItemStack listedItem = snapshot.clone();
-        listedItem.setAmount(amount);
-
-        Optional<Prepared> prepared = prepare.apply(listedItem);
-        if (prepared.isEmpty()) {
-            messenger.send(seller,
-                    Message.of(configs.lang().get("errors.economy.insufficient-funds-fee"), refusal));
-            return;
-        }
-
-        commitAndWithdraw(
-                seller,
-                snapshot,
-                amount,
-                slot,
-                provider,
-                fee,
-                prepared.get(),
-                itemChanged,
-                () -> onListed.accept(prepared.get()));
-    }
-
-    // persists the listing, then takes the item from the seller's inventory on their own thread
-    private void commitAndWithdraw(Player seller,
-                                   ItemStack snapshot,
-                                   int amount,
-                                   int slot,
-                                   EconomyProvider provider,
-                                   EconomyService.ChargeResult fee,
-                                   Prepared prepared,
-                                   Runnable onItemChanged,
-                                   Runnable onListed) {
-        Scheduler.runAsync(() -> {
-            Listing created = create(prepared.listing());
-
-            Scheduler.runEntity(seller, () -> {
-                Inventory inventory = seller.getInventory();
-                if (!ItemWithdrawal.has(inventory, snapshot, amount)) {
-                    rollbackCreation(created, seller.getUniqueId(), provider, fee);
-                    onItemChanged.run();
-                    return;
-                }
-
-                ItemWithdrawal.take(inventory, snapshot, amount, slot);
-                onListed.run();
-            }, () -> rollbackCreation(created, seller.getUniqueId(), provider, fee));
-        });
-    }
-
-    // undoes a listing that was already persisted (and its fee already charged) once it turns
-    // out, back on the seller's own thread, that they no longer actually have the item
-    private void rollbackCreation(Listing created,
-                                  UUID seller,
-                                  EconomyProvider provider,
-                                  EconomyService.ChargeResult fee) {
-        Scheduler.runAsync(() -> {
-            delete(created);
-            if (!fee.waived()) {
-                players.payout(seller, provider.id(), fee.amount());
+            if (hears(admin, bid.currentBidder())) {
+                Map<String, String> refund = new HashMap<>(placeholders);
+                economy.formatInto(refund, "refund", info.economy(), bid.currentPrice());
+                notices.send(bid.currentBidder(), "bids.end.errors.deleted", refund);
             }
-        });
+        }
+
+        double price = switch (listing) {
+            case Listing.Auction auction -> auction.price();
+            case Listing.Bid bid -> bid.currentPrice();
+        };
+
+        Map<String, String> embed = new HashMap<>();
+        economy.formatInto(embed, "price", info.economy(), price);
+        embed.put("target", sellerName);
+        embed.put("player", adminName);
+        discord.post(DiscordService.Event.LISTING_DELETED, info, embed);
     }
 
-    // Purging
+    // removes without refunds or messages
+    public void remove(Listing listing) {
+        String id = listing.info().id();
+        cache.listings().remove(id);
+        persistAsync(() -> database.listings().delete(id), "deletion of listing " + id);
+    }
+
+    // Purging and maintenance
 
     public void purgeDue(ListingScope scope,
                          int purgeDelaySeconds) {
@@ -439,11 +380,8 @@ public final class ListingService {
             return;
         }
 
-        Instant cutoff = Instant.now().minusSeconds(purgeDelaySeconds);
-        List<String> due = cache.listings().dueToPurge(scope, cutoff);
-        for (String id : due) {
-            cache.listings().remove(id);
-        }
+        List<String> due = cache.listings().dueToPurge(scope, Instant.now().minusSeconds(purgeDelaySeconds));
+        due.forEach(id -> cache.listings().remove(id));
 
         if (!due.isEmpty()) {
             persistAsync(
@@ -452,10 +390,9 @@ public final class ListingService {
         }
     }
 
-    // Maintenance
-
     public int resyncMetadata(ListingMetadataResolver resolver) {
         int updated = cache.listings().resyncMetadata(resolver);
+
         if (updated > 0) {
             persistAsync(() -> database.listings().resyncMetadata(resolver), "metadata resync");
         }
@@ -469,6 +406,7 @@ public final class ListingService {
 
     public int deleteBySeller(Collection<UUID> sellers) {
         int removed = cache.listings().removeBySeller(sellers);
+
         if (removed > 0) {
             persistAsync(
                     () -> database.listings().deleteBySeller(sellers),
@@ -476,6 +414,24 @@ public final class ListingService {
         }
 
         return removed;
+    }
+
+    // Internals
+
+    private ListingQuery bounded(ListingQuery query) {
+        return query.validAsOf(Instant.now(), configs.main()::purgeDelaySeconds);
+    }
+
+    private boolean dropsOnFull() {
+        return configs.main().listings().dropOnFullInventory();
+    }
+
+    // admins aren't told twice about their own listing, and the console only reaches players when configured to
+    private boolean hears(CommandSender admin,
+                          UUID target) {
+        return admin instanceof Player player
+                ? !player.getUniqueId().equals(target)
+                : configs.main().general().consoleFeedback();
     }
 
     private void persistAsync(WriteBehind.Write write,
@@ -488,10 +444,4 @@ public final class ListingService {
             }
         });
     }
-
-    // Results
-
-    public record Prepared(Listing listing, Map<String, String> placeholders) {}
-
-    public record CancelSuccess(int amount, Optional<ItemDelivery.Result> delivery) {}
 }

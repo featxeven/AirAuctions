@@ -3,18 +3,18 @@ package com.ftxeven.airauctions.core.gui.dialog;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.Props;
+import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
+import com.ftxeven.airauctions.core.gui.render.Items;
 import io.papermc.paper.dialog.DialogResponseView;
+import net.kyori.adventure.key.Key;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 // A dialog as it stands at one moment: what is shown (priority and hidden settled, placeholders and input values
 // worked out) and the rules each input applies to whatever comes back for it
@@ -51,20 +51,36 @@ public record ResolvedDialog(String guiId,
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
-    // The button shown at this position of the dialog's 'buttons' (-1 is the 'exit' button), or null when it is
-    // not shown right now
-    public @Nullable Button button(int index) {
-        if (index < 0) {
-            return exit;
+    // 'display' with the placeholders of one copy on top
+    public Map<String, String> display(Map<String, String> vars) {
+        if (vars.isEmpty()) {
+            return display;
         }
 
-        for (Button button : buttons) {
-            if (button.index() == index) {
-                return button;
-            }
-        }
+        Map<String, String> merged = new HashMap<>(display);
+        merged.putAll(vars);
 
-        return null;
+        return merged;
+    }
+
+    // Whether the dialog can be sent again on its own. The client only takes a whole dialog and says nothing of what
+    // it does with it, so there has to be nothing typed to lose, no button that opens a screen over it, and no way to
+    // leave it that the server doesn't hear of
+    public boolean resendable() {
+        return afterAction == GuiSettings.Dialog.AfterAction.NONE
+                && inputs.isEmpty()
+                && (!canClose || type == DialogConfig.Type.MULTI_ACTION && exit != null)
+                && buttons.stream().allMatch(button -> button.url() == null && button.suggest() == null);
+    }
+
+    // The button or canvas layer a click came from, or null when it is not shown right now
+    public @Nullable Click click(String id) {
+        return Stream.concat(
+                        Stream.concat(buttons.stream(), Stream.ofNullable(exit)),
+                        body.stream().flatMap(Body::clicks))
+                .filter(click -> click.id().equals(id))
+                .findFirst()
+                .orElse(null);
     }
 
     // What the client answered, as the value each input of this dialog now holds, by key
@@ -99,31 +115,144 @@ public record ResolvedDialog(String guiId,
         return errors;
     }
 
+    // Clicks
+
+    // what a click on the dialog runs: a footer button's, or a canvas layer's
+    public sealed interface Click {
+
+        String id();
+
+        String name();
+
+        List<String> actions();
+
+        double cooldown();
+
+        @Nullable String cooldownMessage();
+
+        // the placeholders of its own copy, on top of the dialog's
+        Map<String, String> vars();
+
+        // the screen entry a click is about: taken by its own 'source', or by that of what it is inside
+        @Nullable Sourced about();
+
+        default boolean validate() {
+            return false;
+        }
+
+        // whether its actions may read what the inputs hold
+        default boolean readsInputs() {
+            return false;
+        }
+
+        // the screen entry it stands for, when it stands for one that can be told apart
+        default @Nullable String entryId() {
+            return about() != null ? about().entry().entryId() : null;
+        }
+
+        // what answers the '=flag' prefixes of its actions, 'dialogs' being what the rest of the dialog answers to
+        default Function<String, String> flags(Function<String, String> dialogs) {
+            return about() != null ? about().entry().flags() : dialogs;
+        }
+    }
+
     // Body
 
     public sealed interface Body {
 
         String name();
 
+        // what can be clicked inside the entry itself
+        default Stream<Click> clicks() {
+            return Stream.empty();
+        }
+
         record Text(String name,
                     List<String> lines,
-                    int width
+                    int width,
+                    Map<String, String> vars
         ) implements Body {
         }
 
+        // 'sourced' is the screen entry whose item this one starts from
         record Item(String name,
                     Props fields,
                     @Nullable Description description,
                     boolean showDecorations,
                     boolean showTooltip,
                     int width,
-                    int height
+                    int height,
+                    Map<String, String> vars,
+                    @Nullable Sourced sourced
         ) implements Body {
+        }
+
+        // 'layers' are in the order they are painted
+        record Canvas(String name,
+                      int width,
+                      int height,
+                      Key font,
+                      List<Layer> layers
+        ) implements Body {
+            public Canvas {
+                layers = List.copyOf(layers);
+            }
+
+            @Override
+            public Stream<Click> clicks() {
+                return layers.stream()
+                        .filter(layer -> !layer.actions().isEmpty())
+                        .map(Click.class::cast);
+            }
         }
 
         record Description(List<String> lines,
                            int width
         ) {
+        }
+    }
+
+    // what an element with 'source' stands for: the screen's entry, as it was just resolved
+    public record Sourced(RenderEntry entry,
+                          Items.Resolved resolved
+    ) {
+    }
+
+    // one thing painted on a canvas, at its place on it. 'sourced' is the entry the layer took itself, which is what
+    // it shows on hover
+    public record Layer(String id,
+                        String name,
+                        int x,
+                        int y,
+                        int width,
+                        int height,
+                        @Nullable String glyph,
+                        List<String> text,
+                        DialogConfig.Align align,
+                        @Nullable Key font,
+                        List<String> tooltip,
+                        List<String> actions,
+                        double cooldown,
+                        @Nullable String cooldownMessage,
+                        Map<String, String> vars,
+                        @Nullable Sourced sourced,
+                        @Nullable Sourced about
+    ) implements Click {
+        public Layer {
+            text = List.copyOf(text);
+            tooltip = List.copyOf(tooltip);
+            actions = List.copyOf(actions);
+            vars = frozen(vars);
+        }
+
+        // whether the layer's box answers the mouse
+        public boolean interactive() {
+            return width > 0 && height > 0 && (!actions.isEmpty() || !tooltip.isEmpty() || sourced != null);
+        }
+
+        public boolean overlaps(Layer other) {
+            return x < other.x + other.width && other.x < x + width
+                    && y < other.y + other.height && other.y < y + height;
         }
     }
 
@@ -360,22 +489,28 @@ public record ResolvedDialog(String guiId,
 
     // Buttons
 
-    public record Button(String name,
-                         int index,
+    public record Button(String id,
+                         String name,
                          String label,
                          List<String> tooltip,
                          int width,
                          List<String> actions,
+                         boolean readsInputs,
                          @Nullable String url,
                          @Nullable String copy,
                          @Nullable String suggest,
                          boolean validate,
                          double cooldown,
-                         @Nullable String cooldownMessage
-    ) {
+                         @Nullable String cooldownMessage,
+                         Map<String, String> vars,
+                         @Nullable Sourced about
+    ) implements Click {
+        public static final String EXIT = "exit";
+
         public Button {
             tooltip = List.copyOf(tooltip);
             actions = List.copyOf(actions);
+            vars = frozen(vars);
         }
 
         // 'url', 'copy' and 'suggest' are carried out by the client
@@ -386,7 +521,7 @@ public record ResolvedDialog(String guiId,
         // whether a click has to reach the server. A button with nothing to run, check or time just leaves it to
         // 'after-action'. 'exit' always reports, because the dialog closes once its actions are done
         public boolean reported() {
-            return !clientSide() && (index < 0 || !actions.isEmpty() || validate || cooldown > 0);
+            return !clientSide() && (id.equals(EXIT) || !actions.isEmpty() || validate || cooldown > 0);
         }
     }
 }

@@ -2,7 +2,10 @@ package com.ftxeven.airauctions.core.gui.render;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
-import org.bukkit.*;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -11,20 +14,20 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.logging.Logger;
+import java.util.function.Consumer;
 
 public final class MaterialResolver {
 
     private final HookResolver hooks;
     private final HeadResolver heads;
-    private final Logger logger;
+    private final Consumer<String> warn;
 
     public MaterialResolver(HookResolver hooks,
                             HeadResolver heads,
-                            Logger logger) {
+                            Consumer<String> warn) {
         this.hooks = hooks;
         this.heads = heads;
-        this.logger = logger;
+        this.warn = warn;
     }
 
     public @Nullable ItemStack resolve(String value,
@@ -42,7 +45,7 @@ public final class MaterialResolver {
         Material material = Material.matchMaterial(value);
 
         if (material == null) {
-            logger.warning("Unknown material '" + value + "' in " + context);
+            warn.accept("Unknown material '" + value + "' in " + context);
             return null;
         }
 
@@ -60,14 +63,14 @@ public final class MaterialResolver {
                 return meta.getCustomModelData();
             }
 
-            logger.warning("Hook item '" + value + "' in " + context
+            warn.accept("Hook item '" + value + "' in " + context
                     + " has no custom-model-data to reuse, treating '" + value + "' as a literal number instead");
         }
 
         try {
             return Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
-            logger.warning("Invalid custom-model-data '" + value + "' in " + context);
+            warn.accept("Invalid custom-model-data '" + value + "' in " + context);
             return null;
         }
     }
@@ -86,7 +89,7 @@ public final class MaterialResolver {
                 return model;
             }
 
-            logger.warning("Hook item '" + value + "' in " + context
+            warn.accept("Hook item '" + value + "' in " + context
                     + " has no item-model to reuse, treating '" + value + "' as a literal key instead");
         }
 

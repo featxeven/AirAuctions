@@ -4,11 +4,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Logger;
@@ -20,10 +16,6 @@ public final class Sections {
 
     public Sections(Consumer<String> warn) {
         this.warn = warn;
-    }
-
-    public Sections(Logger logger) {
-        this(logger::warning);
     }
 
     // Reading
@@ -108,11 +100,6 @@ public final class Sections {
     }
 
     // Merging
-
-    public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base,
-                                                       @Nullable ConfigurationSection override) {
-        return merge(base, override, false);
-    }
 
     // 'overrideLast' moves the keys 'override' writes after the ones it leaves alone
     public static @Nullable ConfigurationSection merge(@Nullable ConfigurationSection base,

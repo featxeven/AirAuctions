@@ -5,7 +5,7 @@ import com.ftxeven.airauctions.database.repository.HistoryRepository;
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
 import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.HistoryEntry;
-import com.ftxeven.airauctions.util.ItemSerializer;
+import com.ftxeven.airauctions.core.util.ItemSerializer;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoCursor;
 import com.mongodb.client.MongoDatabase;

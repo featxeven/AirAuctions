@@ -1,6 +1,8 @@
 package com.ftxeven.airauctions.core.gui.action;
 
 import com.ftxeven.airauctions.core.action.ActionEngine;
+import com.ftxeven.airauctions.core.action.ActionHandler;
+import com.ftxeven.airauctions.core.action.ActionList;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,20 +25,20 @@ public final class Actions {
     // Registration
 
     public Actions register(String key,
-                            Action action) {
+                            ActionHandler<? super ActionContext> action) {
         engine.register(key, action);
         return this;
     }
 
     // '[key]' runs 'action', '[confirm:key]' runs 'gate' (what asks for confirmation first)
     public Actions registerConfirmable(String key,
-                                       Action action,
-                                       Action gate) {
+                                       ActionHandler<? super ActionContext> action,
+                                       ActionHandler<? super ActionContext> gate) {
         return register(key, action).register(CONFIRM_PREFIX + key, gate);
     }
 
-    public @Nullable Action resolve(String key) {
-        return (Action) engine.resolve(key);
+    public @Nullable ActionHandler<? super ActionContext> resolve(String key) {
+        return engine.resolve(key);
     }
 
     // Running
@@ -54,6 +56,6 @@ public final class Actions {
     // runs 'lines' and leaves what is shown afterwards to the caller
     public CompletableFuture<Void> start(List<String> lines,
                                          ActionContext context) {
-        return engine.run(lines, context);
+        return engine.run(ActionList.of(lines), context);
     }
 }

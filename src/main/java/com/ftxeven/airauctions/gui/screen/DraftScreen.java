@@ -2,11 +2,11 @@ package com.ftxeven.airauctions.gui.screen;
 
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.ListingDraft;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.action.AmountAction;
 import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.model.ListingDraft;
 import com.ftxeven.airauctions.model.ListingType;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -39,7 +39,7 @@ public final class DraftScreen extends ListingScreen {
 
         session.placeholders().putAll(guis.placeholders().forDraft(viewer, draft, provider));
         writeCycler(session, "filter", "economy", economies, economy, null);
-        session.flagResolver(guis.flags().forDraft(viewer, draft.toFlagDraft(provider)));
+        session.flagResolver(guis.flags().forDraft(viewer, draft));
 
         session.attribute(SessionKeys.AMOUNT_EDITOR, AmountAction.Editor.money(
                 guis,
@@ -63,7 +63,7 @@ public final class DraftScreen extends ListingScreen {
                 template(layout(session).listing(), null),
                 draft.asStack(),
                 guis.placeholders().forDraft(viewer, draft, provider),
-                guis.flags().forDraft(viewer, draft.toFlagDraft(provider)));
+                guis.flags().forDraft(viewer, draft));
     }
 
     // the economy the seller cycled to, kept valid and written back to the draft

@@ -1,9 +1,10 @@
 package com.ftxeven.airauctions.gui.action;
 
+import com.ftxeven.airauctions.core.action.ActionHandler;
 import com.ftxeven.airauctions.core.gui.GuiSession;
-import com.ftxeven.airauctions.core.gui.action.Action;
+import com.ftxeven.airauctions.core.gui.action.ActionContext;
 import com.ftxeven.airauctions.core.gui.action.CyclerAction;
-import com.ftxeven.airauctions.gui.ListingDraft;
+import com.ftxeven.airauctions.model.ListingDraft;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.render.ListingOptions;
@@ -19,7 +20,7 @@ final class CyclerActions {
     private CyclerActions() {
     }
 
-    static Action filter(ListingGuiManager guis) {
+    static ActionHandler<ActionContext> filter(ListingGuiManager guis) {
         return new CyclerAction("filter") {
             @Override
             protected @Nullable String attributeFor(String dimension) {
@@ -45,7 +46,7 @@ final class CyclerActions {
         };
     }
 
-    static Action sort(ListingGuiManager guis) {
+    static ActionHandler<ActionContext> sort(ListingGuiManager guis) {
         return new CyclerAction("sort") {
             @Override
             protected @Nullable String attributeFor(String dimension) {

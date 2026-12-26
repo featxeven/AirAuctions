@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.database.repository.sql;
 
 import com.ftxeven.airauctions.database.repository.ListingMetadataResolver;
-import com.ftxeven.airauctions.util.ItemSerializer;
+import com.ftxeven.airauctions.core.util.ItemSerializer;
 import org.bukkit.inventory.ItemStack;
 
 import javax.sql.DataSource;

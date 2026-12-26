@@ -42,7 +42,9 @@ public final class SettingsReader {
             "trim-lore",
             "can-close",
             "after-action",
-            "action-timeout"
+            "action-timeout",
+            "refresh-interval",
+            "pages"
     );
 
     private static final Set<String> PROMPT_GROUP_KEYS = Set.of("type", "fallback");
@@ -54,7 +56,7 @@ public final class SettingsReader {
     public SettingsReader(Logger logger,
                           boolean canHidePlayerInventory) {
         this.logger = logger;
-        this.sections = new Sections(logger);
+        this.sections = new Sections(logger::warning);
         this.canHidePlayerInventory = canHidePlayerInventory;
     }
 
@@ -151,7 +153,11 @@ public final class SettingsReader {
                 sections.enumOr(group, "after-action", GuiSettings.Dialog.AfterAction.class,
                         inherited.afterAction(), "dialog.after-action", context),
                 only(group, "action-timeout", inherited.actionTimeout(),
-                        (sec, key) -> atLeastOne(sec.getInt(key), inherited.actionTimeout(), "dialog.action-timeout", context))
+                        (sec, key) -> atLeastOne(sec.getInt(key), inherited.actionTimeout(), "dialog.action-timeout", context)),
+                only(group, "refresh-interval", inherited.refreshInterval(),
+                        (sec, key) -> sec.getInt(key)),
+                only(group, "pages", inherited.pages(),
+                        (sec, key) -> atLeastOne(sec.getInt(key), inherited.pages(), "dialog.pages", context))
         );
     }
 
@@ -238,14 +244,17 @@ public final class SettingsReader {
     }
 
     private static String misplacedHint(String key) {
-        if (INVENTORY_GROUP_KEYS.contains(key)) {
+        boolean inventory = INVENTORY_GROUP_KEYS.contains(key);
+        boolean dialog = DIALOG_GROUP_KEYS.contains(key);
+
+        if (inventory && dialog) {
+            return " (it belongs inside the 'inventory' or 'dialog' group)";
+        }
+
+        if (inventory) {
             return " (it belongs inside the 'inventory' group)";
         }
 
-        if (DIALOG_GROUP_KEYS.contains(key)) {
-            return " (it belongs inside the 'dialog' group)";
-        }
-
-        return "";
+        return dialog ? " (it belongs inside the 'dialog' group)" : "";
     }
 }

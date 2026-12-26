@@ -5,7 +5,7 @@ import com.ftxeven.airauctions.command.Feedback;
 import com.ftxeven.airauctions.core.command.CommandHandler;
 import com.ftxeven.airauctions.core.command.argument.Targets;
 import com.ftxeven.airauctions.permission.Permissions;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.util.Version;
 import org.bukkit.command.CommandSender;
 

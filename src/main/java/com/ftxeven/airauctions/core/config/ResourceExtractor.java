@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.config;
+package com.ftxeven.airauctions.core.config;
 
 import org.bukkit.plugin.java.JavaPlugin;
 

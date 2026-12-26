@@ -4,7 +4,7 @@ import com.ftxeven.airauctions.core.command.CommandSpec;
 import com.ftxeven.airauctions.core.command.CommandSpec.TabEntry;
 import com.ftxeven.airauctions.core.command.CommandSpec.TabPosition;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.Nullable;
 

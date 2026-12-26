@@ -1,15 +1,13 @@
 package com.ftxeven.airauctions.core.cache;
 
-import org.jetbrains.annotations.Nullable;
-
+import java.util.Map;
 import java.util.Queue;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+// runs writes on a thread of its own. A key holds one pending write, so only the latest one runs.
+// A failed write is tried again on a later flush
 public final class WriteBehind implements AutoCloseable {
 
     @FunctionalInterface
@@ -18,53 +16,39 @@ public final class WriteBehind implements AutoCloseable {
         void execute() throws Exception;
     }
 
+    // a ready-made key for one field of one owner
     public record Field(Object owner, String name) {
     }
 
-    private static final long FLUSH_INTERVAL_MILLIS = 200L;
-    private static final long CLOSE_TIMEOUT_SECONDS = 30L;
+    private record Pending(Write write, int attempts) {
+    }
+
+    private static final long FLUSH_INTERVAL_MILLIS = 200;
+    private static final long FLUSH_TIMEOUT_SECONDS = 30;
     private static final long LOG_THROTTLE_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static final int MAX_ATTEMPTS = 3;
 
-    private static final class Entry {
-
-        private final @Nullable Object key;
-        private volatile Write write;
-        private volatile int attempts;
-
-        Entry(@Nullable Object key, Write write, int attempts) {
-            this.key = key;
-            this.write = write;
-            this.attempts = attempts;
-        }
-    }
-
     private final Logger logger;
     private final ScheduledThreadPoolExecutor io;
-    private final Queue<Entry> queue = new ConcurrentLinkedQueue<>();
-    private final ConcurrentHashMap<Object, Entry> pending = new ConcurrentHashMap<>();
+    private final Queue<Object> queue = new ConcurrentLinkedQueue<>();
+    private final Map<Object, Pending> pending = new ConcurrentHashMap<>();
 
     private volatile boolean closed;
-    private long lastFailureLogNanos = Long.MIN_VALUE; // io thread only
+    private volatile long lastFailureLog = System.nanoTime() - LOG_THROTTLE_NANOS;
 
     public WriteBehind(String threadName,
                        Logger logger) {
         this.logger = logger;
-        this.io = new ScheduledThreadPoolExecutor(1, runnable -> {
-            Thread thread = new Thread(runnable, threadName);
-            thread.setDaemon(true);
-            return thread;
-        });
+        this.io = new ScheduledThreadPoolExecutor(1, Thread.ofPlatform().name(threadName).daemon().factory());
 
-        io.setRemoveOnCancelPolicy(true);
         io.scheduleWithFixedDelay(
                 this::drainQuietly,
                 FLUSH_INTERVAL_MILLIS,
                 FLUSH_INTERVAL_MILLIS,
-                TimeUnit.MILLISECONDS
-        );
+                TimeUnit.MILLISECONDS);
     }
 
+    // replaces the write still waiting under 'key', if there is one
     public void submit(Object key,
                        Write write) {
         if (closed) {
@@ -72,36 +56,27 @@ public final class WriteBehind implements AutoCloseable {
             return;
         }
 
-        pending.compute(key, (k, existing) -> {
-            if (existing != null) {
-                existing.write = write;
-                existing.attempts = 0;
-                return existing;
-            }
-
-            Entry fresh = new Entry(k, write, 0);
-            queue.add(fresh);
-
-            return fresh;
-        });
+        if (pending.put(key, new Pending(write, 0)) == null) {
+            queue.add(key);
+        }
     }
 
+    // a write that never replaces another
     public void append(Write write) {
-        if (closed) {
-            executeNow(write);
+        submit(new Object(), write);
+    }
+
+    // blocks until everything queued now has been attempted
+    public void flush() {
+        if (io.isShutdown()) {
             return;
         }
 
-        queue.add(new Entry(null, write, 0));
-    }
-
-    /** blocks until everything currently queued has been attempted. */
-    public void flush() {
         try {
-            io.submit(this::drain).get(CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            io.submit(this::drain).get(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (Exception e) {
+        } catch (ExecutionException | TimeoutException e) {
             logger.log(Level.WARNING, "Could not flush pending writes", e);
         }
     }
@@ -112,13 +87,35 @@ public final class WriteBehind implements AutoCloseable {
             return;
         }
 
-        closed = true;
         flush();
+        closed = true;
         io.shutdownNow();
-        drain(); // anything submitted during shutdown, inline
+
+        // retries and whatever arrived meanwhile, on this thread
+        while (!queue.isEmpty()) {
+            drain();
+        }
     }
 
-    // IO thread
+    // Internals
+
+    // one pass over what is queued now: what fails or arrives meanwhile waits for the next one
+    private void drain() {
+        for (int left = queue.size(); left > 0; left--) {
+            Object key = queue.poll();
+            Pending next = key != null ? pending.remove(key) : null;
+
+            if (next == null) {
+                continue;
+            }
+
+            try {
+                next.write().execute();
+            } catch (Exception e) {
+                retry(key, next, e);
+            }
+        }
+    }
 
     private void drainQuietly() {
         try {
@@ -128,71 +125,25 @@ public final class WriteBehind implements AutoCloseable {
         }
     }
 
-    private void drain() {
-        Entry entry;
+    private void retry(Object key,
+                       Pending failed,
+                       Exception cause) {
+        int attempts = failed.attempts() + 1;
 
-        while ((entry = queue.poll()) != null) {
-            Write write = claim(entry);
-
-            if (write == null) {
-                continue;
-            }
-
-            try {
-                write.execute();
-            } catch (Exception e) {
-                retryOrDrop(entry, write, e);
-            }
-        }
-    }
-
-    /** takes the latest write for this entry and releases its coalescing slot atomically */
-    private @Nullable Write claim(Entry entry) {
-        if (entry.key == null) {
-            return entry.write;
-        }
-
-        Write[] holder = new Write[1];
-
-        pending.computeIfPresent(entry.key, (key, current) -> {
-            if (current != entry) {
-                return current; // superseded by a freshly queued entry, leave it alone
-            }
-
-            holder[0] = current.write;
-            return null;
-        });
-
-        return holder[0];
-    }
-
-    private void retryOrDrop(Entry entry,
-                             Write write,
-                             Exception failure) {
-        int attempts = entry.attempts + 1;
-
-        if (attempts >= MAX_ATTEMPTS || closed) {
-            logFailure(failure, true);
+        if (attempts >= MAX_ATTEMPTS) {
+            logger.log(Level.SEVERE, "Giving up on a pending write after " + MAX_ATTEMPTS
+                    + " attempts, the change is lost", cause);
             return;
         }
 
-        logFailure(failure, false);
+        if (System.nanoTime() - lastFailureLog >= LOG_THROTTLE_NANOS) {
+            lastFailureLog = System.nanoTime();
+            logger.log(Level.SEVERE, "A pending write failed, retrying on the next flush", cause);
+        }
 
-        // re-submitting through the public path means a newer write for the same key wins,
-        // instead of this stale one clobbering it
-        if (entry.key != null) {
-            pending.compute(entry.key, (key, existing) -> {
-                if (existing != null) {
-                    return existing; // newer state already queued, discard the failed one
-                }
-
-                Entry retry = new Entry(key, write, attempts);
-                queue.add(retry);
-
-                return retry;
-            });
-        } else {
-            queue.add(new Entry(null, write, attempts));
+        // a newer write for the key wins over the one that failed
+        if (pending.putIfAbsent(key, new Pending(failed.write(), attempts)) == null) {
+            queue.add(key);
         }
     }
 
@@ -202,26 +153,5 @@ public final class WriteBehind implements AutoCloseable {
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Could not persist a write submitted after shutdown", e);
         }
-    }
-
-    private void logFailure(Exception failure,
-                            boolean dropped) {
-        long now = System.nanoTime();
-
-        if (!dropped
-                && lastFailureLogNanos != Long.MIN_VALUE
-                && now - lastFailureLogNanos < LOG_THROTTLE_NANOS) {
-            return;
-        }
-
-        lastFailureLogNanos = now;
-
-        logger.log(
-                Level.SEVERE,
-                dropped
-                        ? "Giving up on a pending write after " + MAX_ATTEMPTS + " attempts, the change is lost"
-                        : "A pending write failed, retrying on the next flush",
-                failure
-        );
     }
 }

@@ -20,7 +20,6 @@ public final class NexoHook implements ItemHook {
     @Override
     public @Nullable ItemStack buildItem(String id) {
         var builder = NexoItems.itemFromId(id);
-
         return builder != null ? builder.build() : null;
     }
 }

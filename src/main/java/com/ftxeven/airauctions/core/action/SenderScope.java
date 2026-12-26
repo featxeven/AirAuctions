@@ -1,13 +1,11 @@
 package com.ftxeven.airauctions.core.action;
 
 import com.ftxeven.airauctions.core.command.argument.DurationUnits;
-import com.ftxeven.airauctions.core.gui.render.Lines;
+import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.message.Messenger.Message;
-import com.ftxeven.airauctions.core.message.MiniText;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -42,7 +40,6 @@ public final class SenderScope implements ActionScope {
     private final Map<String, String> display = new LinkedHashMap<>();
     private final Map<String, List<UUID>> members = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private Function<String, String> flags = Lines.NO_FLAGS;
-    private @Nullable Function<String, List<Player>> recipients;
     private Extras extras = Extras.NONE;
     private String slot = Message.DEFAULT_SLOT;
 
@@ -79,12 +76,12 @@ public final class SenderScope implements ActionScope {
         return put(values);
     }
 
-    // typed by a player: as written for commands and conditions. Where shown, tags are escaped and '%' is
-    // broken up, so it can't bring placeholders of its own
+    // typed by a player: as written for commands and conditions. Where shown, it can't bring tags or placeholders
+    // of its own
     public SenderScope putTyped(String key,
                                 String value) {
         placeholders.put(key, value);
-        display.put(key, MiniText.mini().escapeTags(value).replace("%", "%\u200B"));
+        display.put(key, Placeholders.typed(value));
         return this;
     }
 
@@ -107,11 +104,6 @@ public final class SenderScope implements ActionScope {
         return this;
     }
 
-    public SenderScope recipientsBy(Function<String, List<Player>> recipients) {
-        this.recipients = recipients;
-        return this;
-    }
-
     public SenderScope extras(Extras extras) {
         this.extras = extras;
         return this;
@@ -130,7 +122,6 @@ public final class SenderScope implements ActionScope {
                 .extras(extras)
                 .bossBar(slot);
 
-        copy.recipients = recipients;
         copy.placeholders.putAll(placeholders);
         copy.display.putAll(display);
         copy.members.putAll(members);
@@ -166,11 +157,6 @@ public final class SenderScope implements ActionScope {
     @Override
     public String expand(String text) {
         return extras.expand(text);
-    }
-
-    @Override
-    public List<Player> recipients(String token) {
-        return recipients != null ? recipients.apply(token) : ActionScope.super.recipients(token);
     }
 
     @Override

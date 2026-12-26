@@ -7,7 +7,7 @@ import com.ftxeven.airauctions.permission.PermissionTiers;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.player.PlayerService;
 import com.ftxeven.airauctions.core.message.Messenger.Message;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 

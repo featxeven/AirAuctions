@@ -1,7 +1,8 @@
 package com.ftxeven.airauctions.core.gui.action;
 
+import com.ftxeven.airauctions.core.action.ActionHandler;
 import com.ftxeven.airauctions.core.gui.nav.Navigation;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -11,7 +12,7 @@ import java.util.function.Consumer;
 
 // '[key] <navigation params>': asks the player for a value with a prompt of guis/.prompts/, then opens a screen
 // with it. '<valueKey>:<answer>' in the params skips the question
-public final class PromptAction implements Action {
+public final class PromptAction implements ActionHandler<ActionContext> {
 
     private final String prompt;
     private final String defaultTarget;

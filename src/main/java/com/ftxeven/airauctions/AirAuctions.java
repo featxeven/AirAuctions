@@ -5,17 +5,16 @@ import com.ftxeven.airauctions.command.CommandManager;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.animation.AnimationManager;
 import com.ftxeven.airauctions.core.gui.GuiManager;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.core.hook.HookRegistry;
-import com.ftxeven.airauctions.database.cache.CacheManager;
+import com.ftxeven.airauctions.core.message.Messenger;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.database.DatabaseManager;
+import com.ftxeven.airauctions.database.cache.CacheManager;
 import com.ftxeven.airauctions.economy.EconomyRegistry;
+import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.listener.GuiListener;
 import com.ftxeven.airauctions.listener.PlayerListener;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.core.message.Messenger;
-import com.ftxeven.airauctions.util.Placeholders;
-import com.ftxeven.airauctions.util.Scheduler;
 import com.ftxeven.airauctions.util.Version;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
@@ -55,26 +54,18 @@ public final class AirAuctions extends JavaPlugin {
         }
 
         cache = new CacheManager(this, configs, database);
-
         hooks = new HookRegistry(this);
-
         economy = new EconomyRegistry(this, configs);
 
-        animations = new AnimationManager(this, configs.animations()::animations);
+        animations = new AnimationManager(getLogger(), configs.animations()::animations);
         animations.start();
 
         messenger = new Messenger(getLogger(), animations);
 
         services = new ServiceManager(this);
-        services.expiry().start();
+        services.load();
 
-        guis = ListingGuiManager.create(
-                this,
-                messenger,
-                configs,
-                hooks,
-                services,
-                animations);
+        guis = ListingGuiManager.create(this, messenger, configs, hooks, services, animations);
 
         if (guis == null) {
             getLogger().severe("One or more GUI files failed to load, disabling plugin");
@@ -85,14 +76,10 @@ public final class AirAuctions extends JavaPlugin {
         commands = new CommandManager(this);
         commands.registerAll();
 
-        getServer().getPluginManager().registerEvents(
-                new PlayerListener(services, configs, messenger, guis()),
-                this);
-        getServer().getPluginManager().registerEvents(
-                new GuiListener(guis.guis()),
-                this);
+        getServer().getPluginManager().registerEvents(new PlayerListener(services, configs, guis()), this);
+        getServer().getPluginManager().registerEvents(new GuiListener(guis()), this);
 
-        if (Placeholders.papiEnabled()) {
+        if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             placeholders = new AirAuctionsExpansion(this);
             placeholders.register();
         }
@@ -105,7 +92,7 @@ public final class AirAuctions extends JavaPlugin {
     @Override
     public void onDisable() {
         if (services != null) {
-            services.expiry().stop();
+            services.stop();
         }
 
         if (guis != null) {

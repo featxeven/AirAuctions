@@ -1,15 +1,14 @@
 package com.ftxeven.airauctions.gui.render;
 
 import com.ftxeven.airauctions.database.query.ListingQuery;
-import com.ftxeven.airauctions.economy.EconomyProvider;
 import com.ftxeven.airauctions.gui.GuiIds;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
+import com.ftxeven.airauctions.model.ListingDraft;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.model.ListingType;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.ListingValidator;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
 import org.bukkit.Tag;
@@ -24,7 +23,7 @@ import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 
-// The '=has:', '=is:' and '=can:' flags used in lore and actions.
+// The '=has:', '=is:' and '=can:' flags used in lore and actions
 public final class ListingFlags {
 
     private final ListingGuiManager guis;
@@ -51,9 +50,9 @@ public final class ListingFlags {
                 && typeOrShulker(entry.info().item(), entry.type(), value));
     }
 
-    public Function<String, String> forDraft(Player seller, CreationDraft draft) {
+    public Function<String, String> forDraft(Player seller, ListingDraft draft) {
         return flags(seller, (namespace, value) -> switch (namespace) {
-            case "is" -> value.equals("fee") && fee(seller, draft).applies();
+            case "is" -> value.equals("fee") && chargesFee(seller, draft);
             case "can" -> value.equals("list") && canList(seller, draft);
             default -> false;
         });
@@ -78,7 +77,7 @@ public final class ListingFlags {
             case "is" -> is(viewer, ListingScope.ACTIVE, auction, value);
             case "can" -> auction != null
                     && value.equals("buy")
-                    && services.auctions().eligibleToPurchase(viewer, auction, amount.getAsInt()).ok();
+                    && services.auctions().checkPurchase(viewer, auction, amount.getAsInt()).ok();
             default -> false;
         });
     }
@@ -90,12 +89,12 @@ public final class ListingFlags {
             case "is" -> is(viewer, ListingScope.ACTIVE, bid, value);
             case "can" -> bid != null
                     && value.equals("bid")
-                    && services.bids().eligibleToBid(viewer, bid, offer.getAsDouble()).ok();
+                    && services.bids().checkBid(viewer, bid, offer.getAsDouble()).ok();
             default -> false;
         });
     }
 
-    // Each flag is worked out once. 'has:' means the same everywhere, the rest is up to 'rules'.
+    // Each flag is worked out once. 'has:' means the same everywhere, the rest is up to 'rules'
     private static Function<String, String> flags(Player viewer, BiPredicate<String, String> rules) {
         Map<String, String> cache = new HashMap<>();
 
@@ -153,12 +152,12 @@ public final class ListingFlags {
                         String value) {
         return switch (value) {
             case "buy" -> listing instanceof Listing.Auction auction && mayBuy(viewer, auction);
-            case "bid" -> listing instanceof Listing.Bid bid && services.bids().eligibleToBid(viewer, bid).ok();
-            case "cancel" -> services.listings().eligibleToCancel(viewer, listing).ok();
+            case "bid" -> listing instanceof Listing.Bid bid && services.bids().checkBid(viewer, bid).ok();
+            case "cancel" -> services.listings().checkCancel(viewer, listing).ok();
             case "claim" -> scope == ListingScope.EXPIRED
-                    && services.reclaims().eligibleToReclaim(ReclaimService.ReclaimKind.CLAIM, viewer, listing).ok();
+                    && services.reclaims().checkReclaim(ReclaimService.ReclaimKind.CLAIM, viewer, listing).ok();
             case "collect" -> scope == ListingScope.STORAGE
-                    && services.reclaims().eligibleToReclaim(ReclaimService.ReclaimKind.COLLECT, viewer, listing).ok();
+                    && services.reclaims().checkReclaim(ReclaimService.ReclaimKind.COLLECT, viewer, listing).ok();
             default -> false;
         };
     }
@@ -167,34 +166,21 @@ public final class ListingFlags {
         boolean amountFlow = guis.isEnabled(GuiIds.BUY_AMOUNT) && services.auctions().usesAmountSelection(auction);
 
         return (amountFlow
-                ? services.auctions().eligibleToOpenBuyAmount(viewer, auction)
-                : services.auctions().eligibleToPurchase(viewer, auction)).ok();
+                ? services.auctions().checkBuyAmount(viewer, auction)
+                : services.auctions().checkPurchase(viewer, auction)).ok();
     }
 
-    private EconomyService.ChargeResult fee(Player seller, CreationDraft draft) {
-        return services.economy().fee(seller, draft.provider(), draft.price());
+    private boolean chargesFee(Player seller, ListingDraft draft) {
+        return services.economy().get(draft.economyId())
+                .map(provider -> services.economy().fee(seller, provider, draft.price()).applies())
+                .orElse(false);
     }
 
-    private boolean canList(Player seller, CreationDraft draft) {
+    private boolean canList(Player seller, ListingDraft draft) {
         ListingValidator validator = services.validator();
 
-        return validator.eligibleToList(
-                        seller,
-                        draft.item(),
-                        draft.amount(),
-                        draft.price(),
-                        draft.provider(),
-                        draft.bidDurationSeconds())
-                .then(() -> validator.withinLimits(seller.getUniqueId()))
+        return validator.checkList(seller, draft)
+                .then(() -> validator.checkLimits(seller.getUniqueId()))
                 .ok();
-    }
-
-    // A listing not yet created, as previewed before the seller confirms. 'bidDurationSeconds' is null for an auction.
-    public record CreationDraft(ItemStack item,
-                                int amount,
-                                double price,
-                                EconomyProvider provider,
-                                @Nullable Integer bidDurationSeconds
-    ) {
     }
 }

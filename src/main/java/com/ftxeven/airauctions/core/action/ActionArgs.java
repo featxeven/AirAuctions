@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.core.gui.action;
+package com.ftxeven.airauctions.core.action;
 
 import org.jetbrains.annotations.Nullable;
 

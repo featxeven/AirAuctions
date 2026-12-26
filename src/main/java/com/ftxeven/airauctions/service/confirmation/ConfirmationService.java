@@ -1,6 +1,6 @@
 package com.ftxeven.airauctions.service.confirmation;
 
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -10,75 +10,73 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+// what is waiting for a player to confirm it, one per player and type
 public final class ConfirmationService {
 
-    private final Map<UUID, Map<String, Pending<?>>> pending = new ConcurrentHashMap<>();
+    private final Map<Key, Pending> pending = new ConcurrentHashMap<>();
 
-    public <T> void request(Player player,
-                            String type,
-                            int timeoutSeconds,
-                            T context,
-                            Runnable onExpire) {
-        UUID uuid = player.getUniqueId();
-        cancel(uuid, type);
+    // replaces what was waiting under 'type'. A negative timeout never expires
+    public void request(Player player,
+                        String type,
+                        int timeoutSeconds,
+                        Object context,
+                        Runnable onExpire) {
+        Key key = new Key(player.getUniqueId(), type);
+        discard(key);
 
-        ScheduledTask timer = timeoutSeconds >= 0
-                ? Scheduler.runEntityLater(player, () -> expire(uuid, type), timeoutSeconds * 20L).orElse(null)
-                : null;
+        ScheduledTask timer = null;
 
-        pending.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>())
-                .put(type, new Pending<>(context, timer, onExpire));
+        if (timeoutSeconds >= 0) {
+            timer = Scheduler.runEntityLater(player, () -> expire(key), timeoutSeconds * 20L);
+
+            if (timer == null) {
+                return; // the player is already gone
+            }
+        }
+
+        pending.put(key, new Pending(context, timer, onExpire));
     }
 
+    // removes what was waiting and hands it over
     @SuppressWarnings("unchecked")
-    public <T> Optional<T> confirm(UUID player,
-                                   String type) {
-        Pending<?> removed = remove(player, type);
-        return removed != null ? Optional.of((T) removed.context()) : Optional.empty();
+    public <T> Optional<T> take(UUID player,
+                                String type) {
+        return discard(new Key(player, type)).map(removed -> (T) removed.context());
     }
 
     public void cancel(UUID player,
                        String type) {
-        remove(player, type);
+        discard(new Key(player, type));
     }
 
     public void clear(UUID player) {
-        Map<String, Pending<?>> playerPending = pending.remove(player);
-        if (playerPending != null) {
-            playerPending.values().forEach(Pending::cancelTimer);
-        }
+        pending.keySet().stream()
+                .filter(key -> key.player().equals(player))
+                .forEach(this::discard);
     }
 
-    private void expire(UUID player,
-                        String type) {
-        Pending<?> confirmation = remove(player, type);
-        if (confirmation != null) {
-            confirmation.onExpire().run();
-        }
+    // Internals
+
+    private void expire(Key key) {
+        discard(key).ifPresent(expired -> expired.onExpire().run());
     }
 
-    private Pending<?> remove(UUID player,
-                              String type) {
-        Pending<?>[] removed = new Pending<?>[1];
-        pending.computeIfPresent(player, (uuid, playerPending) -> {
-            removed[0] = playerPending.remove(type);
-            return playerPending.isEmpty() ? null : playerPending;
-        });
-        if (removed[0] != null) {
-            removed[0].cancelTimer();
+    private Optional<Pending> discard(Key key) {
+        Pending removed = pending.remove(key);
+
+        if (removed != null && removed.timer() != null) {
+            removed.timer().cancel();
         }
 
-        return removed[0];
+        return Optional.ofNullable(removed);
     }
 
-    private record Pending<T>(T context,
-                              @Nullable ScheduledTask timer,
-                              Runnable onExpire) {
+    // Types
 
-        void cancelTimer() {
-            if (timer != null) {
-                timer.cancel();
-            }
-        }
-    }
+    private record Key(UUID player,
+                       String type) {}
+
+    private record Pending(Object context,
+                           @Nullable ScheduledTask timer,
+                           Runnable onExpire) {}
 }

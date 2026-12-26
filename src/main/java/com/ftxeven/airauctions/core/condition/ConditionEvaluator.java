@@ -7,141 +7,86 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import static com.ftxeven.airauctions.core.condition.ExprEvaluator.asString;
+import static com.ftxeven.airauctions.core.condition.ExprEvaluator.parseNumber;
+
+// whether written conditions hold. Each is parsed once, and one that can't be parsed never holds
 public final class ConditionEvaluator {
 
-    private static final int MAX_CACHED_CONDITIONS = 4096;
+    private static final int MAX_CACHED = 4096;
 
-    private final BoundedCache<String, Optional<Condition>> cache = new BoundedCache<>(MAX_CACHED_CONDITIONS);
+    private final BoundedCache<String, Optional<Condition>> cache = new BoundedCache<>(MAX_CACHED);
     private final Consumer<String> onParseFailure;
 
     public ConditionEvaluator(Consumer<String> onParseFailure) {
         this.onParseFailure = onParseFailure;
     }
 
+    // true when all of them hold, so also when there are none
     public boolean evaluate(List<String> conditions,
                             Function<String, String> placeholders) {
-        for (String raw : conditions) {
-            if (!evaluate(raw, placeholders)) {
-                return false;
-            }
-        }
-
-        return true;
+        return conditions.stream().allMatch(raw -> evaluate(raw, placeholders));
     }
 
     public boolean evaluate(String raw,
                             Function<String, String> placeholders) {
-        Optional<Condition> parsed = cache.get(raw, this::tryParse);
-        return parsed.isPresent() && test(parsed.get(), placeholders);
+        return cache.get(raw, this::parse)
+                .map(condition -> test(condition, placeholders))
+                .orElse(false);
     }
 
-    private Optional<Condition> tryParse(String raw) {
+    // Internals
+
+    private Optional<Condition> parse(String raw) {
         try {
             return Optional.of(ConditionParser.parse(raw));
-        } catch (Exception e) {
+        } catch (ConditionParser.SyntaxException e) {
             onParseFailure.accept("Condition '" + raw + "' failed to parse: " + e.getMessage());
             return Optional.empty();
         }
     }
 
-    private boolean test(Condition condition,
-                         Function<String, String> placeholders) {
+    private static boolean test(Condition condition,
+                                Function<String, String> placeholders) {
         return switch (condition) {
-            case Condition.Comparison c -> compare(c, placeholders);
-            case Condition.And and -> and.parts().stream().allMatch(p -> test(p, placeholders));
-            case Condition.Or or -> or.parts().stream().anyMatch(p -> test(p, placeholders));
+            case Condition.Comparison comparison -> compare(comparison, placeholders);
+            case Condition.And and -> and.parts().stream().allMatch(part -> test(part, placeholders));
+            case Condition.Or or -> or.parts().stream().anyMatch(part -> test(part, placeholders));
         };
     }
 
-    private boolean compare(Condition.Comparison c,
-                            Function<String, String> placeholders) {
-        return switch (c.operator()) {
-            case CONTAINS -> ExprEvaluator.asString(
-                    c.left(),
-                    placeholders
-            ).contains(ExprEvaluator.asString(
-                    c.right(),
-                    placeholders
-            ));
+    private static boolean compare(Condition.Comparison comparison,
+                                   Function<String, String> placeholders) {
+        String left = asString(comparison.left(), placeholders);
+        String right = asString(comparison.right(), placeholders);
 
-            case NOT_CONTAINS -> !ExprEvaluator.asString(
-                    c.left(),
-                    placeholders
-            ).contains(ExprEvaluator.asString(
-                    c.right(),
-                    placeholders
-            ));
-
-            case STARTS_WITH -> ExprEvaluator.asString(
-                    c.left(),
-                    placeholders
-            ).startsWith(ExprEvaluator.asString(
-                    c.right(),
-                    placeholders
-            ));
-
-            case ENDS_WITH -> ExprEvaluator.asString(
-                    c.left(),
-                    placeholders
-            ).endsWith(ExprEvaluator.asString(
-                    c.right(),
-                    placeholders
-            ));
-
-            case GREATER -> ExprEvaluator.asNumber(
-                    c.left(),
-                    placeholders
-            ) > ExprEvaluator.asNumber(
-                    c.right(),
-                    placeholders
-            );
-
-            case LESS -> ExprEvaluator.asNumber(
-                    c.left(),
-                    placeholders
-            ) < ExprEvaluator.asNumber(
-                    c.right(),
-                    placeholders
-            );
-
-            case GREATER_OR_EQUAL -> ExprEvaluator.asNumber(
-                    c.left(),
-                    placeholders
-            ) >= ExprEvaluator.asNumber(
-                    c.right(),
-                    placeholders
-            );
-
-            case LESS_OR_EQUAL -> ExprEvaluator.asNumber(
-                    c.left(),
-                    placeholders
-            ) <= ExprEvaluator.asNumber(
-                    c.right(),
-                    placeholders
-            );
-
-            case EQUALS -> equals(c.left(), c.right(), placeholders, false);
-            case NOT_EQUALS -> !equals(c.left(), c.right(), placeholders, false);
-            case EQUALS_CI -> equals(c.left(), c.right(), placeholders, true);
-            case NOT_EQUALS_CI -> !equals(c.left(), c.right(), placeholders, true);
+        return switch (comparison.operator()) {
+            case EQUALS -> same(left, right, false);
+            case NOT_EQUALS -> !same(left, right, false);
+            case EQUALS_CI -> same(left, right, true);
+            case NOT_EQUALS_CI -> !same(left, right, true);
+            case CONTAINS -> left.contains(right);
+            case NOT_CONTAINS -> !left.contains(right);
+            case STARTS_WITH -> left.startsWith(right);
+            case ENDS_WITH -> left.endsWith(right);
+            case GREATER -> parseNumber(left) > parseNumber(right);
+            case LESS -> parseNumber(left) < parseNumber(right);
+            case GREATER_OR_EQUAL -> parseNumber(left) >= parseNumber(right);
+            case LESS_OR_EQUAL -> parseNumber(left) <= parseNumber(right);
         };
     }
 
-    private boolean equals(Condition.Expr left,
-                           Condition.Expr right,
-                           Function<String, String> placeholders,
-                           boolean ci) {
-        String leftText = ExprEvaluator.asString(left, placeholders);
-        String rightText = ExprEvaluator.asString(right, placeholders);
-        double leftNum = ExprEvaluator.parseNumber(leftText);
-        double rightNum = ExprEvaluator.parseNumber(rightText);
+    // numbers are compared by value, so that '1.0' is '1'
+    private static boolean same(String left,
+                                String right,
+                                boolean ignoreCase) {
+        double first = parseNumber(left);
+        double second = parseNumber(right);
 
-        if (!Double.isNaN(leftNum) && !Double.isNaN(rightNum)) {
-            return leftNum == rightNum;
+        if (!Double.isNaN(first) && !Double.isNaN(second)) {
+            return first == second;
         }
 
-        return ci
-                ? leftText.equalsIgnoreCase(rightText)
-                : leftText.equals(rightText);
+        return ignoreCase ? left.equalsIgnoreCase(right) : left.equals(right);
     }
 }

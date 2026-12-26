@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.core.command.argument;
 
 import com.ftxeven.airauctions.core.command.CommandDispatcher;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -13,7 +13,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-// turns a typed player argument or selector into who a command acts on, checking permissions on the way
+// who a typed player argument or selector stands for, checking permissions where a command acts on them
 public final class Targets {
 
     private final Lookup players;
@@ -45,6 +45,12 @@ public final class Targets {
 
     // Resolving
 
+    // who a token reaches among those online, without permissions: everyone for the 'all' selector, else the
+    // player named
+    public List<Player> online(String typed) {
+        return matches(Selector.ALL, typed) ? everyone() : players.online(typed).stream().toList();
+    }
+
     // anyone, online or not. A null 'typed' means the sender. 'action' runs later for an offline player
     public void resolve(CommandSender sender,
                         @Nullable String typed,
@@ -58,7 +64,7 @@ public final class Targets {
             }
         } else if (access.all() != null && matches(Selector.ALL, typed)) {
             if (permitted(sender, access.all())) {
-                action.accept(new Target.Online(List.copyOf(Bukkit.getOnlinePlayers())));
+                action.accept(new Target.Online(everyone()));
             }
         } else if (access.server() != null && matches(Selector.SERVER, typed)) {
             if (permitted(sender, access.server())) {
@@ -89,7 +95,7 @@ public final class Targets {
             }
         } else if (access.all() != null && matches(Selector.ALL, typed)) {
             if (permitted(sender, access.all())) {
-                action.accept(new LiveTarget.Online(List.copyOf(Bukkit.getOnlinePlayers())));
+                action.accept(new LiveTarget.Online(everyone()));
             }
         } else if (access.others() == null || permitted(sender, access.others())) {
             if (sender instanceof Player player && players.isSelf(player, typed)) {
@@ -182,6 +188,10 @@ public final class Targets {
 
         messages.noPermission(sender, permission);
         return false;
+    }
+
+    private static List<Player> everyone() {
+        return List.copyOf(Bukkit.getOnlinePlayers());
     }
 
     private static boolean isSender(CommandSender sender,

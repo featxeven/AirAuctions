@@ -7,7 +7,6 @@ import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.gui.ListingGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.action.AmountAction;
-import com.ftxeven.airauctions.gui.config.LayoutConfig;
 import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
@@ -46,10 +45,14 @@ public final class PreviewScreen extends ListingScreen {
     @Override
     public void render(Player viewer, GuiSession session) {
         super.render(viewer, session);
+        draw(viewer, session, entries(viewer, session, BIDDER_LIST), layout(session).bidderSlots());
+    }
 
-        if (bidList) {
-            renderBids(viewer, session);
-        }
+    @Override
+    public List<RenderEntry> entries(Player viewer, GuiSession session, String name) {
+        return bidList && name.equals(BIDDER_LIST)
+                ? bidderEntries(session)
+                : super.entries(viewer, session, name);
     }
 
     @Override
@@ -109,7 +112,7 @@ public final class PreviewScreen extends ListingScreen {
 
         session.attribute(SessionKeys.AMOUNT_EDITOR, AmountAction.Editor.directBid(guis, () -> bid));
 
-        int pageSize = Math.max(1, layout(session).bidderSlots().size());
+        int pageSize = pageSize(session, BIDDER_LIST, layout(session).bidderSlots());
         PageResult<BidEntry> result = queryClamped(session, page -> bids(session, page, pageSize));
 
         session.totalPages(result.totalPages());
@@ -127,17 +130,16 @@ public final class PreviewScreen extends ListingScreen {
                 : PageResult.empty(page);
     }
 
-    private void renderBids(Player viewer, GuiSession session) {
-        LayoutConfig layout = layout(session);
-        Tiered template = layout.bidder();
+    private List<RenderEntry> bidderEntries(GuiSession session) {
+        Tiered template = layout(session).bidder();
         PageResult<?> result = session.attribute(SessionKeys.PAGE_RESULT, PageResult.class);
         String economy = economy(session);
 
         if (template == null || result == null || economy == null) {
-            return;
+            return List.of();
         }
 
-        int position = (session.page() - 1) * Math.max(1, layout.bidderSlots().size()) + 1;
+        int position = (session.page() - 1) * pageSize(session, BIDDER_LIST, layout(session).bidderSlots()) + 1;
         List<RenderEntry> entries = new ArrayList<>(result.items().size());
 
         for (Object item : result.items()) {
@@ -146,11 +148,13 @@ public final class PreviewScreen extends ListingScreen {
                         template,
                         null,
                         guis.placeholders().forBidEntry(economy, entry, position++),
-                        session.flagResolver()));
+                        session.flagResolver(),
+                        entry.bidder().toString(),
+                        null));
             }
         }
 
-        guis.guis().inventories().drawEntries(viewer, session, entries, layout.bidderSlots());
+        return entries;
     }
 
     private @Nullable String economy(GuiSession session) {

@@ -6,8 +6,8 @@ import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.core.gui.action.Actions;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig;
 import com.ftxeven.airauctions.core.gui.render.Items;
-import com.ftxeven.airauctions.core.gui.render.Lines;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.message.Lines;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -19,7 +19,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 
 // what happens when a player clicks or drags inside a GUI shown as an inventory
 public final class InventoryClickHandler {
@@ -29,9 +28,6 @@ public final class InventoryClickHandler {
     private final Items items;
     private final Actions actions;
 
-    private BiConsumer<Player, GuiSession> staleClickHandler = (viewer, session) -> {
-    };
-
     public InventoryClickHandler(GuiManager manager,
                                  InventoryView inventories,
                                  Items items,
@@ -40,11 +36,6 @@ public final class InventoryClickHandler {
         this.inventories = inventories;
         this.items = items;
         this.actions = actions;
-    }
-
-    // Fires when a click resolves to a dynamic entry that's already gone by the time the pre-click resync finishes
-    public void onStaleClick(BiConsumer<Player, GuiSession> handler) {
-        this.staleClickHandler = handler;
     }
 
     public void handle(InventoryClickEvent event,
@@ -82,7 +73,7 @@ public final class InventoryClickHandler {
             return;
         }
 
-        int size = session.canvas().getInventory().getSize();
+        int size = session.surface().getInventory().getSize();
 
         if (event.getRawSlots().stream().noneMatch(slot -> slot < size)) {
             return;
@@ -122,7 +113,7 @@ public final class InventoryClickHandler {
 
     // a GUI that hides the player's inventory has nothing to trade items with
     private static @Nullable LiveContainer liveContainer(GuiSession session) {
-        return session.canvas().hidesPlayerInventory() ? null : session.liveContainer();
+        return session.surface().hidesPlayerInventory() ? null : session.liveContainer();
     }
 
     // Configured items and dynamic entries
@@ -132,14 +123,14 @@ public final class InventoryClickHandler {
                        GuiSession session) {
         event.setCancelled(true);
 
-        if (session.canvas().hidesPlayerInventory()) {
+        if (session.surface().hidesPlayerInventory()) {
             inventories.resync(viewer);
         }
 
-        // raw slots run on into the player's inventory, which is part of the canvas only while hidden
+        // raw slots run on into the player's inventory, which is part of the surface only while hidden
         int slot = event.getRawSlot();
 
-        if (!session.canvas().contains(slot)) {
+        if (!session.surface().contains(slot)) {
             return;
         }
 
@@ -169,7 +160,8 @@ public final class InventoryClickHandler {
 
         GuiSession.DynamicSlot dynamic = session.dynamicSlot(slot);
 
-        if (dynamicEntry && (dynamic == null || identityChanged(beforeResync, dynamic))) {
+        if (dynamicEntry
+                && (dynamic == null || RenderEntry.replaced(beforeResync.entryId(), dynamic.entryId()))) {
             notifyStaleClick(viewer, session);
             return;
         }
@@ -214,7 +206,7 @@ public final class InventoryClickHandler {
                            Player viewer,
                            GuiSession session,
                            LiveContainer live) {
-        Inventory top = session.canvas().getInventory();
+        Inventory top = session.surface().getInventory();
 
         if (event.getClick() == ClickType.DOUBLE_CLICK && collectsLocked(top, live, event.getCursor())) {
             event.setCancelled(true);
@@ -376,18 +368,6 @@ public final class InventoryClickHandler {
         );
     }
 
-    // A dynamic slot is keyed by position
-    private static boolean identityChanged(GuiSession.DynamicSlot before,
-                                           @Nullable GuiSession.DynamicSlot after) {
-        String identity = before.entryId();
-
-        if (identity == null) {
-            return false;
-        }
-
-        return after == null || !identity.equals(after.entryId());
-    }
-
     // a stale click's resync can silently correct session.page()/placeholders
     private void notifyStaleClick(Player viewer, GuiSession session) {
         if (session.definition().settings().inventory().forceReopen()) {
@@ -407,6 +387,6 @@ public final class InventoryClickHandler {
             session = reopened;
         }
 
-        staleClickHandler.accept(viewer, session);
+        manager.staleClick(viewer, session);
     }
 }

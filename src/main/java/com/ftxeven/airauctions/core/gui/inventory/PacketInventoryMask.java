@@ -38,6 +38,7 @@ final class PacketInventoryMask extends PacketListenerAbstract implements Player
         private @Nullable Mask active;  // of the window that is open
         private int windowId;
         private int windowType;
+        private boolean retitling; // our own rename is going out
     }
 
     private final Map<UUID, View> views = new ConcurrentHashMap<>();
@@ -90,12 +91,16 @@ final class PacketInventoryMask extends PacketListenerAbstract implements Player
 
         // on the event loop, behind the packet that opened the window, so the id and type are that window's
         onEventLoop(viewer, view -> {
+            view.retitling = true;
+
             try {
-                PacketEvents.getAPI().getPlayerManager().sendPacketSilently(
+                PacketEvents.getAPI().getPlayerManager().sendPacket(
                         viewer, new WrapperPlayServerOpenWindow(view.windowId, view.windowType, title));
             } catch (RuntimeException | LinkageError e) {
                 retitleFailed = true;
                 Bukkit.getLogger().warning("Could not update a GUI title, GUIs will be reopened instead: " + e);
+            } finally {
+                view.retitling = false;
             }
         });
 
@@ -153,6 +158,10 @@ final class PacketInventoryMask extends PacketListenerAbstract implements Player
     }
 
     private void opened(PacketSendEvent event, View view) {
+        if (view.retitling) {
+            return; // the same window under a new name, so its mask stays
+        }
+
         WrapperPlayServerOpenWindow packet = new WrapperPlayServerOpenWindow(event);
 
         view.windowId = packet.getContainerId();

@@ -15,7 +15,7 @@ defaults:
   # INVENTORY | DIALOG
   # A GUI without a 'dialog' section is drawn as an inventory when DIALOG
   # only comes from here, so DIALOG is safe for existing GUIs.
-  # Bedrock and Java clients older than 1.21.6 always use the inventory side.
+  # Bedrock and Java clients older than 1.21.11 always use the inventory side.
   renderer: INVENTORY
 
   # --- Shared by both renderers ---
@@ -62,11 +62,21 @@ defaults:
     # Value is in ticks (20 ticks = 1 second).
     action-timeout: 200
 
+    # How often an open dialog is sent again, which updates its placeholders,
+    # conditions and animations. -1 = disabled. Value is in ticks.
+    #
+    # It only runs on a dialog that has:
+    #   - after-action: NONE
+    #   - no inputs
+    #   - no 'url' or 'suggest' button
+    #   - can-close: false, or type MULTI_ACTION with an 'exit' button
+    refresh-interval: -1
+
     # --- Text prompts ---
   prompt:
     # CHAT    - player types in chat
     # SIGN    - player writes on a sign
-    # DIALOG  - player writes in a dialog box (1.21.6+) < recommended
+    # DIALOG  - player writes in a dialog box (1.21.11+) < recommended
     type: DIALOG
     # Method for clients that cannot show dialogs (only used when prompt.type is DIALOG). CHAT or SIGN.
     fallback: CHAT

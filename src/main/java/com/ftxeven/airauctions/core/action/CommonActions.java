@@ -1,10 +1,10 @@
 package com.ftxeven.airauctions.core.action;
 
 import com.ftxeven.airauctions.core.command.CommandExecution;
-import com.ftxeven.airauctions.core.gui.action.ActionArgs;
+import com.ftxeven.airauctions.core.command.argument.Targets;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.message.Messenger.Message;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -20,23 +20,27 @@ public final class CommonActions {
 
     private static final String TO = "to:";
 
-    public static final Map<String, ActionHandler<ActionScope>> ALL = Map.<String, ActionHandler<ActionScope>>of(
-            "message", addressed((context, args) -> send(context, voiced(context, args))),
-            "broadcast", (context, args) -> context.messenger().broadcast(
-                    Message.of(List.of(filled(context, context.expand(args))), context.display())
-                            .inSlot(context.slot()),
-                    Messenger.EVERYONE),
-            "sound", stripped(addressed((context, args) ->
-                    send(context, "<sound:" + args.strip().replaceAll("\\s+", ":") + ">"))),
-            "actionbar", addressed((context, args) -> send(context, tag("actionbar", voiced(context, args)))),
-            "subtitle", addressed((context, args) -> screen("subtitle", context, args)),
-            "title", addressed((context, args) -> screen("title", context, args)),
-            "bossbar", addressed(CommonActions::bossBar),
-            "console", ActionHandler.awaited((context, args) ->
-                    CommandExecution.asConsole(context.resolve(args.strip()))),
-            "player", ActionHandler.awaited(CommonActions::asPlayer));
-
     private CommonActions() {
+    }
+
+    // 'targets' answers who a 'to:<token>' reaches
+    public static Map<String, ActionHandler<ActionScope>> all(Targets targets) {
+        return Map.of(
+                "message", addressed(targets, (context, args) -> send(context, voiced(context, args))),
+                "broadcast", (context, args) -> context.messenger().broadcast(
+                        Message.of(List.of(filled(context, context.expand(args))), context.display())
+                                .inSlot(context.slot()),
+                        Messenger.EVERYONE),
+                "sound", stripped(addressed(targets, (context, args) ->
+                        send(context, "<sound:" + args.strip().replaceAll("\\s+", ":") + ">"))),
+                "actionbar", addressed(targets, (context, args) ->
+                        send(context, tag("actionbar", voiced(context, args)))),
+                "subtitle", addressed(targets, (context, args) -> screen("subtitle", context, args)),
+                "title", addressed(targets, (context, args) -> screen("title", context, args)),
+                "bossbar", addressed(targets, CommonActions::bossBar),
+                "console", ActionHandler.awaited((context, args) ->
+                        CommandExecution.asConsole(context.resolve(args.strip()))),
+                "player", ActionHandler.awaited(CommonActions::asPlayer));
     }
 
     // for args that are parameters rather than text
@@ -44,8 +48,9 @@ public final class CommonActions {
         return (context, args) -> action.execute(context, args.strip());
     }
 
-    // "to:<name|all> ..." shows it to others instead of the sender, only to players online
-    private static ActionHandler<ActionScope> addressed(ActionHandler<ActionScope> action) {
+    // "to:<name|selector> ..." shows it to others instead of the sender, only to players online
+    private static ActionHandler<ActionScope> addressed(Targets targets,
+                                                        ActionHandler<ActionScope> action) {
         return (context, args) -> {
             if (!args.regionMatches(true, 0, TO, 0, TO.length())) {
                 action.execute(context, context.expand(args));
@@ -55,7 +60,7 @@ public final class CommonActions {
             String[] parts = args.substring(TO.length()).split(" ", 2);
             String text = parts.length > 1 ? context.expand(parts[1]) : "";
 
-            for (Player recipient : context.recipients(context.resolve(parts[0]).trim())) {
+            for (Player recipient : targets.online(context.resolve(parts[0]).trim())) {
                 action.execute(new Redirected(context, recipient), text);
             }
         };

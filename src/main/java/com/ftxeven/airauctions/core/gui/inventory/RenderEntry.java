@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 import java.util.function.Function;
 
+// one thing a screen draws. 'entryId' is null for an entry with no stable identity across re-renders
 public record RenderEntry(Tiered template,
                           @Nullable ItemStack baseItem,
                           Map<String, String> placeholders,
@@ -15,11 +16,9 @@ public record RenderEntry(Tiered template,
                           @Nullable String kind
 ) {
 
-    // for entries with no stable identity across re-renders
-    public RenderEntry(Tiered template,
-                       @Nullable ItemStack baseItem,
-                       Map<String, String> placeholders,
-                       Function<String, String> flags) {
-        this(template, baseItem, placeholders, flags, null, null);
+    // whether the entry with the id 'before' is gone. One without a stable identity never counts as such
+    public static boolean replaced(@Nullable String before,
+                                   @Nullable String after) {
+        return before != null && !before.equals(after);
     }
 }

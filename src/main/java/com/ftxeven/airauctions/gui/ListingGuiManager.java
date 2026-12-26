@@ -2,9 +2,11 @@ package com.ftxeven.airauctions.gui;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.animation.AnimationManager;
+import com.ftxeven.airauctions.core.command.argument.Targets;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
 import com.ftxeven.airauctions.core.hook.HookRegistry;
+import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.gui.action.ListingActions;
 import com.ftxeven.airauctions.gui.config.LayoutConfig;
 import com.ftxeven.airauctions.gui.config.Layouts;
@@ -20,12 +22,12 @@ import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.service.Denial;
 import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
-import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.util.TimeFormatter;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
+import java.util.Map;
 
 public final class ListingGuiManager {
 
@@ -56,7 +58,14 @@ public final class ListingGuiManager {
                                                      HookRegistry hooks,
                                                      ServiceManager services,
                                                      AnimationManager animations) {
-        GuiManager guis = GuiManager.builder(plugin, messenger, animations)
+        // GUI actions only ask who is online ('to:<name|@a>'), which never sends a command message
+        Targets targets = new Targets(
+                name -> services.players().findByName(name)
+                        .map(data -> new Targets.Known(data.uuid(), data.name())),
+                () -> Map.of(Targets.Selector.ALL, Targets.Selector.ALL.fallback()),
+                null);
+
+        GuiManager guis = GuiManager.builder(plugin, messenger, animations, targets)
                 .hooks(hooks)
                 .heads(new PlayerHeadResolver(services.players()))
                 .players(name -> services.players().findByName(name).map(PlayerData::uuid).orElse(null))

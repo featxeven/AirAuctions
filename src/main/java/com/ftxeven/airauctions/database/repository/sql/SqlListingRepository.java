@@ -11,7 +11,7 @@ import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.model.ListingStatus;
-import com.ftxeven.airauctions.util.ItemSerializer;
+import com.ftxeven.airauctions.core.util.ItemSerializer;
 
 import javax.sql.DataSource;
 import java.sql.Connection;

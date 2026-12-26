@@ -4,8 +4,6 @@ import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.permission.Permissions;
 import com.ftxeven.airauctions.service.ServiceManager;
-import com.ftxeven.airauctions.core.message.Messenger;
-import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.util.Version;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
@@ -15,33 +13,34 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.Map;
-import java.util.UUID;
 
 public final class PlayerListener implements Listener {
 
     private final ServiceManager services;
     private final ConfigManager configs;
-    private final Messenger messenger;
     private final GuiManager guis;
 
     public PlayerListener(ServiceManager services,
                           ConfigManager configs,
-                          Messenger messenger,
                           GuiManager guis) {
         this.services = services;
         this.configs = configs;
-        this.messenger = messenger;
         this.guis = guis;
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        services.players().handleJoin(
-                player,
-                () -> services.notifications().scheduleNotifications(player));
+        services.join(player);
         notifyIfOutdated(player);
         notifyDev(player);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        guis.disconnect(player.getUniqueId());
+        services.quit(player);
     }
 
     private void notifyIfOutdated(Player player) {
@@ -51,10 +50,9 @@ public final class PlayerListener implements Listener {
             return;
         }
 
-        messenger.send(player, Message.of(configs.lang().get("general.commands.outdated"), Map.of(
+        services.notices().send(player, "general.commands.outdated", Map.of(
                 "current", Version.current(),
-                "latest", Version.getLatest()
-        )));
+                "latest", Version.getLatest()));
     }
 
     private void notifyDev(Player player) {
@@ -63,15 +61,6 @@ public final class PlayerListener implements Listener {
         }
 
         player.sendMessage(MiniMessage.miniMessage().deserialize(
-                "<dark_gray>This server is using AirAuctions version <gray>" + Version.current())
-        );
-    }
-
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        UUID uuid = event.getPlayer().getUniqueId();
-        guis.disconnect(uuid);
-        services.validator().clearCooldown(uuid);
-        services.confirmations().clear(uuid);
+                "<dark_gray>This server is using AirAuctions version <gray>" + Version.current()));
     }
 }

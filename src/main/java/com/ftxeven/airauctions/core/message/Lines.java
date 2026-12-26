@@ -1,6 +1,5 @@
-package com.ftxeven.airauctions.core.gui.render;
+package com.ftxeven.airauctions.core.message;
 
-import com.ftxeven.airauctions.util.Placeholders;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -69,10 +68,12 @@ public final class Lines {
         return result;
     }
 
-    // placeholders can hold several lines: each one becomes a line of its own, and empty ones are dropped
+    // placeholders can hold several lines: each one becomes a line of its own, and empty ones are dropped.
+    // 'trim' also drops the blank ones at the end
     public static List<String> expand(Player viewer,
                                       List<String> lines,
-                                      Map<String, String> placeholders) {
+                                      Map<String, String> placeholders,
+                                      boolean trim) {
         List<String> expanded = new ArrayList<>(lines.size());
 
         for (String line : lines) {
@@ -83,26 +84,11 @@ public final class Lines {
             }
         }
 
+        while (trim && !expanded.isEmpty() && expanded.getLast().isBlank()) {
+            expanded.removeLast();
+        }
+
         return expanded;
-    }
-
-    // Without the empty lines and the blank ones at the end.
-    public static List<String> trim(List<String> lines) {
-        List<String> kept = new ArrayList<>(lines.size());
-
-        for (String line : lines) {
-            if (!line.isEmpty()) {
-                kept.add(line);
-            }
-        }
-
-        int end = kept.size();
-
-        while (end > 0 && kept.get(end - 1).isBlank()) {
-            end--;
-        }
-
-        return kept.subList(0, end);
     }
 
     private static Gated parse(String raw) {

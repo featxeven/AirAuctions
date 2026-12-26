@@ -1,10 +1,8 @@
 package com.ftxeven.airauctions.command.player;
 
 import com.ftxeven.airauctions.config.MainConfig;
-import com.ftxeven.airauctions.gui.ListingDraft;
-import com.ftxeven.airauctions.service.listing.ListingService;
+import com.ftxeven.airauctions.model.ListingDraft;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -34,19 +32,6 @@ public final class SellCommand extends CreateListingCommand<CreateListingCommand
     }
 
     @Override
-    protected Optional<ListingService.Prepared> prepare(Player seller,
-                                                        ItemStack item,
-                                                        Request<None> request) {
-        return services().auctions().prepare(
-                seller,
-                item,
-                request.amount(),
-                request.price(),
-                request.provider()
-        );
-    }
-
-    @Override
     protected ListingDraft draft(Request<None> request) {
         return ListingDraft.auction(
                 request.item(),
@@ -55,11 +40,5 @@ public final class SellCommand extends CreateListingCommand<CreateListingCommand
                 request.price(),
                 request.provider().id()
         );
-    }
-
-    @Override
-    protected void announce(Player seller,
-                            ListingService.Prepared prepared) {
-        services().auctions().announceCreated(seller, prepared);
     }
 }

@@ -1,15 +1,17 @@
 package com.ftxeven.airauctions.core.gui;
 
+import com.ftxeven.airauctions.core.gui.config.DialogConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig;
+import com.ftxeven.airauctions.core.gui.dialog.DialogResolver;
 import com.ftxeven.airauctions.core.gui.dialog.DialogState;
-import com.ftxeven.airauctions.core.gui.inventory.Canvas;
 import com.ftxeven.airauctions.core.gui.inventory.LiveContainer;
+import com.ftxeven.airauctions.core.gui.inventory.Surface;
 import com.ftxeven.airauctions.core.gui.nav.BackLink;
 import com.ftxeven.airauctions.core.gui.nav.ScreenKey;
 import com.ftxeven.airauctions.core.gui.render.Items;
-import com.ftxeven.airauctions.util.Cooldowns;
+import com.ftxeven.airauctions.core.util.Cooldowns;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.Inventory;
@@ -38,7 +40,7 @@ public final class GuiSession {
     private final GuiSettings.Renderer renderer;
     private GuiConfig shown;
     private int shownPage = -1;
-    private Canvas canvas;
+    private Surface surface;
     private @Nullable Component title;
     private final DialogState dialog = new DialogState();
     private final Map<String, String> placeholders;
@@ -82,8 +84,8 @@ public final class GuiSession {
         return renderer;
     }
 
-    public void canvas(Canvas canvas) {
-        this.canvas = canvas;
+    public void surface(Surface surface) {
+        this.surface = surface;
     }
 
     // the title the client is showing
@@ -192,13 +194,13 @@ public final class GuiSession {
         return baseDefinition;
     }
 
-    public Canvas canvas() {
-        return canvas;
+    public Surface surface() {
+        return surface;
     }
 
     // whether 'inventory' is the window this session is drawn on
     public boolean owns(Inventory inventory) {
-        return canvas != null && canvas.getInventory().equals(inventory);
+        return surface != null && surface.getInventory().equals(inventory);
     }
 
     public Map<String, String> placeholders() {
@@ -344,13 +346,26 @@ public final class GuiSession {
         public static final Pagination SINGLE = new Pagination(1, 1);
     }
 
+    // how many entries of the list 'name' one page holds: the 'slots' an inventory has for it, or the places the
+    // dialog repeats for it
+    public int pageSize(String name,
+                        int slots) {
+        if (renderer == GuiSettings.Renderer.INVENTORY) {
+            return slots;
+        }
+
+        DialogConfig config = baseDefinition.dialog();
+
+        return config != null ? DialogResolver.places(config, name) : 0;
+    }
+
     public int page() {
         Integer page = attribute(ATTR_PAGE, Integer.class);
-        return page != null ? Math.max(1, page) : 1;
+        return page != null ? limited(page) : 1;
     }
 
     public void page(int page) {
-        attribute(ATTR_PAGE, Math.max(1, page));
+        attribute(ATTR_PAGE, limited(page));
     }
 
     public int totalPages() {
@@ -359,7 +374,13 @@ public final class GuiSession {
     }
 
     public void totalPages(int totalPages) {
-        attribute(ATTR_TOTAL_PAGES, Math.max(1, totalPages));
+        attribute(ATTR_TOTAL_PAGES, limited(totalPages));
+    }
+
+    // at least 1, and no more than the 'pages' setting allows
+    private int limited(int pages) {
+        int limit = baseDefinition.settings().pageLimit(renderer);
+        return Math.max(1, limit > 0 ? Math.min(pages, limit) : pages);
     }
 
     public Pagination pagination() {
@@ -397,9 +418,8 @@ public final class GuiSession {
     }
 
     public double checkAndStartCooldown(String itemKey,
-                                        double cooldown,
-                                        long nowMillis) {
-        return cooldowns.checkAndStart(itemKey, cooldown, nowMillis);
+                                        double cooldown) {
+        return cooldowns.checkAndStart(itemKey, cooldown);
     }
 
     void inheritCooldowns(GuiSession previous) {

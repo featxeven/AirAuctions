@@ -3,19 +3,16 @@ package com.ftxeven.airauctions.core.gui.config;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 // the 'dialog' section of a GUI: its shape, and the named body entries, inputs and buttons on it. Every entry keeps
 // the props it was written with and its 'priority', and is resolved against placeholders each time the dialog is shown
 public record DialogConfig(Type type,
                            int columns,
+                           Map<String, List<String>> state,
                            Map<String, Body> body,
                            Map<String, Input> inputs,
                            Map<String, Tiered> buttons,
@@ -24,9 +21,14 @@ public record DialogConfig(Type type,
     public static final int DEFAULT_COLUMNS = 2;
 
     // What a dialog template may hold
-    public static final Set<String> KEYS = Set.of("type", "columns", "body", "inputs", "buttons", "exit", "template");
+    public static final Set<String> KEYS = Set.of(
+            "type", "columns", "state", "body", "inputs", "buttons", "exit", "template");
+
+    // '%key%', or '{key}' spliced into another. Neither the '{3}' nor the '\p{L}' of a regex is one
+    private static final Pattern PLACEHOLDER = Pattern.compile("%|(?<!\\\\[pP])\\{[A-Za-z_][A-Za-z0-9_]*}");
 
     public DialogConfig {
+        state = frozen(state);
         body = frozen(body);
         inputs = frozen(inputs);
         buttons = frozen(buttons);
@@ -36,9 +38,21 @@ public record DialogConfig(Type type,
         return Collections.unmodifiableMap(new LinkedHashMap<>(map));
     }
 
+    // where a session keeps a state value, as navigation params ('state:<key>:<value>') write it
+    public static String stateAttribute(String key) {
+        return "state-" + key;
+    }
+
+    // 'current' when it is one of the values of 'key', otherwise the first
+    public String state(String key, @Nullable String current) {
+        List<String> values = state.get(key);
+
+        return current != null && values.contains(current) ? current : values.getFirst();
+    }
+
     // A value without placeholders: the same however many times the dialog is shown
     public static boolean literal(String value) {
-        return value.indexOf('%') < 0;
+        return !PLACEHOLDER.matcher(value).find();
     }
 
     // A plain number, written or typed
@@ -63,7 +77,8 @@ public record DialogConfig(Type type,
 
     public enum BodyType {
         TEXT,
-        ITEM
+        ITEM,
+        CANVAS
     }
 
     public enum ControlType {
@@ -74,12 +89,41 @@ public record DialogConfig(Type type,
     }
 
     public enum NumberKind
-    {INTEGER,
+    {
+        INTEGER,
         DOUBLE
     }
 
+    // how a canvas layer's text sits in its box, or around its position when it has none
+    public enum Align {
+        LEFT,
+        CENTER,
+        RIGHT
+    }
+
+    // 'layers' is only filled for a CANVAS
     public record Body(BodyType type,
-                       Tiered tiered) {
+                       Tiered tiered,
+                       Map<String, Layer> layers) {
+        public Body {
+            layers = frozen(layers);
+        }
+
+        // every layer, however deep
+        public Stream<Layer> walk() {
+            return layers.values().stream().flatMap(Layer::walk);
+        }
+    }
+
+    public record Layer(Tiered tiered,
+                        Map<String, Layer> layers) {
+        public Layer {
+            layers = frozen(layers);
+        }
+
+        private Stream<Layer> walk() {
+            return Stream.concat(Stream.of(this), layers.values().stream().flatMap(Layer::walk));
+        }
     }
 
     public record Input(ControlType type,

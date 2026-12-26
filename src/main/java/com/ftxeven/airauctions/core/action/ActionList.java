@@ -1,7 +1,7 @@
 package com.ftxeven.airauctions.core.action;
 
+import com.ftxeven.airauctions.core.config.SectionValues;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.MemoryConfiguration;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -64,7 +64,7 @@ public record ActionList(List<Node> nodes) {
             return null;
         }
 
-        ConfigurationSection block = section(item);
+        ConfigurationSection block = SectionValues.toSection(item);
 
         if (block.isSet("conditions")) {
             return new When(
@@ -75,7 +75,7 @@ public record ActionList(List<Node> nodes) {
 
         if (block.isSet("random")) {
             return new Random(list(block.get("random")).stream()
-                    .map(entry -> branch(section(entry), errors))
+                    .map(entry -> branch(SectionValues.toSection(entry), errors))
                     .toList());
         }
 
@@ -109,12 +109,6 @@ public record ActionList(List<Node> nodes) {
                 .filter(Objects::nonNull)
                 .map(String::valueOf)
                 .toList();
-    }
-
-    private static ConfigurationSection section(@Nullable Object raw) {
-        return raw instanceof ConfigurationSection section
-                ? section
-                : new MemoryConfiguration().createSection("block", raw instanceof Map<?, ?> map ? map : Map.of());
     }
 
     // Types

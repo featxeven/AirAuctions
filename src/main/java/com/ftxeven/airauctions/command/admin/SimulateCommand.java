@@ -4,12 +4,13 @@ import com.ftxeven.airauctions.AirAuctions;
 import com.ftxeven.airauctions.command.Feedback;
 import com.ftxeven.airauctions.core.command.argument.FlagTokens;
 import com.ftxeven.airauctions.service.simulation.SimulationService;
-import com.ftxeven.airauctions.util.Scheduler;
+import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.command.CommandSender;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.logging.Level;
 
 final class SimulateCommand extends Subcommand {
@@ -18,10 +19,23 @@ final class SimulateCommand extends Subcommand {
             .map(mix -> mix.name().toLowerCase(Locale.ROOT))
             .toList();
 
-    private static final List<FlagTokens.Flag> FLAGS = List.of(
-            new FlagTokens.Flag("type", TYPES),
-            FlagTokens.Flag.any("players"),
-            FlagTokens.Flag.any("seed"));
+    private static final FlagTokens.Flag<SimulationService.Mix> TYPE = new FlagTokens.Flag<>(
+            "type",
+            () -> TYPES,
+            value -> Arrays.stream(SimulationService.Mix.values())
+                    .filter(mix -> mix.name().equalsIgnoreCase(value))
+                    .findFirst()
+                    .orElse(null));
+
+    private static final FlagTokens.Flag<Integer> PLAYERS = new FlagTokens.Flag<>("players", List::of, value -> {
+        Integer players = parseNumber(value, Integer::valueOf);
+        return players != null && players >= 2 ? players : null; // a sale needs a seller and a buyer
+    });
+
+    private static final FlagTokens.Flag<Long> SEED =
+            new FlagTokens.Flag<>("seed", List::of, value -> parseNumber(value, Long::valueOf));
+
+    private static final List<FlagTokens.Flag<?>> FLAGS = List.of(TYPE, PLAYERS, SEED);
 
     private static final String GENERATE_USAGE =
             "/%label% %sublabel% generate <amount> [-type:" + String.join("|", TYPES) + "] [-players:N] [-seed:N]";
@@ -191,33 +205,30 @@ final class SimulateCommand extends Subcommand {
             return Optional.empty();
         }
 
-        Optional<Map<String, String>> read = readFlags(args, 2, FLAGS);
+        Integer count = parseNumber(args[1], Integer::valueOf);
 
-        if (read.isEmpty()) {
+        if (count == null || !(FlagTokens.parse(args, 2, FLAGS) instanceof FlagTokens.Result.Parsed(var flags))) {
             return Optional.empty();
         }
 
-        Map<String, String> flags = read.get();
+        SimulationService.Mix mix = flags.get(TYPE);
+        Long seed = flags.get(SEED);
+        Integer players = flags.get(PLAYERS);
 
+        return Optional.of(new SimulationService.GenerateOptions(
+                count,
+                mix != null ? mix : SimulationService.Mix.MIXED,
+                seed != null ? seed : System.nanoTime(),
+                players != null ? players : -1)); // -1 is picked from the amount
+    }
+
+    // null when it isn't a number
+    private static <T> T parseNumber(String value,
+                                     Function<String, T> parser) {
         try {
-            int count = Integer.parseInt(args[1]);
-            SimulationService.Mix mix = flags.containsKey("type")
-                    ? SimulationService.Mix.valueOf(flags.get("type").toUpperCase(Locale.ROOT))
-                    : SimulationService.Mix.MIXED;
-            long seed = flags.containsKey("seed") ? Long.parseLong(flags.get("seed")) : System.nanoTime();
-            int players = -1; // picked from the amount
-
-            if (flags.containsKey("players")) {
-                players = Integer.parseInt(flags.get("players"));
-
-                if (players < 2) {
-                    return Optional.empty(); // a sale needs a seller and a buyer
-                }
-            }
-
-            return Optional.of(new SimulationService.GenerateOptions(count, mix, seed, players));
-        } catch (IllegalArgumentException e) { // also covers bad numbers
-            return Optional.empty();
+            return parser.apply(value);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -238,7 +249,7 @@ final class SimulateCommand extends Subcommand {
 
         return args.length == 2
                 ? List.of("100", "500", "1000", "5000")
-                : suggestFlags(args, 2, FLAGS, flag -> List.of());
+                : FlagTokens.suggest(args, 2, FLAGS);
     }
 
     // Internal types

@@ -1,19 +1,15 @@
 package com.ftxeven.airauctions.core.gui.nav;
 
+import com.ftxeven.airauctions.core.action.ActionArgs;
 import com.ftxeven.airauctions.core.gui.GuiManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
-import com.ftxeven.airauctions.core.gui.action.ActionArgs;
 import com.ftxeven.airauctions.core.gui.action.ActionContext;
-import com.ftxeven.airauctions.util.Placeholders;
+import com.ftxeven.airauctions.core.message.Placeholders;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -98,11 +94,6 @@ public final class Navigation {
     }
 
     // Parsing
-
-    public static Params parse(@Nullable String raw,
-                               ActionContext context) {
-        return parse(raw, context, null);
-    }
 
     // 'valueKey' is a key that carries the answer to a prompt inline
     public static Params parse(@Nullable String raw,

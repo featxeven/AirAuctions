@@ -3,7 +3,8 @@ package com.ftxeven.airauctions.core.gui.render;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import org.bukkit.entity.Player;
-import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 // what a plugin GUI adds on top of what its file configures
 @FunctionalInterface
@@ -18,12 +19,12 @@ public interface DynamicRenderer {
                          GuiSession session) {
     }
 
-    // What a dialog body ITEM with 'source: <name>' shows, drawn the way 'render' draws it. Null when the screen
-    // has nothing by that name
-    default @Nullable RenderEntry entry(Player viewer,
-                                        GuiSession session,
-                                        String source) {
-        return null;
+    // what the list 'name' holds on the page shown, in order. A dialog takes these with 'source: <name>', and
+    // 'render' draws them into slots. Empty when the screen has no list by that name
+    default List<RenderEntry> entries(Player viewer,
+                                      GuiSession session,
+                                      String name) {
+        return List.of();
     }
 
     // whether a 'force-reopen' GUI keeps its window and only has it renamed

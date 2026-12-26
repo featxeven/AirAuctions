@@ -14,7 +14,7 @@ import java.util.logging.Logger;
 // Whether a client can show dialogs
 public final class DialogClientSupport implements Predicate<Player> {
 
-    private static final int FIRST_DIALOG_PROTOCOL = 771;
+    private static final int FIRST_DIALOG_PROTOCOL = 774; // 1.21.11
 
     private final Logger logger;
     private final Set<String> failed = ConcurrentHashMap.newKeySet();
@@ -25,9 +25,7 @@ public final class DialogClientSupport implements Predicate<Player> {
 
     @Override
     public boolean test(Player viewer) {
-        UUID id = viewer.getUniqueId();
-
-        return !isBedrock(id) && protocol(id) >= FIRST_DIALOG_PROTOCOL;
+        return !isBedrock(viewer.getUniqueId()) && protocol(viewer) >= FIRST_DIALOG_PROTOCOL;
     }
 
     private boolean isBedrock(UUID id) {
@@ -57,11 +55,12 @@ public final class DialogClientSupport implements Predicate<Player> {
         }
     }
 
-    private int protocol(UUID id) {
+    private int protocol(Player viewer) {
         Plugin plugin = enabled("ViaVersion");
 
         if (plugin == null) {
-            return Integer.MAX_VALUE;
+            int own = viewer.getProtocolVersion();
+            return own < 0 ? Integer.MAX_VALUE : own;
         }
 
         try {
@@ -71,7 +70,7 @@ public final class DialogClientSupport implements Predicate<Player> {
                     .invoke(null);
             int version = (int) Class.forName("com.viaversion.viaversion.api.ViaAPI", true, loader)
                     .getMethod("getPlayerVersion", UUID.class)
-                    .invoke(api, id);
+                    .invoke(api, viewer.getUniqueId());
 
             return version < 0 ? Integer.MAX_VALUE : version;
         } catch (ReflectiveOperationException | RuntimeException e) {

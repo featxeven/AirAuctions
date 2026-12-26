@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.util;
+package com.ftxeven.airauctions.core.util;
 
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -13,7 +13,7 @@ public final class ItemWithdrawal {
     private ItemWithdrawal() {
     }
 
-    // One item
+    // One item, anywhere in the inventory, armor and offhand included
 
     public static boolean has(Inventory inventory,
                               ItemStack snapshot,
@@ -32,7 +32,7 @@ public final class ItemWithdrawal {
             return false;
         }
 
-        plan.take();
+        plan.commit();
         return true;
     }
 
@@ -66,11 +66,9 @@ public final class ItemWithdrawal {
                                int amount,
                                int preferredSlot) {
             int[] next = claimed.clone();
-            int needed = amount;
-
-            if (preferredSlot >= 0 && preferredSlot < stacks.length) {
-                needed = claim(next, preferredSlot, matches, needed);
-            }
+            int needed = preferredSlot >= 0 && preferredSlot < stacks.length
+                    ? claim(next, preferredSlot, matches, amount)
+                    : amount;
 
             for (int slot = 0; slot < stacks.length && needed > 0; slot++) {
                 needed = claim(next, slot, matches, needed);
@@ -84,21 +82,19 @@ public final class ItemWithdrawal {
             return true;
         }
 
-        public void take() {
+        // removes everything reserved
+        public void commit() {
             for (int slot = 0; slot < claimed.length; slot++) {
                 ItemStack stack = claimed[slot] > 0 ? inventory.getItem(slot) : null;
 
-                if (stack == null) {
-                    continue;
-                }
+                if (stack != null) {
+                    int left = stack.getAmount() - claimed[slot];
 
-                int left = stack.getAmount() - claimed[slot];
+                    if (left > 0) {
+                        stack.setAmount(left);
+                    }
 
-                if (left > 0) {
-                    stack.setAmount(left);
-                    inventory.setItem(slot, stack);
-                } else {
-                    inventory.setItem(slot, null);
+                    inventory.setItem(slot, left > 0 ? stack : null);
                 }
             }
         }
@@ -110,11 +106,11 @@ public final class ItemWithdrawal {
                           int needed) {
             ItemStack stack = stacks[slot];
 
-            if (needed <= 0 || stack == null || stack.getType().isAir() || !matches.test(stack)) {
+            if (needed <= 0 || stack == null || stack.isEmpty() || !matches.test(stack)) {
                 return needed;
             }
 
-            int taken = Math.max(0, Math.min(needed, stack.getAmount() - claims[slot]));
+            int taken = Math.min(needed, stack.getAmount() - claims[slot]);
             claims[slot] += taken;
 
             return needed - taken;

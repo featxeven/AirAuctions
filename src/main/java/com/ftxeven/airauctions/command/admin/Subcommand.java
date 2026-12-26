@@ -2,20 +2,14 @@ package com.ftxeven.airauctions.command.admin;
 
 import com.ftxeven.airauctions.command.Feedback;
 import com.ftxeven.airauctions.core.command.CommandHandler;
-import com.ftxeven.airauctions.core.command.argument.FlagTokens;
 import com.ftxeven.airauctions.core.command.tabcomplete.TabSources;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 // a subcommand of /airauctions: a name, what it takes and what it does
 abstract class Subcommand implements CommandHandler {
@@ -83,30 +77,5 @@ abstract class Subcommand implements CommandHandler {
 
     protected static List<String> onlineNames() {
         return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
-    }
-
-    // the '-key:value' arguments from 'from' on, empty when one is unknown, blank or repeated
-    protected static Optional<Map<String, String>> readFlags(String[] args,
-                                                             int from,
-                                                             List<FlagTokens.Flag> flags) {
-        Map<String, String> values = new HashMap<>();
-
-        for (int i = from; i < args.length; i++) {
-            if (!(FlagTokens.read(args[i], flags) instanceof FlagTokens.Token.Pair pair)
-                    || pair.value().isEmpty()
-                    || values.put(pair.key(), pair.value()) != null) {
-                return Optional.empty();
-            }
-        }
-
-        return Optional.of(values);
-    }
-
-    protected static List<String> suggestFlags(String[] args,
-                                               int from,
-                                               List<FlagTokens.Flag> flags,
-                                               Function<String, List<String>> values) {
-        return FlagTokens.suggestTokens(
-                flags, Arrays.copyOfRange(args, from, args.length - 1), args[args.length - 1], values);
     }
 }

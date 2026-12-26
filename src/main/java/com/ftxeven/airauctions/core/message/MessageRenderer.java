@@ -1,17 +1,14 @@
 package com.ftxeven.airauctions.core.message;
 
 import com.ftxeven.airauctions.core.animation.AnimationManager;
-import com.ftxeven.airauctions.util.Scheduler;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
-import net.kyori.adventure.title.Title;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.List;

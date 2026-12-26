@@ -1,13 +1,11 @@
 package com.ftxeven.airauctions.core.gui.dialog;
 
+import com.ftxeven.airauctions.core.gui.config.Fonts;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
-import com.ftxeven.airauctions.core.gui.config.Schemas.BodyFields;
-import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog.Body;
 import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog.Input;
-import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.core.gui.render.Items;
-import com.ftxeven.airauctions.core.gui.render.Lines;
+import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.message.Messenger;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -29,21 +27,29 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.logging.Logger;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 // the counterpart of Items#build: turns a ResolvedDialog into what the client is sent
 public final class DialogBuilder {
 
+    private static final int MAX_BODY_WIDTH = 1024;
+    private static final int CANVAS_SLACK = 18; // keeps the client from wrapping a canvas line
+
     private final Messenger messenger;
     private final Items items;
-    private final Logger logger;
+    private final CanvasRenderer canvases;
+    private final Consumer<String> warn;
 
     public DialogBuilder(Messenger messenger,
                          Items items,
-                         Logger logger) {
+                         Supplier<Fonts> fonts,
+                         Consumer<String> warn) {
         this.messenger = messenger;
         this.items = items;
-        this.logger = logger;
+        this.canvases = new CanvasRenderer(messenger, items, fonts, warn);
+        this.warn = warn;
     }
 
     @FunctionalInterface
@@ -52,12 +58,16 @@ public final class DialogBuilder {
         // the action of 'button' in 'dialog', or null when a click on it needn't reach the server
         @Nullable DialogAction route(ResolvedDialog dialog,
                                      ResolvedDialog.Button button);
+
+        // 'drawn' with the click of a canvas layer on it. Left alone where canvases only show
+        default Component clickable(Component drawn,
+                                    ResolvedDialog.Layer layer) {
+            return drawn;
+        }
     }
 
-    // Null when the dialog can't be shown as it is: a priority tier hid buttons, and what is left doesn't fit the
-    // dialog's type
+    // Null when the dialog can't be shown as it is: what is left of its buttons doesn't fit its type
     public @Nullable Dialog build(Player viewer,
-                                  DialogSource source,
                                   ResolvedDialog resolved,
                                   ClickRoute route) {
         DialogType type = type(viewer, resolved, route);
@@ -70,11 +80,29 @@ public final class DialogBuilder {
                 .canCloseWithEscape(resolved.canClose())
                 .pause(false)
                 .afterAction(afterAction(resolved.afterAction()))
-                .body(body(viewer, source, resolved))
+                .body(body(viewer, resolved, route))
                 .inputs(inputs(viewer, resolved))
                 .build();
 
         return Dialog.create(factory -> factory.empty().base(base).type(type));
+    }
+
+    // a screen entry's item, as an inventory would draw it
+    static ItemStack stack(Items items,
+                           Player viewer,
+                           ResolvedDialog dialog,
+                           ResolvedDialog.Sourced sourced,
+                           String context) {
+        return items.build(
+                sourced.resolved().props(),
+                viewer,
+                sourced.entry().placeholders(),
+                sourced.resolved().flagResolver(),
+                dialog.trimLore(),
+                context,
+                dialog.openTick(),
+                sourced.entry().baseItem()
+        );
     }
 
     // Type
@@ -93,20 +121,28 @@ public final class DialogBuilder {
                     button(viewer, resolved, shown.get(0), route),
                     button(viewer, resolved, shown.get(1), route))
                     : unavailable(resolved, "needs exactly two buttons", shown.size());
-            case MULTI_ACTION -> shown.isEmpty()
-                    ? unavailable(resolved, "needs at least one button", 0)
-                    : DialogType.multiAction(
-                    buttons(viewer, resolved, shown, route),
-                    resolved.exit() != null ? button(viewer, resolved, resolved.exit(), route) : null,
-                    resolved.columns());
+            case MULTI_ACTION -> {
+                ActionButton exit = resolved.exit() != null
+                        ? button(viewer, resolved, resolved.exit(), route)
+                        : null;
+
+                if (!shown.isEmpty()) {
+                    yield DialogType.multiAction(buttons(viewer, resolved, shown, route), exit, resolved.columns());
+                }
+
+                // empty lists can leave nothing but the way out
+                yield exit != null
+                        ? DialogType.notice(exit)
+                        : unavailable(resolved, "needs at least one button", 0);
+            }
         };
     }
 
     private @Nullable DialogType unavailable(ResolvedDialog resolved,
                                              String need,
                                              int shown) {
-        logger.warning("GUI '" + resolved.guiId() + "' has a " + resolved.type() + " dialog that " + need
-                + " but shows " + shown + " right now (a priority tier hides some), it can't be shown");
+        warn.accept("GUI '" + resolved.guiId() + "' has a " + resolved.type() + " dialog that " + need
+                + " but shows " + shown + " right now ('hidden' or 'repeat' changes the count), it can't be shown");
         return null;
     }
 
@@ -121,55 +157,46 @@ public final class DialogBuilder {
     // Body
 
     private List<DialogBody> body(Player viewer,
-                                  DialogSource source,
-                                  ResolvedDialog resolved) {
+                                  ResolvedDialog resolved,
+                                  ClickRoute route) {
         List<DialogBody> body = new ArrayList<>(resolved.body().size());
 
         for (Body entry : resolved.body()) {
             switch (entry) {
                 case Body.Text text -> {
-                    Component message = lines(viewer, resolved, text.lines(), false);
+                    Component message = lines(viewer, resolved, text.lines(), resolved.display(text.vars()), false);
 
                     if (message != null) {
                         body.add(DialogBody.plainMessage(message, text.width()));
                     }
                 }
-                case Body.Item item -> {
-                    DialogBody built = item(viewer, source, resolved, item);
-
-                    if (built != null) {
-                        body.add(built);
-                    }
-                }
+                case Body.Item item -> body.add(item(viewer, resolved, item));
+                case Body.Canvas canvas -> body.add(DialogBody.plainMessage(
+                        canvases.render(viewer, resolved, canvas, route),
+                        Math.min(MAX_BODY_WIDTH, canvas.width() + CANVAS_SLACK)));
             }
         }
 
         return body;
     }
 
-    // null when the entry takes its item from the screen, and the screen has none right now
-    private @Nullable DialogBody item(Player viewer,
-                                      DialogSource source,
-                                      ResolvedDialog resolved,
-                                      Body.Item entry) {
+    private DialogBody item(Player viewer,
+                            ResolvedDialog resolved,
+                            Body.Item entry) {
         String context = "GUI '" + resolved.guiId() + "', body '" + entry.name() + "'";
-        String name = entry.fields().get(BodyFields.SOURCE);
-        ItemStack sourced = name != null ? sourced(viewer, source, name, resolved.trimLore(), context) : null;
-
-        if (sourced == null && entry.fields().get(ItemFields.MATERIAL) == null) {
-            return null;
-        }
+        ResolvedDialog.Sourced sourced = entry.sourced();
+        Map<String, String> display = resolved.display(entry.vars());
 
         // what the entry writes itself goes on top of what the screen drew
         ItemStack stack = items.build(
                 entry.fields(),
                 viewer,
-                resolved.display(),
-                resolved.flagResolver(),
+                display,
+                sourced != null ? sourced.entry().flags() : resolved.flagResolver(),
                 resolved.trimLore(),
                 context,
                 resolved.openTick(),
-                sourced
+                sourced != null ? stack(items, viewer, resolved, sourced, context) : null
         );
 
         var builder = DialogBody.item(stack)
@@ -179,7 +206,7 @@ public final class DialogBuilder {
                 .height(entry.height());
 
         if (entry.description() != null) {
-            Component description = lines(viewer, resolved, entry.description().lines(), false);
+            Component description = lines(viewer, resolved, entry.description().lines(), display, false);
 
             if (description != null) {
                 builder.description(DialogBody.plainMessage(description, entry.description().width()));
@@ -187,25 +214,6 @@ public final class DialogBuilder {
         }
 
         return builder.build();
-    }
-
-    private @Nullable ItemStack sourced(Player viewer,
-                                        DialogSource source,
-                                        String name,
-                                        boolean trimLore,
-                                        String context) {
-        RenderEntry entry = source.entries().apply(name);
-
-        if (entry == null) {
-            return null;
-        }
-
-        Items.Resolved resolved = items.resolve(
-                entry.template(), viewer, entry.placeholders(), entry.flags(), source.openTick(), entry.baseItem());
-
-        return resolved != null
-                ? items.build(resolved, viewer, entry.placeholders(), trimLore, context, source.openTick(), entry.baseItem())
-                : null;
     }
 
     // Inputs
@@ -307,10 +315,12 @@ public final class DialogBuilder {
                                 ResolvedDialog resolved,
                                 ResolvedDialog.Button button,
                                 ClickRoute route) {
-        var builder = ActionButton.builder(line(viewer, resolved, button.label()))
+        Map<String, String> display = resolved.display(button.vars());
+        var builder = ActionButton.builder(
+                        messenger.renderLine(viewer, button.label(), display, resolved.openTick()))
                 .width(button.width());
 
-        Component tooltip = lines(viewer, resolved, button.tooltip(), resolved.trimLore());
+        Component tooltip = lines(viewer, resolved, button.tooltip(), display, resolved.trimLore());
 
         if (tooltip != null) {
             builder.tooltip(tooltip);
@@ -333,7 +343,7 @@ public final class DialogBuilder {
                 return DialogAction.staticAction(ClickEvent.openUrl(button.url()));
             }
 
-            logger.warning("Button '" + button.name() + "' in GUI '" + resolved.guiId() + "' has a 'url' that isn't "
+            warn.accept("Button '" + button.name() + "' in GUI '" + resolved.guiId() + "' has a 'url' that isn't "
                     + "an http or https link, ignoring it");
             return null;
         }
@@ -372,17 +382,12 @@ public final class DialogBuilder {
     private @Nullable Component lines(Player viewer,
                                       ResolvedDialog resolved,
                                       List<String> lines,
+                                      Map<String, String> placeholders,
                                       boolean trim) {
-        List<String> expanded = Lines.expand(viewer, lines, resolved.display());
-        List<String> shown = trim ? Lines.trim(expanded) : expanded;
+        List<Component> shown = Lines.expand(viewer, lines, placeholders, trim).stream()
+                .map(text -> messenger.render(text, resolved.openTick()))
+                .toList();
 
-        if (shown.isEmpty()) {
-            return null;
-        }
-
-        return Component.join(
-                JoinConfiguration.newlines(),
-                shown.stream().map(text -> line(viewer, resolved, text)).toList()
-        );
+        return shown.isEmpty() ? null : Component.join(JoinConfiguration.newlines(), shown);
     }
 }
