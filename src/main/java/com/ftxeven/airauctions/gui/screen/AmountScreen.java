@@ -2,7 +2,7 @@ package com.ftxeven.airauctions.gui.screen;
 
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.action.AmountAction;
 import com.ftxeven.airauctions.model.Listing;
@@ -18,7 +18,7 @@ public abstract class AmountScreen<L extends Listing> extends ListingScreen {
 
     private final Class<L> type;
 
-    private AmountScreen(ListingGuiManager guis, Class<L> type) {
+    private AmountScreen(PluginGuiManager guis, Class<L> type) {
         super(guis);
         this.type = type;
     }
@@ -79,7 +79,7 @@ public abstract class AmountScreen<L extends Listing> extends ListingScreen {
     // confirm/buy_amount
     public static final class Buy extends AmountScreen<Listing.Auction> {
 
-        public Buy(ListingGuiManager guis) {
+        public Buy(PluginGuiManager guis) {
             super(guis, Listing.Auction.class);
         }
 
@@ -135,7 +135,7 @@ public abstract class AmountScreen<L extends Listing> extends ListingScreen {
     // confirm/place_bid
     public static final class Offer extends AmountScreen<Listing.Bid> {
 
-        public Offer(ListingGuiManager guis) {
+        public Offer(PluginGuiManager guis) {
             super(guis, Listing.Bid.class);
         }
 

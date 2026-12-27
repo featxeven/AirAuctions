@@ -2,9 +2,13 @@ package com.ftxeven.airauctions.core.gui.dialog;
 
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
 import com.ftxeven.airauctions.core.condition.ExprEvaluator;
-import com.ftxeven.airauctions.core.gui.config.*;
+import com.ftxeven.airauctions.core.gui.config.DialogConfig;
+import com.ftxeven.airauctions.core.gui.config.DialogConfig.Grid;
+import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig.ClickType;
+import com.ftxeven.airauctions.core.gui.config.Props;
 import com.ftxeven.airauctions.core.gui.config.Schemas.*;
+import com.ftxeven.airauctions.core.gui.config.Tiered;
 import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.core.gui.render.Items;
 import com.ftxeven.airauctions.core.message.Lines;
@@ -33,7 +37,6 @@ public final class DialogResolver {
     private static final int DEFAULT_MAX_LENGTH = 32;
     private static final int SLIDER_DECIMALS = 2;
     private static final int MAX_CANVAS_WIDTH = 1006;
-    private static final int MAX_COPIES = 1000; // of one element, and of layers on one canvas
 
     private final ConditionEvaluator conditions;
     private final Items items;
@@ -58,13 +61,7 @@ public final class DialogResolver {
                 .flatMap(Function.identity())
                 .map(Tiered::base)
                 .filter(props -> list.equals(props.get(BodyFields.SOURCE)))
-                .mapToInt(props -> {
-                    Grid grid = Grid.of(props.get(BodyFields.REPEAT, List.of()).stream()
-                            .map(value -> (int) Math.round(ExprEvaluator.calculate(value)))
-                            .toList());
-
-                    return grid != null ? grid.size() : 1;
-                })
+                .mapToInt(props -> DialogConfig.copies(props.get(BodyFields.REPEAT)))
                 .max()
                 .orElse(0);
     }
@@ -197,10 +194,7 @@ public final class DialogResolver {
                 column = i % grid.columns();
                 row = i / grid.columns();
                 id += "_" + i;
-
-                count(vars, "index", i + 1);
-                count(vars, "column", column + 1);
-                count(vars, "row", row + 1);
+                grid.count(vars, i);
             }
 
             Scope scope = pass.scope().and(vars);
@@ -227,7 +221,7 @@ public final class DialogResolver {
                 ResolvedDialog.Sourced about = sourced != null ? sourced : parent.about();
                 Spot spot = new Spot(id, name, parent.x(), parent.y(), vars, about);
 
-                copies.add(new Copy(spot, column, row, scope, props, sourced));
+                copies.add(new Copy(spot, i, column, row, scope, props, sourced));
             }
         }
 
@@ -250,17 +244,6 @@ public final class DialogResolver {
                 pass.source().openTick(), entry.baseItem());
 
         return resolved != null ? new ResolvedDialog.Sourced(entry, resolved) : null;
-    }
-
-    // a copy's '%index%', '%column%' or '%row%'. What a repeat around it set moves to '%parent_<name>%', and so on out
-    private static void count(Map<String, String> vars,
-                              String name,
-                              int number) {
-        String pushed = String.valueOf(number);
-
-        for (String key = name; pushed != null; key = "parent_" + key) {
-            pushed = vars.put(key, pushed);
-        }
     }
 
     // Body
@@ -329,50 +312,50 @@ public final class DialogResolver {
         }
 
         List<ResolvedDialog.Layer> painted = new ArrayList<>();
-        paint(body.layers(), copy.spot(), pass, painted);
+        paint(body.layers(), copy.spot(), 0, pass, painted);
 
         return new ResolvedDialog.Body.Canvas(
-                name, size.get(0), size.get(1), copy.props().get(BodyFields.FONT, Fonts.DEFAULT), painted);
+                name, size.get(0), size.get(1), copy.props().get(BodyFields.FONT, PackFonts.DEFAULT), painted);
     }
 
-    // adds every copy of the layers to the canvas, each before what is inside it
+    // adds every copy of the layers to the canvas, each before what is inside it. 'body' is the body under the canvas
+    // that the first real item among them takes, whether it shows or not
     private void paint(Map<String, DialogConfig.Layer> layers,
                        Spot parent,
+                       int body,
                        Pass pass,
                        List<ResolvedDialog.Layer> painted) {
         int number = 0;
 
         for (Map.Entry<String, DialogConfig.Layer> entry : layers.entrySet()) {
             DialogConfig.Layer layer = entry.getValue();
+            int each = layer.itemsPerCopy();
 
             for (Copy copy : copies(layer.tiered(), parent.child(number++, entry.getKey()), pass)) {
-                if (painted.size() >= MAX_COPIES) {
+                if (painted.size() >= DialogConfig.MAX_COPIES) {
                     warn.accept("'" + copy.spot().name() + "' in GUI '" + pass.source().guiId()
-                            + "' takes its canvas past " + MAX_COPIES + " layers, the rest aren't drawn");
+                            + "' takes its canvas past " + DialogConfig.MAX_COPIES + " layers, the rest aren't drawn");
                     return;
                 }
 
-                paintCopy(layer, copy, pass, painted);
+                paintCopy(layer, copy, body + copy.index() * each, pass, painted);
             }
+
+            body += layer.copies() * each;
         }
     }
 
     private void paintCopy(DialogConfig.Layer layer,
                            Copy copy,
+                           int body,
                            Pass pass,
                            List<ResolvedDialog.Layer> painted) {
         Props props = copy.props();
         Spot spot = copy.spot();
-        List<Integer> at = copy.scope().numbers(props.get(LayerFields.AT));
-        List<Integer> size = copy.scope().numbers(props.get(BodyFields.SIZE));
-        List<Integer> gap = copy.scope().numbers(props.get(LayerFields.GAP));
+        Cell cell = Cell.of(props, copy.scope()::numbers);
 
-        int width = size.size() == 2 ? size.get(0) : 0;
-        int height = size.size() == 2 ? size.get(1) : 0;
-        int gapX = gap.isEmpty() ? 0 : gap.getFirst();
-        int gapY = gap.size() < 2 ? gapX : gap.get(1);
-        int x = spot.x() + (at.size() == 2 ? at.get(0) : 0) + copy.column() * (width + gapX);
-        int y = spot.y() + (at.size() == 2 ? at.get(1) : 0) + copy.row() * (height + gapY);
+        int x = spot.x() + cell.left(copy.column());
+        int y = spot.y() + cell.top(copy.row());
 
         Function<String, String> flags = copy.flags(pass.source().flagResolver());
         Items.Resolved drawn = copy.sourced() != null ? copy.sourced().resolved() : null;
@@ -382,8 +365,9 @@ public final class DialogResolver {
                 spot.name(),
                 x,
                 y,
-                width,
-                height,
+                cell.width(),
+                cell.height(),
+                LayerFields.drawsItem(props) ? new ResolvedDialog.Icon(props, body) : null,
                 props.get(LayerFields.GLYPH),
                 Lines.gate(props.get(BodyFields.TEXT, List.of()), flags),
                 props.get(LayerFields.ALIGN, DialogConfig.Align.LEFT),
@@ -397,7 +381,7 @@ public final class DialogResolver {
                 spot.about()
         ));
 
-        paint(layer.layers(), spot.at(x, y), pass, painted);
+        paint(layer.layers(), spot.at(x, y), body + (layer.drawsItem() ? 1 : 0), pass, painted);
     }
 
     // Buttons
@@ -686,22 +670,37 @@ public final class DialogResolver {
     ) {
     }
 
-    private record Grid(int columns,
-                        int rows) {
+    // a layer's box as written, and where the copies of its 'repeat' put it
+    record Cell(int x,
+                int y,
+                int width,
+                int height,
+                int gapX,
+                int gapY) {
 
-        // null when the element isn't repeated
-        private static @Nullable Grid of(List<Integer> repeat) {
-            if (repeat.isEmpty()) {
-                return null;
-            }
+        // 'numbers' reads the fields of 'shape'
+        static Cell of(Props shape,
+                       Function<List<String>, List<Integer>> numbers) {
+            List<Integer> at = numbers.apply(shape.get(LayerFields.AT));
+            List<Integer> size = numbers.apply(shape.get(BodyFields.SIZE));
+            List<Integer> gap = numbers.apply(shape.get(LayerFields.GAP));
+            int gapX = gap.isEmpty() ? 0 : gap.getFirst();
 
-            return new Grid(
-                    Math.clamp(repeat.getFirst(), 0, MAX_COPIES),
-                    repeat.size() < 2 ? 1 : Math.clamp(repeat.get(1), 0, MAX_COPIES));
+            return new Cell(
+                    at.size() == 2 ? at.get(0) : 0,
+                    at.size() == 2 ? at.get(1) : 0,
+                    size.size() == 2 ? size.get(0) : 0,
+                    size.size() == 2 ? size.get(1) : 0,
+                    gapX,
+                    gap.size() < 2 ? gapX : gap.get(1));
         }
 
-        private int size() {
-            return Math.min(columns * rows, MAX_COPIES);
+        int left(int column) {
+            return x + column * (width + gapX);
+        }
+
+        int top(int row) {
+            return y + row * (height + gapY);
         }
     }
 
@@ -738,8 +737,10 @@ public final class DialogResolver {
         }
     }
 
-    // one copy of an element, settled. 'sourced' is the entry its own 'source' took
+    // one copy of an element, settled. 'index' is its number among all copies, shown or not, and 'sourced' the entry
+    // its own 'source' took
     private record Copy(Spot spot,
+                        int index,
                         int column,
                         int row,
                         Scope scope,
@@ -801,7 +802,8 @@ public final class DialogResolver {
                 return null;
             }
 
-            double value = ExprEvaluator.calculate(apply(raw));
+            // counters are filled the way the pack writer fills them, so both agree on where a copy is
+            double value = ExprEvaluator.calculate(apply(DialogConfig.fill(raw, placeholders)));
             return Double.isFinite(value) ? value : null;
         }
 

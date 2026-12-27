@@ -1,6 +1,6 @@
 package com.ftxeven.airauctions;
 
-import com.ftxeven.airauctions.api.papi.AirAuctionsExpansion;
+import com.ftxeven.airauctions.hook.papi.AirAuctionsExpansion;
 import com.ftxeven.airauctions.command.CommandManager;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.animation.AnimationManager;
@@ -11,7 +11,7 @@ import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.database.DatabaseManager;
 import com.ftxeven.airauctions.database.cache.CacheManager;
 import com.ftxeven.airauctions.economy.EconomyRegistry;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.listener.GuiListener;
 import com.ftxeven.airauctions.listener.PlayerListener;
 import com.ftxeven.airauctions.service.ServiceManager;
@@ -30,7 +30,7 @@ public final class AirAuctions extends JavaPlugin {
     private AnimationManager animations;
     private Messenger messenger;
     private ServiceManager services;
-    private ListingGuiManager guis;
+    private PluginGuiManager guis;
     private CommandManager commands;
     private AirAuctionsExpansion placeholders;
     private Metrics metrics;
@@ -65,7 +65,7 @@ public final class AirAuctions extends JavaPlugin {
         services = new ServiceManager(this);
         services.load();
 
-        guis = ListingGuiManager.create(this, messenger, configs, hooks, services, animations);
+        guis = PluginGuiManager.create(this, messenger, configs, hooks, services, animations);
 
         if (guis == null) {
             getLogger().severe("One or more GUI files failed to load, disabling plugin");
@@ -137,7 +137,7 @@ public final class AirAuctions extends JavaPlugin {
 
     public GuiManager guis() { return guis.guis(); }
 
-    public ListingGuiManager listingGuis() { return guis; }
+    public PluginGuiManager listingGuis() { return guis; }
 
     public CommandManager commands() { return commands; }
 

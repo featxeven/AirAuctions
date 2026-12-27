@@ -11,10 +11,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
 
-// Whether a client can show dialogs
+// What a client can show of a dialog
 public final class DialogClientSupport implements Predicate<Player> {
 
-    private static final int FIRST_DIALOG_PROTOCOL = 774; // 1.21.11
+    private static final int FIRST_DIALOG_PROTOCOL = 775; // 26.1, the first that can move an item onto a canvas
 
     private final Logger logger;
     private final Set<String> failed = ConcurrentHashMap.newKeySet();
@@ -23,6 +23,7 @@ public final class DialogClientSupport implements Predicate<Player> {
         this.logger = logger;
     }
 
+    // whether the client can show dialogs
     @Override
     public boolean test(Player viewer) {
         return !isBedrock(viewer.getUniqueId()) && protocol(viewer) >= FIRST_DIALOG_PROTOCOL;

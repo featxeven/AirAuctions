@@ -5,9 +5,9 @@ import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.action.ActionContext;
 import com.ftxeven.airauctions.core.gui.action.CyclerAction;
 import com.ftxeven.airauctions.model.ListingDraft;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
-import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.gui.render.GuiOptions;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -20,12 +20,12 @@ final class CyclerActions {
     private CyclerActions() {
     }
 
-    static ActionHandler<ActionContext> filter(ListingGuiManager guis) {
+    static ActionHandler<ActionContext> filter(PluginGuiManager guis) {
         return new CyclerAction("filter") {
             @Override
             protected @Nullable String attributeFor(String dimension) {
                 String key = dimension.toLowerCase(Locale.ROOT);
-                return ListingOptions.FILTERS.contains(key) ? SessionKeys.filter(key) : null;
+                return GuiOptions.FILTERS.contains(key) ? SessionKeys.filter(key) : null;
             }
 
             @Override
@@ -38,20 +38,20 @@ final class CyclerActions {
 
                 // a new listing needs one real economy, so "all" isn't offered there
                 if (key.equals("economy") && session.attribute(SessionKeys.DRAFT, ListingDraft.class) != null) {
-                    return List.copyOf(ListingOptions.economy(guis.configs(), false).keySet());
+                    return List.copyOf(GuiOptions.economy(guis.configs(), false).keySet());
                 }
 
-                return List.copyOf(ListingOptions.filters(guis.configs(), key).keySet());
+                return List.copyOf(GuiOptions.filters(guis.configs(), key).keySet());
             }
         };
     }
 
-    static ActionHandler<ActionContext> sort(ListingGuiManager guis) {
+    static ActionHandler<ActionContext> sort(PluginGuiManager guis) {
         return new CyclerAction("sort") {
             @Override
             protected @Nullable String attributeFor(String dimension) {
                 String key = dimension.toLowerCase(Locale.ROOT);
-                return ListingOptions.isSortDimension(key) ? SessionKeys.sort(key) : null;
+                return GuiOptions.isSortDimension(key) ? SessionKeys.sort(key) : null;
             }
 
             @Override
@@ -64,7 +64,7 @@ final class CyclerActions {
                     return null;
                 }
 
-                return List.copyOf(ListingOptions.sorts(guis.configs(), key).keySet());
+                return List.copyOf(GuiOptions.sorts(guis.configs(), key).keySet());
             }
         };
     }

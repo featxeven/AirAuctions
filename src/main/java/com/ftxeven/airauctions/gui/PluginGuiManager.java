@@ -10,8 +10,8 @@ import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.gui.action.ListingActions;
 import com.ftxeven.airauctions.gui.config.LayoutConfig;
 import com.ftxeven.airauctions.gui.config.Layouts;
-import com.ftxeven.airauctions.gui.render.ListingFlags;
-import com.ftxeven.airauctions.gui.render.ListingPlaceholders;
+import com.ftxeven.airauctions.gui.render.GuiFlags;
+import com.ftxeven.airauctions.gui.render.GuiPlaceholders;
 import com.ftxeven.airauctions.gui.render.PlayerHeadResolver;
 import com.ftxeven.airauctions.gui.screen.AmountScreen;
 import com.ftxeven.airauctions.gui.screen.BrowseScreen;
@@ -29,35 +29,35 @@ import org.jetbrains.annotations.Nullable;
 import java.time.Duration;
 import java.util.Map;
 
-public final class ListingGuiManager {
+public final class PluginGuiManager {
 
     private final GuiManager guis;
     private final ServiceManager services;
     private final ConfigManager configs;
     private final Messenger messenger;
     private final Layouts layouts;
-    private final ListingPlaceholders placeholders;
-    private final ListingFlags flags;
+    private final GuiPlaceholders placeholders;
+    private final GuiFlags flags;
 
-    private ListingGuiManager(GuiManager guis,
-                              ServiceManager services,
-                              ConfigManager configs,
-                              Messenger messenger) {
+    private PluginGuiManager(GuiManager guis,
+                             ServiceManager services,
+                             ConfigManager configs,
+                             Messenger messenger) {
         this.guis = guis;
         this.services = services;
         this.configs = configs;
         this.messenger = messenger;
         this.layouts = new Layouts(guis);
-        this.placeholders = new ListingPlaceholders(configs, services);
-        this.flags = new ListingFlags(this);
+        this.placeholders = new GuiPlaceholders(configs, services);
+        this.flags = new GuiFlags(this);
     }
 
-    public static @Nullable ListingGuiManager create(JavaPlugin plugin,
-                                                     Messenger messenger,
-                                                     ConfigManager configs,
-                                                     HookRegistry hooks,
-                                                     ServiceManager services,
-                                                     AnimationManager animations) {
+    public static @Nullable PluginGuiManager create(JavaPlugin plugin,
+                                                    Messenger messenger,
+                                                    ConfigManager configs,
+                                                    HookRegistry hooks,
+                                                    ServiceManager services,
+                                                    AnimationManager animations) {
         // GUI actions only ask who is online ('to:<name|@a>'), which never sends a command message
         Targets targets = new Targets(
                 name -> services.players().findByName(name)
@@ -83,7 +83,7 @@ public final class ListingGuiManager {
         guis.onStaleClick((viewer, session) ->
                 services.notices().send(viewer, Denial.UNAVAILABLE, session.placeholders()));
 
-        ListingGuiManager manager = new ListingGuiManager(guis, services, configs, messenger);
+        PluginGuiManager manager = new PluginGuiManager(guis, services, configs, messenger);
 
         manager.layouts.load();
         ListingActions.register(manager);
@@ -147,11 +147,11 @@ public final class ListingGuiManager {
         return layouts;
     }
 
-    public ListingFlags flags() {
+    public GuiFlags flags() {
         return flags;
     }
 
-    public ListingPlaceholders placeholders() {
+    public GuiPlaceholders placeholders() {
         return placeholders;
     }
 

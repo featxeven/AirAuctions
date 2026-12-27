@@ -21,13 +21,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
-public final class ListingPlaceholders {
+public final class GuiPlaceholders {
 
     private final ConfigManager configs;
     private final ServiceManager services;
 
-    public ListingPlaceholders(ConfigManager configs,
-                               ServiceManager services) {
+    public GuiPlaceholders(ConfigManager configs,
+                           ServiceManager services) {
         this.configs = configs;
         this.services = services;
     }

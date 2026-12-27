@@ -8,7 +8,7 @@ import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.gui.SessionKeys;
-import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.gui.render.GuiOptions;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -134,12 +134,12 @@ final class OpenCommand extends Subcommand {
     }
 
     private List<String> filterIds(String dimension) {
-        return List.copyOf(ListingOptions.filters(plugin.configs(), dimension).keySet());
+        return List.copyOf(GuiOptions.filters(plugin.configs(), dimension).keySet());
     }
 
     private List<String> sortIds() {
         return SORTS.stream()
-                .flatMap(dimension -> ListingOptions.sorts(plugin.configs(), dimension).keySet().stream())
+                .flatMap(dimension -> GuiOptions.sorts(plugin.configs(), dimension).keySet().stream())
                 .distinct()
                 .toList();
     }

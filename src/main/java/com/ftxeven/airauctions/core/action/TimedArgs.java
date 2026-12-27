@@ -49,13 +49,13 @@ public record TimedArgs(String text,
         return Double.isFinite(value) ? value : fallback;
     }
 
-    // a time in ticks, from the unit the run writes it in
+    // a time, written in ticks
     public String ticks(String name,
                         ActionScope scope) {
-        double value = scope.ticksPerUnit() == 1 ? Double.NaN : number(name, scope, Double.NaN);
+        double value = number(name, scope, Double.NaN);
 
         return Double.isNaN(value)
                 ? get(name, "")
-                : String.valueOf(Math.round(value * scope.ticksPerUnit()));
+                : String.valueOf(Math.round(value));
     }
 }

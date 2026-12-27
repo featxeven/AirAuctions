@@ -1,6 +1,5 @@
 package com.ftxeven.airauctions.core.action;
 
-import com.ftxeven.airauctions.core.command.argument.DurationUnits;
 import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.message.Messenger.Message;
@@ -14,7 +13,6 @@ import java.util.function.Function;
 import java.util.logging.Logger;
 
 // a run on behalf of a command sender, outside any GUI. Filled before it runs, then only read.
-// Title and boss bar times are written in seconds
 public final class SenderScope implements ActionScope {
 
     // what only some runs have, such as a command's args
@@ -197,10 +195,5 @@ public final class SenderScope implements ActionScope {
     @Override
     public String slot() {
         return slot;
-    }
-
-    @Override
-    public int ticksPerUnit() {
-        return (int) DurationUnits.TICKS_PER_SECOND;
     }
 }

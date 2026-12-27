@@ -79,6 +79,7 @@ public final class CommonActions {
     }
 
     // [bossbar] text  OR  [bossbar] 'text' <duration:#> <color:X> <overlay:X> <progress:#> <countdown:BOOL>
+    // 'duration' is in ticks wherever it runs
     private static void bossBar(ActionScope context,
                                 String args) {
         TimedArgs timed = TimedArgs.read(args);
@@ -164,11 +165,6 @@ public final class CommonActions {
         @Override
         public String expand(String text) {
             return of.expand(text);
-        }
-
-        @Override
-        public int ticksPerUnit() {
-            return of.ticksPerUnit();
         }
 
         @Override

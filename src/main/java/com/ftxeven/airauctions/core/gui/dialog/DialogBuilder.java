@@ -1,6 +1,5 @@
 package com.ftxeven.airauctions.core.gui.dialog;
 
-import com.ftxeven.airauctions.core.gui.config.Fonts;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog.Body;
 import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog.Input;
@@ -29,13 +28,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 // the counterpart of Items#build: turns a ResolvedDialog into what the client is sent
 public final class DialogBuilder {
-
-    private static final int MAX_BODY_WIDTH = 1024;
-    private static final int CANVAS_SLACK = 18; // keeps the client from wrapping a canvas line
 
     private final Messenger messenger;
     private final Items items;
@@ -44,11 +39,11 @@ public final class DialogBuilder {
 
     public DialogBuilder(Messenger messenger,
                          Items items,
-                         Supplier<Fonts> fonts,
+                         CanvasPack canvasPack,
                          Consumer<String> warn) {
         this.messenger = messenger;
         this.items = items;
-        this.canvases = new CanvasRenderer(messenger, items, fonts, warn);
+        this.canvases = new CanvasRenderer(messenger, items, canvasPack, warn);
         this.warn = warn;
     }
 
@@ -171,9 +166,7 @@ public final class DialogBuilder {
                     }
                 }
                 case Body.Item item -> body.add(item(viewer, resolved, item));
-                case Body.Canvas canvas -> body.add(DialogBody.plainMessage(
-                        canvases.render(viewer, resolved, canvas, route),
-                        Math.min(MAX_BODY_WIDTH, canvas.width() + CANVAS_SLACK)));
+                case Body.Canvas canvas -> body.addAll(canvases.render(viewer, resolved, canvas, route));
             }
         }
 

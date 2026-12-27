@@ -4,7 +4,7 @@ import com.ftxeven.airauctions.core.action.ActionHandler;
 import com.ftxeven.airauctions.core.gui.action.ActionContext;
 import com.ftxeven.airauctions.core.message.Placeholders;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.service.Denial;
@@ -34,7 +34,7 @@ public final class AmountAction implements ActionHandler<ActionContext> {
                          DoubleConsumer step,
                          BiConsumer<Player, String> typed) {
 
-        public static Editor money(ListingGuiManager guis,
+        public static Editor money(PluginGuiManager guis,
                                    String prompt,
                                    DoubleSupplier current,
                                    DoubleConsumer apply,
@@ -55,7 +55,7 @@ public final class AmountAction implements ActionHandler<ActionContext> {
                     });
         }
 
-        public static Editor quantity(ListingGuiManager guis,
+        public static Editor quantity(PluginGuiManager guis,
                                       IntSupplier current,
                                       IntConsumer apply,
                                       IntSupplier max,
@@ -76,7 +76,7 @@ public final class AmountAction implements ActionHandler<ActionContext> {
                     });
         }
 
-        public static Editor directBid(ListingGuiManager guis, Supplier<Listing.Bid> bid) {
+        public static Editor directBid(PluginGuiManager guis, Supplier<Listing.Bid> bid) {
             return new Editor(
                     "bid",
                     () -> bid.get() != null,
@@ -85,7 +85,7 @@ public final class AmountAction implements ActionHandler<ActionContext> {
                     (viewer, raw) -> placeTyped(guis, viewer, bid.get(), raw));
         }
 
-        private static void placeTyped(ListingGuiManager guis,
+        private static void placeTyped(PluginGuiManager guis,
                                        Player viewer,
                                        Listing.@Nullable Bid bid,
                                        String raw) {

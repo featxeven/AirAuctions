@@ -2,6 +2,8 @@ package com.ftxeven.airauctions.core.gui.render;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -18,6 +20,8 @@ import java.util.function.Consumer;
 
 public final class MaterialResolver {
 
+    private static final String HEAD_PREFIX = "head-";
+
     private final HookResolver hooks;
     private final HeadResolver heads;
     private final Consumer<String> warn;
@@ -30,10 +34,15 @@ public final class MaterialResolver {
         this.warn = warn;
     }
 
+    // whether a 'material' asks for a player head
+    public static boolean isHead(String material) {
+        return material.regionMatches(true, 0, HEAD_PREFIX, 0, HEAD_PREFIX.length());
+    }
+
     public @Nullable ItemStack resolve(String value,
                                        String context) {
-        if (value.regionMatches(true, 0, "head-", 0, 5)) {
-            return resolveHead(value.substring(5));
+        if (isHead(value)) {
+            return resolveHead(value.substring(HEAD_PREFIX.length()));
         }
 
         ItemStack hookItem = resolveHookItem(value);
@@ -50,6 +59,18 @@ public final class MaterialResolver {
         }
 
         return new ItemStack(material);
+    }
+
+    // the item definition a 'material' is drawn with, null when it names nothing. Every head shares one
+    public @Nullable Key model(String material,
+                               String context) {
+        if (isHead(material)) {
+            return Material.PLAYER_HEAD.getKey();
+        }
+
+        ItemStack stack = resolve(material, context);
+
+        return stack != null ? stack.getData(DataComponentTypes.ITEM_MODEL) : null;
     }
 
     public @Nullable Integer resolveCustomModelData(String value,

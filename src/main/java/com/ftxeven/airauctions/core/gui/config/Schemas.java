@@ -10,6 +10,7 @@ import com.ftxeven.airauctions.core.gui.config.Props.Schema;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.airauctions.core.gui.load.ConfigReader;
 import com.ftxeven.airauctions.core.gui.load.Sections;
+import com.ftxeven.airauctions.core.gui.render.MaterialResolver;
 import net.kyori.adventure.key.Key;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
@@ -208,15 +209,17 @@ public final class Schemas {
         }
     }
 
-    // one layer of a CANVAS. What it shares with body entries and buttons is declared there
+    // one layer of a CANVAS. What it shares with body entries, buttons and items is declared there
     public static final class LayerFields {
 
         public static final Field<List<String>> AT = Field.numbers("at", 2, 2);
-        // the character(s) of an image in the resource pack's font, as wide as 'size' says
+        // the character(s) of an image in the layer's font
         public static final Field<String> GLYPH = Field.alias("glyph");
         public static final Field<DialogConfig.Align> ALIGN = Field.custom("align", (reader, sec, key, label) ->
                 reader.sections().enumOr(sec, key, DialogConfig.Align.class, DialogConfig.Align.LEFT, key, label));
         public static final Field<List<String>> GAP = Field.numbers("gap", 1, 2);
+        // draws the item of the entry the layer is about ('source' on it or around it), its own item keys on top
+        public static final Field<Boolean> SOURCE_ITEM = Field.bool("source-item");
 
         public static final Schema SCHEMA = new Schema(List.of(
                 AT,
@@ -227,15 +230,43 @@ public final class Schemas {
                 BodyFields.FONT,
                 BodyFields.REPEAT,
                 GAP,
+                SOURCE_ITEM,
                 BodyFields.SOURCE,
                 ButtonFields.TOOLTIP,
                 ButtonFields.ACTIONS,
                 ButtonFields.COOLDOWN,
                 ButtonFields.COOLDOWN_MESSAGE,
                 ButtonFields.HIDDEN
-        ), Set.of("template", "priority", "layers"));
+        ), Set.of("template", "priority", "layers"))
+                .plus(ItemFields.APPEARANCE.fields().toArray(Field<?>[]::new));
 
         private LayerFields() {
+        }
+
+        // whether the layer shows a real item
+        public static boolean drawsItem(Props props) {
+            return props.is(SOURCE_ITEM)
+                    || props.get(ItemFields.MATERIAL) != null
+                    || props.get(ItemFields.ITEM_MODEL) != null;
+        }
+
+        // whether the item has a name or lore of its own, which makes the layer answer the mouse
+        public static boolean describesItem(Props props) {
+            return drawsItem(props) && !props.is(ItemFields.HIDE_TOOLTIP)
+                    && (props.get(ItemFields.DISPLAY_NAME) != null || props.get(ItemFields.LORE) != null);
+        }
+
+        // whether 'item-model' or 'material' say on load what the item looks like. Every head shares one model
+        public static boolean namesModel(Props props) {
+            String model = props.get(ItemFields.ITEM_MODEL);
+
+            if (model != null) {
+                return DialogConfig.literal(model);
+            }
+
+            String material = props.get(ItemFields.MATERIAL);
+
+            return material != null && (MaterialResolver.isHead(material) || DialogConfig.literal(material));
         }
     }
 

@@ -2,9 +2,9 @@ package com.ftxeven.airauctions.gui.screen;
 
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.database.query.ListingQuery;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
-import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.gui.render.GuiOptions;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.service.listing.workflow.ReclaimService;
@@ -13,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 public final class ConfirmScreen extends ListingScreen {
 
-    public ConfirmScreen(ListingGuiManager guis) {
+    public ConfirmScreen(PluginGuiManager guis) {
         super(guis);
     }
 
@@ -31,7 +31,7 @@ public final class ConfirmScreen extends ListingScreen {
 
         session.flagResolver(guis.flags().forBulkReclaim(viewer, kind, query != null
                 ? query
-                : ListingOptions.reclaimQuery(viewer.getUniqueId(), kind, null)));
+                : GuiOptions.reclaimQuery(viewer.getUniqueId(), kind, null)));
     }
 
     @Override

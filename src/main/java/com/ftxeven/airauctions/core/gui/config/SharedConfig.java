@@ -8,14 +8,14 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 
-// Everything guis/shared.yml, guis/.templates/ and guis/.fonts/ share across GUIs
+// Everything guis/shared.yml and guis/.templates/ share across GUIs
 public record SharedConfig(GuiSettings defaults,
                            Map<String, String> aliases,
                            Map<TemplateKind, Map<String, ConfigurationSection>> templates,
-                           Fonts fonts
+                           Pack pack
 ) {
-    // for config that stands on its own, without the aliases, templates and fonts GUIs share
-    public static final SharedConfig EMPTY = new SharedConfig(GuiSettings.DEFAULT, Map.of(), Map.of(), Fonts.NONE);
+    // for config that stands on its own, without the aliases and templates GUIs share
+    public static final SharedConfig EMPTY = new SharedConfig(GuiSettings.DEFAULT, Map.of(), Map.of(), Pack.DEFAULT);
 
     public SharedConfig {
         aliases = Map.copyOf(aliases);
@@ -25,6 +25,15 @@ public record SharedConfig(GuiSettings defaults,
             copy.put(kind, Map.copyOf(templates.getOrDefault(kind, Map.of())));
         }
         templates = Collections.unmodifiableMap(copy);
+    }
+
+    // 'pack' of shared.yml: where canvas resources are read from and written to, and what they are called
+    public record Pack(String assets,
+                       String output,
+                       String namespace,
+                       String path) {
+
+        public static final Pack DEFAULT = new Pack(".pack/assets", ".pack/output", "airauctions", "canvas");
     }
 
     public enum TemplateKind {

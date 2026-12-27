@@ -2,7 +2,7 @@ package com.ftxeven.airauctions.gui.render;
 
 import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.gui.GuiIds;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingDraft;
@@ -24,12 +24,12 @@ import java.util.function.Function;
 import java.util.function.IntSupplier;
 
 // The '=has:', '=is:' and '=can:' flags used in lore and actions
-public final class ListingFlags {
+public final class GuiFlags {
 
-    private final ListingGuiManager guis;
+    private final PluginGuiManager guis;
     private final ServiceManager services;
 
-    public ListingFlags(ListingGuiManager guis) {
+    public GuiFlags(PluginGuiManager guis) {
         this.guis = guis;
         this.services = guis.services();
     }

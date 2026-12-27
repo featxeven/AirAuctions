@@ -7,7 +7,7 @@ import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
 import com.ftxeven.airauctions.core.message.Placeholders;
 import com.ftxeven.airauctions.database.query.PageResult;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.config.LayoutConfig;
 import com.ftxeven.airauctions.model.HistoryEntry;
@@ -20,13 +20,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Iterator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.StringJoiner;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 
@@ -39,12 +33,13 @@ public abstract class ListingScreen implements DynamicRenderer {
     // the names of the screens' lists, as a dialog writes them in 'source'
     protected static final String LISTING_LIST = "listing";
     protected static final String BIDDER_LIST = "bidder";
+    protected static final String SHULKER_LIST = "shulker";
 
-    protected final ListingGuiManager guis;
+    protected final PluginGuiManager guis;
     protected final ServiceManager services;
     protected final ConfigManager configs;
 
-    protected ListingScreen(ListingGuiManager guis) {
+    protected ListingScreen(PluginGuiManager guis) {
         this.guis = guis;
         this.services = guis.services();
         this.configs = guis.configs();
@@ -81,9 +76,33 @@ public abstract class ListingScreen implements DynamicRenderer {
 
     @Override
     public List<RenderEntry> entries(Player viewer, GuiSession session, String name) {
-        Featured featured = name.equals(LISTING_LIST) ? featured(viewer, session) : null;
+        Featured featured = featured(viewer, session);
 
-        return featured != null ? featured.entries() : List.of();
+        if (featured == null) {
+            return List.of();
+        }
+
+        return switch (name) {
+            case LISTING_LIST -> featured.entries();
+            case SHULKER_LIST -> itemEntries(session, shulkerContents(featured.item()));
+            default -> List.of();
+        };
+    }
+
+    // each keeps its position, an empty one leaves a hole
+    private static List<RenderEntry> itemEntries(GuiSession session, ItemStack[] items) {
+        List<RenderEntry> entries = new ArrayList<>(items.length);
+
+        for (ItemStack item : items) {
+            ItemStack shown = item != null && !item.getType().isAir() ? item.clone() : null;
+            Map<String, String> placeholders = shown != null
+                    ? Map.of("amount", String.valueOf(shown.getAmount()))
+                    : Map.of();
+
+            entries.add(new RenderEntry(Tiered.EMPTY, shown, placeholders, session.flagResolver(), null, null));
+        }
+
+        return entries;
     }
 
     protected LayoutConfig layout(GuiSession session) {
@@ -211,17 +230,9 @@ public abstract class ListingScreen implements DynamicRenderer {
     }
 
     private void drawShulkerContents(GuiSession session, ItemStack item) {
-        Set<Integer> slots = layout(session).shulkerSlots();
+        Iterator<Integer> free = layout(session).shulkerSlots().iterator();
 
-        if (slots.isEmpty()
-                || !(item.getItemMeta() instanceof BlockStateMeta meta)
-                || !(meta.getBlockState() instanceof ShulkerBox shulker)) {
-            return;
-        }
-
-        Iterator<Integer> free = slots.iterator();
-
-        for (ItemStack content : shulker.getInventory().getContents()) {
+        for (ItemStack content : shulkerContents(item)) {
             if (!free.hasNext()) {
                 break;
             }
@@ -233,5 +244,12 @@ public abstract class ListingScreen implements DynamicRenderer {
                 session.claim(slot);
             }
         }
+    }
+
+    // empty when 'item' isn't a shulker box
+    private static ItemStack[] shulkerContents(ItemStack item) {
+        return item.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox shulker
+                ? shulker.getInventory().getContents()
+                : new ItemStack[0];
     }
 }

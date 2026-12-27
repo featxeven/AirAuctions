@@ -55,6 +55,7 @@ public final class GuiManager {
     private final ConditionEvaluator conditions;
     private final Actions actions;
     private final Items items;
+    private final CanvasPack canvasPack;
     private final ScreenMemory memory = new ScreenMemory();
     private final Map<UUID, GuiSession> sessions = new ConcurrentHashMap<>();
     private final Map<String, DynamicRenderer> renderers = new ConcurrentHashMap<>();
@@ -85,18 +86,21 @@ public final class GuiManager {
 
         MaterialResolver materials = new MaterialResolver(builder.hooks, builder.heads, warn);
         this.items = new Items(conditions, materials, messenger, animations, warn);
+        this.canvasPack = new CanvasPack(builder.plugin, materials, warn);
 
         this.inventoryMask = PlayerInventoryMask.create();
         this.inventories = new InventoryView(this, items, messenger, inventoryMask);
         this.dialogs = new DialogView(
                 this,
                 new DialogResolver(conditions, items, warn),
-                new DialogBuilder(messenger, items, () -> loader.shared().fonts(), warn),
+                new DialogBuilder(messenger, items, canvasPack, warn),
                 builder.plugin.getName().toLowerCase(Locale.ROOT),
                 warn
         );
         this.inventoryClicks = new InventoryClickHandler(this, inventories, items, actions);
         this.dialogClicks = new DialogClickHandler(this, dialogs, actions, logger);
+
+        writeCanvasPack();
     }
 
     public static Builder builder(JavaPlugin plugin,
@@ -468,6 +472,7 @@ public final class GuiManager {
         boolean guisOk = loader.reload();
         boolean promptsOk = prompts.load(loader.shared());
 
+        writeCanvasPack();
         closeAll();
 
         return guisOk && promptsOk;
@@ -535,6 +540,11 @@ public final class GuiManager {
 
     public DialogView dialogs() {
         return dialogs;
+    }
+
+    // every canvas goes into the one pack, those of the prompts too
+    private void writeCanvasPack() {
+        canvasPack.write(loader.shared().pack(), loader.all().values(), prompts.dialogs());
     }
 
     private ScreenView view(GuiSession session) {

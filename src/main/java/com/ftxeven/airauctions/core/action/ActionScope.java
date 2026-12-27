@@ -48,11 +48,6 @@ public interface ActionScope {
         return Placeholders.apply(sender(), expand(text), placeholders());
     }
 
-    // ticks per unit of the times written for a title or bossbar
-    default int ticksPerUnit() {
-        return 1;
-    }
-
     // something that had to be waited for is done
     default void onSettled() {
     }

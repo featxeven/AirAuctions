@@ -47,6 +47,18 @@ public final class DialogReader {
         return INPUT_REFERENCE.matcher(text).find();
     }
 
+    private static boolean literal(Props shape, Props.Field<List<String>> field) {
+        return shape.get(field, List.of()).stream().allMatch(DialogConfig::literal);
+    }
+
+    // the resource pack is written on load, so where an item can be has to be known by then
+    private static boolean placed(Props shape) {
+        return literal(shape, BodyFields.SIZE)
+                && literal(shape, LayerFields.GAP)
+                && literal(shape, BodyFields.REPEAT)
+                && shape.get(LayerFields.AT, List.of()).stream().allMatch(DialogConfig::counted);
+    }
+
     // typed text reaches a console command unchecked unless the input is validated whatever tier is showing
     private static boolean validated(Input input) {
         return input.tiered().variants().stream().allMatch(shape -> {
@@ -229,20 +241,23 @@ public final class DialogReader {
                 reader.fail(label + " is a CANVAS without 'size'");
             }
 
-            if (type == BodyType.CANVAS && reader.fonts().spacing() == null) {
-                reader.fail(label + " is a CANVAS, which needs 'spacing' in guis/.fonts/");
-            }
+            Map<String, Layer> layers = type == BodyType.CANVAS ? readLayers(resolved, label, false) : Map.of();
+            checkItems(tiered, layers, label);
 
-            return new Body(type, tiered, type == BodyType.CANVAS ? readLayers(resolved, label) : Map.of());
+            return new Body(type, tiered, layers);
         }
 
+        // 'sourced' is whether a 'source' is around the layers
         private Map<String, Layer> readLayers(ConfigurationSection parent,
-                                              String owner) {
-            return readNamed(parent, "layers", (entry, name) -> readLayer(entry, owner + " layer '" + name + "'"));
+                                              String owner,
+                                              boolean sourced) {
+            return readNamed(parent, "layers",
+                    (entry, name) -> readLayer(entry, owner + " layer '" + name + "'", sourced));
         }
 
         private Layer readLayer(ConfigurationSection entry,
-                                String label) {
+                                String label,
+                                boolean sourced) {
             ConfigurationSection resolved = reader.extend(entry, TemplateKind.LAYER, label);
 
             reader.sections().warnUnknown(resolved, LayerFields.SCHEMA.keys(), label);
@@ -251,11 +266,25 @@ public final class DialogReader {
 
             checkSource(tiered, label);
 
-            for (Props shape : tiered.variants()) {
-                checkLayer(shape, label);
+            boolean about = sourced || tiered.base().get(BodyFields.SOURCE) != null;
+            List<Props> shapes = tiered.variants();
+            shapes.forEach(shape -> checkLayer(shape, about, label));
+
+            Layer layer = new Layer(
+                    tiered,
+                    readLayers(resolved, label, about),
+                    shapes.stream().anyMatch(LayerFields::drawsItem),
+                    shapes.stream()
+                            .mapToInt(shape -> DialogConfig.copies(shape.get(BodyFields.REPEAT)))
+                            .max()
+                            .orElse(1));
+
+            if (layer.itemsPerCopy() > 0 && !shapes.stream().allMatch(DialogReader::placed)) {
+                reader.fail(label + " holds a real item, so its 'size', 'gap' and 'repeat' must be plain numbers, "
+                        + "and 'at' may only use %index%, %column% and %row%");
             }
 
-            return new Layer(tiered, readLayers(resolved, label));
+            return layer;
         }
 
         private @Nullable Input readInput(ConfigurationSection entry,
@@ -355,26 +384,44 @@ public final class DialogReader {
             }
         }
 
-        private void checkLayer(Props shape, String label) {
-            String glyph = shape.get(LayerFields.GLYPH);
-            boolean sized = shape.get(BodyFields.SIZE) != null;
+        private void checkLayer(Props shape,
+                                boolean sourced,
+                                String label) {
             boolean answers = shape.get(ButtonFields.TOOLTIP) != null || shape.get(ButtonFields.ACTIONS) != null;
 
-            if (glyph != null && !glyph.isBlank() && !sized) {
-                reader.fail(label + " has a 'glyph' without 'size', which says how wide it is");
-            }
-
-            if (answers && !sized) {
+            if (answers && shape.get(BodyFields.SIZE) == null) {
                 reader.fail(label + " has a 'tooltip' or 'actions' without 'size', the box that answers the mouse");
             }
 
-            if (sized && (answers || shape.get(BodyFields.SOURCE) != null) && reader.fonts().hitbox() == null) {
-                reader.fail(label + " answers the mouse, which needs 'hitbox' in guis/.fonts/");
+            if (shape.is(LayerFields.SOURCE_ITEM) && !sourced) {
+                reader.fail(label + " has 'source-item' without a 'source' on it or around it");
+            }
+
+            if (LayerFields.drawsItem(shape)) {
+                checkItem(shape, label);
             }
 
             // a canvas is clicked as text, which can't bring what the inputs hold
-            if (shape.get(ButtonFields.ACTIONS, List.<String>of()).stream().anyMatch(DialogReader::mentionsInput)) {
+            if (shape.get(ButtonFields.ACTIONS, List.of()).stream().anyMatch(DialogReader::mentionsInput)) {
                 reader.fail(label + " uses '%input_<key>%' in its actions, which only a button can");
+            }
+        }
+
+        private void checkItem(Props shape, String label) {
+            List<Integer> size = DialogConfig.numbers(shape.get(BodyFields.SIZE));
+
+            if (size.size() != 2 || !size.get(0).equals(size.get(1))) {
+                reader.fail(label + " has an item, which needs a square 'size' to say how big it is drawn");
+            }
+        }
+
+        // what a canvas as a whole has to hold for its real items
+        private void checkItems(Tiered canvas,
+                                Map<String, Layer> layers,
+                                String label) {
+            if (Layer.items(layers) > 0
+                    && !canvas.variants().stream().allMatch(shape -> literal(shape, BodyFields.SIZE))) {
+                reader.fail(label + " holds real items, so its 'size' can't hold placeholders");
             }
         }
 

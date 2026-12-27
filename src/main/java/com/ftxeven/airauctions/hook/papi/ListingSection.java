@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.api.papi;
+package com.ftxeven.airauctions.hook.papi;
 
 import com.ftxeven.airauctions.model.ListingScope;
 import com.ftxeven.airauctions.service.ServiceManager;

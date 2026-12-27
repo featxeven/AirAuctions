@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.api.papi;
+package com.ftxeven.airauctions.hook.papi;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.service.ServiceManager;

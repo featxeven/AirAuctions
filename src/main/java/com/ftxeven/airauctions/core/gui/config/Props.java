@@ -59,7 +59,7 @@ public final class Props {
             return new Field<>(key, (r, sec, k, label) -> r.numbers(sec, k, min, max, label));
         }
 
-        // a resource pack font that guis/.fonts/ declares
+        // a font of the resource pack, as 'namespace:name'
         public static Field<Key> font(String key) {
             return new Field<>(key, (r, sec, k, label) -> r.font(sec, k, label));
         }

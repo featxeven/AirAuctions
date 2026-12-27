@@ -10,10 +10,10 @@ import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.database.query.ListingSort;
 import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.gui.GuiIds;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.config.LayoutConfig;
-import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.gui.render.GuiOptions;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
@@ -67,16 +67,16 @@ public final class BrowseScreen extends ListingScreen {
     // Null for the search screen, whose source depends on where it was opened from
     private final @Nullable Source fixed;
 
-    private BrowseScreen(ListingGuiManager guis, @Nullable Source fixed) {
+    private BrowseScreen(PluginGuiManager guis, @Nullable Source fixed) {
         super(guis);
         this.fixed = fixed;
     }
 
-    public static BrowseScreen of(ListingGuiManager guis, Source source) {
+    public static BrowseScreen of(PluginGuiManager guis, Source source) {
         return new BrowseScreen(guis, source);
     }
 
-    public static BrowseScreen search(ListingGuiManager guis) {
+    public static BrowseScreen search(PluginGuiManager guis) {
         return new BrowseScreen(guis, null);
     }
 
@@ -180,7 +180,7 @@ public final class BrowseScreen extends ListingScreen {
                 services.listings()::query,
                 services.listings()::facets);
 
-        writeSort(session, ListingOptions.sortDimension(source.scope));
+        writeSort(session, GuiOptions.sortDimension(source.scope));
 
         if (viewer.getUniqueId().equals(owner)) {
             installReclaimFlags(viewer, session, scopes, owner, search);
@@ -201,13 +201,13 @@ public final class BrowseScreen extends ListingScreen {
         ListingQuery.Builder query = ListingQuery.builder(scope, pageSize)
                 .owner(owner)
                 .page(page)
-                .sort(order(session, ListingOptions.sortDimension(scope)))
+                .sort(order(session, GuiOptions.sortDimension(scope)))
                 .search(search);
 
         scopes.forEach(query::include);
 
         filter(session, "category").ifPresent(query::category);
-        filter(session, "type").map(ListingOptions.TYPES::get).ifPresent(query::listingType);
+        filter(session, "type").map(GuiOptions.TYPES::get).ifPresent(query::listingType);
         filter(session, "economy").ifPresent(query::economy);
 
         return query.build();
@@ -222,7 +222,7 @@ public final class BrowseScreen extends ListingScreen {
         List<Function<String, String>> kinds = Arrays.stream(ReclaimService.ReclaimKind.values())
                 .filter(kind -> scopes.contains(kind.scope()))
                 .map(kind -> guis.flags().forBulkReclaim(
-                        viewer, kind, ListingOptions.reclaimQuery(owner, kind, search)))
+                        viewer, kind, GuiOptions.reclaimQuery(owner, kind, search)))
                 .toList();
 
         if (!kinds.isEmpty()) {
@@ -311,7 +311,7 @@ public final class BrowseScreen extends ListingScreen {
                 .search(search);
 
         filter(session, "category").ifPresent(query::category);
-        filter(session, "type").map(ListingOptions.TYPES::get).ifPresent(query::listingType);
+        filter(session, "type").map(GuiOptions.TYPES::get).ifPresent(query::listingType);
         filter(session, "economy").ifPresent(query::economy);
 
         return query.build();
@@ -373,7 +373,7 @@ public final class BrowseScreen extends ListingScreen {
             return Optional.empty();
         }
 
-        String value = selected(session, SessionKeys.filter(dimension), ListingOptions.filters(configs, dimension));
+        String value = selected(session, SessionKeys.filter(dimension), GuiOptions.filters(configs, dimension));
 
         return value.equals("all") ? Optional.empty() : Optional.of(value);
     }
@@ -383,8 +383,8 @@ public final class BrowseScreen extends ListingScreen {
             return ListingSort.NEWEST;
         }
 
-        return ListingOptions.order(dimension,
-                selected(session, SessionKeys.sort(dimension), ListingOptions.sorts(configs, dimension)));
+        return GuiOptions.order(dimension,
+                selected(session, SessionKeys.sort(dimension), GuiOptions.sorts(configs, dimension)));
     }
 
     // Totals, pages and filter counts. Counts ignore the filters themselves
@@ -410,7 +410,7 @@ public final class BrowseScreen extends ListingScreen {
         writeFilter(session, "category", counts.byCategory());
 
         Map<String, Long> types = new HashMap<>();
-        ListingOptions.TYPES.forEach((key, type) ->
+        GuiOptions.TYPES.forEach((key, type) ->
                 types.put(key, counts.byListingType().getOrDefault(type, 0L)));
         writeFilter(session, "type", types);
 
@@ -420,7 +420,7 @@ public final class BrowseScreen extends ListingScreen {
     }
 
     private void writeFilter(GuiSession session, String dimension, Map<String, Long> counts) {
-        Map<String, String> options = ListingOptions.filters(configs, dimension);
+        Map<String, String> options = GuiOptions.filters(configs, dimension);
 
         Map<String, Long> withAll = new HashMap<>(counts);
         withAll.put("all", counts.values().stream().mapToLong(Long::longValue).sum());
@@ -430,7 +430,7 @@ public final class BrowseScreen extends ListingScreen {
     }
 
     private void writeSort(GuiSession session, String dimension) {
-        Map<String, String> options = ListingOptions.sorts(configs, dimension);
+        Map<String, String> options = GuiOptions.sorts(configs, dimension);
 
         session.attribute(SessionKeys.SORT_DIMENSION, dimension);
         writeCycler(session, "sort", dimension, options,

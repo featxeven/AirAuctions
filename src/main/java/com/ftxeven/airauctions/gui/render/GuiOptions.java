@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 
 // What listings can be filtered, sorted and searched by.
-public final class ListingOptions {
+public final class GuiOptions {
 
     public static final Set<String> FILTERS = Set.of("category", "type", "economy");
 
@@ -30,7 +30,7 @@ public final class ListingOptions {
             "history", orders("newest_transaction", "oldest_transaction")
     );
 
-    private ListingOptions() {
+    private GuiOptions() {
     }
 
     // Filters: id -> display name, in the order they cycle.

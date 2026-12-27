@@ -17,15 +17,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 
-// turns configuration sections into Props and Tiered, against the shared aliases, templates and fonts.
-// One instance per load
+// turns configuration sections into Props and Tiered, against the shared aliases and templates. One instance per load
 public final class ConfigReader {
 
     private final Logger logger;
     private final AliasExpander aliases;
     private final Sections sections;
     private final Map<TemplateKind, Map<String, ConfigurationSection>> templates;
-    private final Fonts fonts;
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
     private final AtomicInteger errors = new AtomicInteger();
 
@@ -35,7 +33,6 @@ public final class ConfigReader {
         this.aliases = new AliasExpander(shared.aliases(), logger);
         this.sections = new Sections(this::warn);
         this.templates = shared.templates();
-        this.fonts = shared.fonts();
     }
 
     public Logger logger() {
@@ -48,10 +45,6 @@ public final class ConfigReader {
 
     public Sections sections() {
         return sections;
-    }
-
-    public Fonts fonts() {
-        return fonts;
     }
 
     // Reporting
@@ -111,19 +104,18 @@ public final class ConfigReader {
         return null;
     }
 
-    // a font guis/.fonts/ declares, without which what it draws can't be measured or placed
+    // a resource pack font, such as 'namespace:name'
     public @Nullable Key font(ConfigurationSection sec,
                               String key,
                               String label) {
         String written = aliases.expand(sec.getString(key, ""), label + " " + key);
-        Key font = Key.parseable(written) ? Key.key(written) : null;
 
-        if (font == null || fonts.get(font) == null) {
-            fail(label + " has '" + key + ": " + written + "', which isn't a font declared in guis/.fonts/");
-            return null;
+        if (Key.parseable(written)) {
+            return Key.key(written);
         }
 
-        return font;
+        fail(label + " has '" + key + ": " + written + "', which isn't a resource pack font");
+        return null;
     }
 
     public ConfigurationSection extend(ConfigurationSection entry,

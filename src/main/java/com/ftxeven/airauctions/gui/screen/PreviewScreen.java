@@ -4,7 +4,7 @@ import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.config.Tiered;
 import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.database.query.PageResult;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.action.AmountAction;
 import com.ftxeven.airauctions.model.BidEntry;
@@ -24,7 +24,7 @@ public final class PreviewScreen extends ListingScreen {
 
     private final boolean bidList;
 
-    public PreviewScreen(ListingGuiManager guis, boolean bidList) {
+    public PreviewScreen(PluginGuiManager guis, boolean bidList) {
         super(guis);
         this.bidList = bidList;
     }

@@ -1,6 +1,7 @@
 package com.ftxeven.airauctions.core.gui.prompt;
 
 import com.ftxeven.airauctions.core.gui.action.ActionContext;
+import com.ftxeven.airauctions.core.gui.config.DialogConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.PromptConfig;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig;
@@ -82,6 +83,19 @@ public final class Prompts {
 
         prompts = loaded;
         return ok;
+    }
+
+    // the dialog of every prompt asked with one, by name
+    public Map<String, DialogConfig> dialogs() {
+        Map<String, DialogConfig> dialogs = new LinkedHashMap<>();
+
+        prompts.getOrDefault(PromptType.DIALOG, Map.of()).forEach((name, prompt) -> {
+            if (prompt instanceof PromptConfig.Dialog dialog) {
+                dialogs.put(name, dialog.config());
+            }
+        });
+
+        return dialogs;
     }
 
     public void request(ActionContext context,

@@ -8,10 +8,10 @@ import com.ftxeven.airauctions.core.gui.action.PromptAction;
 import com.ftxeven.airauctions.core.gui.nav.Navigation;
 import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.gui.GuiIds;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.action.ConfirmGates.Check;
-import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.gui.render.GuiOptions;
 import com.ftxeven.airauctions.model.HistoryEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingDraft;
@@ -34,17 +34,17 @@ import java.util.function.Predicate;
 // the '[key]' actions about listings, and what each checks before asking to be confirmed
 public final class ListingActions {
 
-    private final ListingGuiManager guis;
+    private final PluginGuiManager guis;
     private final ServiceManager services;
     private final Notices notices;
 
-    private ListingActions(ListingGuiManager guis) {
+    private ListingActions(PluginGuiManager guis) {
         this.guis = guis;
         this.services = guis.services();
         this.notices = services.notices();
     }
 
-    public static void register(ListingGuiManager guis) {
+    public static void register(PluginGuiManager guis) {
         new ListingActions(guis).registerAll(guis.guis().actions());
     }
 
@@ -136,7 +136,7 @@ public final class ListingActions {
         String search = filtered
                 ? context.session().attribute(SessionKeys.SEARCH_QUERY, String.class)
                 : null;
-        ListingQuery query = ListingOptions.reclaimQuery(context.viewer().getUniqueId(), kind, search);
+        ListingQuery query = GuiOptions.reclaimQuery(context.viewer().getUniqueId(), kind, search);
         Outcome<Void> check = services.reclaims().availability(kind, context.viewer(), query).outcome(kind);
 
         return check instanceof Outcome.Denied<Void> denied
@@ -204,7 +204,7 @@ public final class ListingActions {
 
             services.reclaims().reclaimAll(kind, context.viewer(), query != null
                     ? query
-                    : ListingOptions.reclaimQuery(context.viewer().getUniqueId(), kind, null));
+                    : GuiOptions.reclaimQuery(context.viewer().getUniqueId(), kind, null));
         };
     }
 
@@ -255,10 +255,10 @@ public final class ListingActions {
             return Optional.empty();
         }
 
-        if (completedAt == null) {
+        if (completedAt == null || completedAt.isEmpty()) {
             return services.listings().find(id)
                     .filter(listings)
-                    .map(listing -> Map.<String, Object>of(SessionKeys.LISTING_ID, id));
+                    .map(listing -> Map.of(SessionKeys.LISTING_ID, id));
         }
 
         long millis;
@@ -271,7 +271,7 @@ public final class ListingActions {
 
         return services.history().find(id, Instant.ofEpochMilli(millis))
                 .filter(records)
-                .map(entry -> Map.<String, Object>of(
+                .map(entry -> Map.of(
                         SessionKeys.HISTORY_ID, id,
                         SessionKeys.HISTORY_COMPLETED_AT, millis));
     }

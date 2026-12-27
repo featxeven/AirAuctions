@@ -2,10 +2,10 @@ package com.ftxeven.airauctions.gui.screen;
 
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.economy.EconomyProvider;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.action.AmountAction;
-import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.gui.render.GuiOptions;
 import com.ftxeven.airauctions.model.ListingDraft;
 import com.ftxeven.airauctions.model.ListingType;
 import org.bukkit.entity.Player;
@@ -15,7 +15,7 @@ import java.util.Map;
 
 public final class DraftScreen extends ListingScreen {
 
-    public DraftScreen(ListingGuiManager guis) {
+    public DraftScreen(PluginGuiManager guis) {
         super(guis);
     }
 
@@ -27,7 +27,7 @@ public final class DraftScreen extends ListingScreen {
             return;
         }
 
-        Map<String, String> economies = ListingOptions.economy(configs, false);
+        Map<String, String> economies = GuiOptions.economy(configs, false);
         String economy = selectEconomy(session, draft, economies);
         EconomyProvider provider = services.economy().get(economy).orElse(null);
 

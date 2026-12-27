@@ -3,6 +3,8 @@ package com.ftxeven.airauctions.core.gui.dialog;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.Props;
+import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
+import com.ftxeven.airauctions.core.gui.config.Schemas.LayerFields;
 import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import com.ftxeven.airauctions.core.gui.render.Items;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -218,14 +220,20 @@ public record ResolvedDialog(String guiId,
     ) {
     }
 
-    // one thing painted on a canvas, at its place on it. 'sourced' is the entry the layer took itself, which is what
-    // it shows on hover
+    // the real item of a layer: the keys that say its look, and which body under the canvas draws it
+    public record Icon(Props look,
+                       int body
+    ) {
+    }
+
+    // one thing painted on a canvas, at its place on it. 'sourced' is the entry the layer took itself
     public record Layer(String id,
                         String name,
                         int x,
                         int y,
                         int width,
                         int height,
+                        @Nullable Icon icon,
                         @Nullable String glyph,
                         List<String> text,
                         DialogConfig.Align align,
@@ -247,7 +255,19 @@ public record ResolvedDialog(String guiId,
 
         // whether the layer's box answers the mouse
         public boolean interactive() {
-            return width > 0 && height > 0 && (!actions.isEmpty() || !tooltip.isEmpty() || sourced != null);
+            return width > 0 && height > 0
+                    && (!actions.isEmpty() || !tooltip.isEmpty() || sourced != null || described());
+        }
+
+        // whether hovering shows the layer's item. One that is only a model has nothing to say
+        boolean hoversItem() {
+            return icon != null && (icon.look().is(LayerFields.SOURCE_ITEM)
+                    || icon.look().get(ItemFields.MATERIAL) != null || described());
+        }
+
+        // whether the item has a name or lore of its own. A plain icon leaves the mouse to what is under it
+        private boolean described() {
+            return icon != null && LayerFields.describesItem(icon.look());
         }
 
         public boolean overlaps(Layer other) {

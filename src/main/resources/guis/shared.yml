@@ -1,4 +1,4 @@
-# AirAuctions - Shared GUI Configuration
+# AirCore - Shared GUI Configuration
 # Docs: https://airdevelopment.gitbook.io/docs/
 #
 # Shared resources applied across all GUIs.
@@ -6,6 +6,7 @@
 #
 # Text prompts live in .prompts/.
 # Templates live in .templates/ (any file name, any folder depth).
+# Dialog canvas assets live in .pack/ (see RESOURCE PACK).
 
 # ---------------------------------------------------------------
 # DEFAULTS
@@ -15,7 +16,7 @@ defaults:
   # INVENTORY | DIALOG
   # A GUI without a 'dialog' section is drawn as an inventory when DIALOG
   # only comes from here, so DIALOG is safe for existing GUIs.
-  # Bedrock and Java clients older than 1.21.11 always use the inventory side.
+  # Bedrock and Java clients older than 26.1 always use the inventory side.
   renderer: INVENTORY
 
   # --- Shared by both renderers ---
@@ -72,19 +73,35 @@ defaults:
     #   - can-close: false, or type MULTI_ACTION with an 'exit' button
     refresh-interval: -1
 
-    # --- Text prompts ---
+  # --- Text prompts ---
   prompt:
     # CHAT    - player types in chat
-    # SIGN    - player writes on a sign
-    # DIALOG  - player writes in a dialog box (1.21.11+) < recommended
+    # SIGN    - player writes on a sign (1.20+)
+    # DIALOG  - player writes in a dialog box (26.1+) < recommended
     type: DIALOG
-    # Method for clients that cannot show dialogs (only used when prompt.type is DIALOG). CHAT or SIGN.
+    # Input method for clients that cannot show dialogs
+    # (only used when prompt.type is DIALOG). CHAT or SIGN.
     fallback: CHAT
 
-# --------------------------------------------------
+# ---------------------------------------------------------------
+# RESOURCE PACK
+# Only used by dialog canvases.
+# ---------------------------------------------------------------
+pack:
+  # Read only. Relative to guis/, or absolute.
+  assets: .pack/assets
+
+  # Generated files.
+  output: .pack/output
+
+  # What the generated files are called.
+  namespace: aircore
+  path: canvas
+
+# ---------------------------------------------------------------
 # ALIASES
 # Named strings reusable anywhere on GUIs via $name.
-# --------------------------------------------------
+# ---------------------------------------------------------------
 aliases:
   click: "ui.button.click 1 1.2"
   success: "entity.player.levelup 1 2"

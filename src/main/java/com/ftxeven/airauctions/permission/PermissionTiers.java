@@ -4,6 +4,7 @@ import com.ftxeven.airauctions.config.LangConfig;
 import org.bukkit.permissions.Permissible;
 import org.bukkit.permissions.PermissionAttachmentInfo;
 
+import java.util.Locale;
 import java.util.OptionalDouble;
 
 public final class PermissionTiers {
@@ -19,7 +20,7 @@ public final class PermissionTiers {
     public static OptionalDouble resolve(Permissible permissible,
                                          String base,
                                          Pick pick) {
-        String prefix = base + ".";
+        String prefix = base.toLowerCase(Locale.ROOT) + ".";
         Double best = null;
 
         for (PermissionAttachmentInfo info : permissible.getEffectivePermissions()) {

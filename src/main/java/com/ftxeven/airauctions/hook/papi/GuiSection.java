@@ -1,12 +1,12 @@
-package com.ftxeven.airauctions.api.papi;
+package com.ftxeven.airauctions.hook.papi;
 
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.nav.BackLink;
-import com.ftxeven.airauctions.gui.ListingGuiManager;
+import com.ftxeven.airauctions.gui.PluginGuiManager;
 import com.ftxeven.airauctions.gui.SessionKeys;
 import com.ftxeven.airauctions.gui.config.LayoutConfig;
-import com.ftxeven.airauctions.gui.render.ListingOptions;
+import com.ftxeven.airauctions.gui.render.GuiOptions;
 import com.ftxeven.airauctions.service.player.PlayerService;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -26,11 +26,11 @@ final class GuiSection {
     private static final String SLOT_LOCKED = "locked";
     private static final String SLOT_EMPTY = "empty";
 
-    private final ListingGuiManager guis;
+    private final PluginGuiManager guis;
     private final ConfigManager configs;
     private final PlayerService players;
 
-    GuiSection(ListingGuiManager guis,
+    GuiSection(PluginGuiManager guis,
                ConfigManager configs,
                PlayerService players) {
         this.guis = guis;
@@ -113,8 +113,8 @@ final class GuiSection {
                 : rest;
 
         boolean known = filter
-                ? ListingOptions.FILTERS.contains(dimension)
-                : ListingOptions.isSortDimension(dimension);
+                ? GuiOptions.FILTERS.contains(dimension)
+                : GuiOptions.isSortDimension(dimension);
 
         if (!known) {
             return null;
@@ -129,8 +129,8 @@ final class GuiSection {
         }
 
         Map<String, String> options = filter
-                ? ListingOptions.filters(configs, dimension)
-                : ListingOptions.sorts(configs, dimension);
+                ? GuiOptions.filters(configs, dimension)
+                : GuiOptions.sorts(configs, dimension);
 
         return options.getOrDefault(selected, selected);
     }

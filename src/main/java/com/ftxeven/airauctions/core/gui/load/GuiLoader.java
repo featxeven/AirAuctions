@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 public final class GuiLoader {
@@ -22,7 +23,11 @@ public final class GuiLoader {
     private static final Path SHARED_FILE = Path.of("shared.yml");
 
     // Folders of guis/ where nothing is looked up by file name: bundled files only fill them while they don't exist
-    private static final Set<String> SEEDED_FOLDERS = Set.of(".templates", ".fonts");
+    private static final Set<String> SEEDED_FOLDERS = Set.of(".templates");
+
+    private static final Set<String> PACK_KEYS = Set.of("assets", "output", "namespace", "path");
+    private static final Pattern NAMESPACE = Pattern.compile("[a-z0-9_-]+");
+    private static final Pattern RESOURCE_PATH = Pattern.compile("[a-z0-9_-]+(/[a-z0-9_-]+)*");
 
     private final ResourceExtractor resourceExtractor;
     private final Logger logger;
@@ -90,6 +95,7 @@ public final class GuiLoader {
 
         GuiSettings defaults = GuiSettings.DEFAULT;
         Map<String, String> aliases = Map.of();
+        SharedConfig.Pack pack = SharedConfig.Pack.DEFAULT;
 
         try {
             YamlConfiguration yaml = new YamlConfiguration();
@@ -101,6 +107,7 @@ public final class GuiLoader {
                     new AliasExpander(aliases, logger),
                     "shared.yml defaults"
             );
+            pack = readPack(yaml.getConfigurationSection("pack"));
         } catch (IOException e) {
             logger.severe("I/O error reading guis/shared.yml: " + e.getMessage());
             ok = false;
@@ -112,10 +119,7 @@ public final class GuiLoader {
         TemplateLoader templates = new TemplateLoader(logger, guisFolder);
         ok &= templates.load();
 
-        FontLoader fonts = new FontLoader(logger, guisFolder);
-        ok &= fonts.load();
-
-        SharedConfig newShared = new SharedConfig(defaults, aliases, templates.templates(), fonts.fonts());
+        SharedConfig newShared = new SharedConfig(defaults, aliases, templates.templates(), pack);
 
         reader = new ConfigReader(logger, newShared);
         dialogReader = new DialogReader(reader);
@@ -190,6 +194,36 @@ public final class GuiLoader {
         }
 
         return aliases;
+    }
+
+    private SharedConfig.Pack readPack(@Nullable ConfigurationSection sec) {
+        SharedConfig.Pack base = SharedConfig.Pack.DEFAULT;
+
+        if (sec == null) {
+            return base;
+        }
+
+        new Sections(logger::warning).warnUnknown(sec, PACK_KEYS, "shared.yml pack");
+
+        return new SharedConfig.Pack(
+                sec.getString("assets", base.assets()),
+                sec.getString("output", base.output()),
+                packName(sec, "namespace", NAMESPACE, base.namespace()),
+                packName(sec, "path", RESOURCE_PATH, base.path()));
+    }
+
+    private String packName(ConfigurationSection sec,
+                            String key,
+                            Pattern format,
+                            String otherwise) {
+        String value = sec.getString(key, otherwise);
+
+        if (format.matcher(value).matches()) {
+            return value;
+        }
+
+        logger.warning("Invalid 'pack." + key + ": " + value + "' in shared.yml, using " + otherwise);
+        return otherwise;
     }
 
     // Per-GUI files
@@ -446,11 +480,11 @@ public final class GuiLoader {
                           SharedConfig shared,
                           String label) {
         ConfigurationSection layoutOverride = entry.getConfigurationSection("layout");
+        ConfigurationSection dialogOverride = entry.getConfigurationSection("dialog");
+        ConfigurationSection settingsOverride = entry.getConfigurationSection("settings");
 
-        @Nullable ConfigurationSection override = entry.getConfigurationSection("dialog");
-        @Nullable ConfigurationSection override1 = entry.getConfigurationSection("settings");
         Layer layer = readLayer(
-                Sections.merge(base.settingsSec(), override1, false),
+                Sections.merge(base.settingsSec(), settingsOverride, false),
                 // overridden items go last, so they win shared slots
                 Sections.merge(base.itemsSec(), entry.getConfigurationSection("items"), true),
                 replaceFullReplaceKeys(
@@ -458,7 +492,7 @@ public final class GuiLoader {
                         layoutOverride,
                         Sections.merge(base.layoutSec(), layoutOverride, false)
                 ),
-                Sections.merge(base.dialogSec(), override, false),
+                Sections.merge(base.dialogSec(), dialogOverride, false),
                 base,
                 id,
                 label,
