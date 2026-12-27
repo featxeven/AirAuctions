@@ -10,6 +10,7 @@ import com.ftxeven.airauctions.core.gui.config.GuiConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig;
 import com.ftxeven.airauctions.core.gui.dialog.*;
+import com.ftxeven.airauctions.core.gui.dialog.canvas.CanvasPack;
 import com.ftxeven.airauctions.core.gui.inventory.InventoryClickHandler;
 import com.ftxeven.airauctions.core.gui.inventory.InventoryView;
 import com.ftxeven.airauctions.core.gui.inventory.PlayerInventoryMask;
@@ -68,19 +69,21 @@ public final class GuiManager {
     private final InventoryClickHandler inventoryClicks;
     private final DialogClickHandler dialogClicks;
 
-    private GuiManager(Builder builder, GuiLoader loader, Prompts prompts) {
+    private GuiManager(Builder builder,
+                       GuiLoader loader,
+                       Prompts prompts,
+                       ConditionEvaluator conditions,
+                       Actions actions) {
         this.logger = builder.plugin.getLogger();
         this.loader = loader;
         this.prompts = prompts;
+        this.conditions = conditions;
+        this.actions = actions;
         this.messenger = builder.messenger;
         this.animations = builder.animations;
         this.players = builder.players;
         this.dialogSupport = builder.dialogSupport;
         this.cooldownFormatter = builder.cooldownFormatter;
-
-        this.conditions = new ConditionEvaluator(logger::warning);
-        this.actions = new Actions(conditions, logger);
-        BuiltinActions.install(actions, builder.targets);
 
         Consumer<String> warn = message -> loader.reader().warn(message); // once per load
 
@@ -565,6 +568,8 @@ public final class GuiManager {
         private DoubleFunction<String> cooldownFormatter =
                 seconds -> String.valueOf(Math.max(1L, (long) Math.ceil(seconds)));
         private Set<String> layoutReplaceKeys = Set.of();
+        private Consumer<Actions> actionSetup = actions -> {
+        };
 
         private Builder(JavaPlugin plugin, Messenger messenger, AnimationManager animations, Targets targets) {
             this.plugin = plugin;
@@ -604,8 +609,22 @@ public final class GuiManager {
             return this;
         }
 
+        // registers a plugin's own actions before GUIs load, so that the loader knows their traits
+        public Builder actions(Consumer<Actions> setup) {
+            this.actionSetup = actionSetup.andThen(setup);
+            return this;
+        }
+
         public @Nullable GuiManager build() {
-            GuiLoader loader = new GuiLoader(plugin, layoutReplaceKeys, PlayerInventoryMask.supported());
+            Logger logger = plugin.getLogger();
+            ConditionEvaluator conditions = new ConditionEvaluator(logger::warning);
+            Actions actions = new Actions(conditions, logger);
+
+            BuiltinActions.install(actions, targets);
+            actionSetup.accept(actions);
+
+            GuiLoader loader = new GuiLoader(
+                    plugin, layoutReplaceKeys, PlayerInventoryMask.supported(), actions::has);
 
             if (!loader.load()) {
                 return null;
@@ -613,7 +632,9 @@ public final class GuiManager {
 
             Prompts prompts = new Prompts(plugin, messenger);
 
-            return prompts.load(loader.shared()) ? new GuiManager(this, loader, prompts) : null;
+            return prompts.load(loader.shared())
+                    ? new GuiManager(this, loader, prompts, conditions, actions)
+                    : null;
         }
     }
 }

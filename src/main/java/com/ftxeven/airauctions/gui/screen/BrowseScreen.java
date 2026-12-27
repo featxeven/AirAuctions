@@ -2,7 +2,7 @@ package com.ftxeven.airauctions.gui.screen;
 
 import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.config.Tiered;
-import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
+import com.ftxeven.airauctions.core.gui.render.RenderEntry;
 import com.ftxeven.airauctions.database.query.FacetCounts;
 import com.ftxeven.airauctions.database.query.FilterableQuery;
 import com.ftxeven.airauctions.database.query.HistoryQuery;

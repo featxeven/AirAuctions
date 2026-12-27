@@ -6,16 +6,23 @@ import com.ftxeven.airauctions.core.action.ActionList;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 
-// every '[key]' a GUI has. Running them is core/action's job, this adds confirmation gates and redraws
+// every '[key]' a GUI has. Running them is core/action's job, this adds confirmation gates, redraws and what the
+// loader has to know about an action before anything runs
 public final class Actions {
+
+    public enum Trait {
+        ELEVATED, // runs with rights the viewer doesn't have, so typed text only reaches it validated
+        LEAVES // takes the viewer off the screen
+    }
 
     private static final String CONFIRM_PREFIX = "confirm:";
 
     private final ActionEngine<ActionContext> engine;
+    private final Map<Trait, Set<String>> traits = new EnumMap<>(Trait.class);
 
     public Actions(ConditionEvaluator conditions,
                    Logger logger) {
@@ -35,6 +42,29 @@ public final class Actions {
                                        ActionHandler<? super ActionContext> action,
                                        ActionHandler<? super ActionContext> gate) {
         return register(key, action).register(CONFIRM_PREFIX + key, gate);
+    }
+
+    public Actions mark(Trait trait,
+                        String... keys) {
+        Set<String> marked = traits.computeIfAbsent(trait, unused -> new HashSet<>());
+
+        for (String key : keys) {
+            marked.add(key.toLowerCase(Locale.ROOT));
+        }
+
+        return this;
+    }
+
+    // 'confirm:<key>' ends up running '<key>', so it has its traits
+    public boolean has(String key,
+                       Trait trait) {
+        String name = key.toLowerCase(Locale.ROOT);
+
+        if (name.startsWith(CONFIRM_PREFIX)) {
+            name = name.substring(CONFIRM_PREFIX.length());
+        }
+
+        return traits.getOrDefault(trait, Set.of()).contains(name);
     }
 
     public @Nullable ActionHandler<? super ActionContext> resolve(String key) {

@@ -28,7 +28,9 @@ public final class BuiltinActions {
                 .register("back", BuiltinActions::back)
                 .register("page", BuiltinActions::page)
                 .register("state", state())
-                .register("open", BuiltinActions::open);
+                .register("open", BuiltinActions::open)
+                .mark(Actions.Trait.LEAVES, "close", "back", "open")
+                .mark(Actions.Trait.ELEVATED, "console");
     }
 
     // [back] <optional restore:<...>>

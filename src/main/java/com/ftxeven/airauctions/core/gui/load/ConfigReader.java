@@ -125,7 +125,7 @@ public final class ConfigReader {
     }
 
     public Props props(ConfigurationSection sec, Schema schema, String label) {
-        Map<String, Object> values = new LinkedHashMap<>();
+        Map<Field<?>, Object> values = new LinkedHashMap<>();
 
         for (Field<?> field : schema.fields()) {
             if (!sec.isSet(field.key())) {
@@ -135,7 +135,7 @@ public final class ConfigReader {
             Object value = field.read(this, sec, label);
 
             if (value != null) {
-                values.put(field.key(), value);
+                values.put(field, value);
             }
         }
 

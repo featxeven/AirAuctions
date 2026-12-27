@@ -95,7 +95,7 @@ pack:
   output: .pack/output
 
   # What the generated files are called.
-  namespace: aircore
+  namespace: airauctions
   path: canvas
 
 # ---------------------------------------------------------------

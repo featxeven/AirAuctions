@@ -5,7 +5,7 @@ import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.action.ActionContext;
 import com.ftxeven.airauctions.core.gui.action.Actions;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
-import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
+import com.ftxeven.airauctions.core.gui.render.RenderEntry;
 import com.ftxeven.airauctions.core.util.Scheduler;
 import io.papermc.paper.dialog.DialogResponseView;
 import net.kyori.adventure.key.Key;

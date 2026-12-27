@@ -1,10 +1,10 @@
 package com.ftxeven.airauctions.core.gui.load;
 
 import com.ftxeven.airauctions.core.condition.ExprEvaluator;
+import com.ftxeven.airauctions.core.gui.action.Actions;
 import com.ftxeven.airauctions.core.gui.config.*;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig.*;
 import com.ftxeven.airauctions.core.gui.config.Props.Schema;
-import com.ftxeven.airauctions.core.gui.config.Schemas.*;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.message.Placeholders;
@@ -13,10 +13,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+
+import static com.ftxeven.airauctions.core.gui.config.Schemas.*;
 
 // reads the 'dialog' section of a GUI
 public final class DialogReader {
@@ -26,14 +29,21 @@ public final class DialogReader {
             "(?<open>[%{])input_(?<key>[A-Za-z0-9_.-]+)[%}]", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]+"); // all '%...%' and an input key can hold
     private static final Pattern FORMAT_ARGUMENT = Pattern.compile("%s");
-    private static final Pattern LEAVES = Pattern.compile("^\\[\\s*(close|open|back)\\s*]", Pattern.CASE_INSENSITIVE);
-    // spaces inside the brackets run too, so they have to be checked too
-    private static final Pattern CONSOLE = Pattern.compile("\\[\\s*console\\s*]", Pattern.CASE_INSENSITIVE);
+    // an action as a line names it, such as 'console' of '[console] say hi'. Spaces inside the brackets run too
+    private static final Pattern ACTION = Pattern.compile("\\[\\s*([^\\[\\]\\s]+)\\s*]");
 
     private final ConfigReader reader;
+    private final BiPredicate<String, Actions.Trait> traits;
 
+    // for dialogs whose buttons can't run anything, as a prompt's
     public DialogReader(ConfigReader reader) {
+        this(reader, (key, trait) -> false);
+    }
+
+    public DialogReader(ConfigReader reader,
+                        BiPredicate<String, Actions.Trait> traits) {
         this.reader = reader;
+        this.traits = traits;
     }
 
     // null when the dialog can't be loaded, after saying why
@@ -53,15 +63,21 @@ public final class DialogReader {
 
     // the resource pack is written on load, so where an item can be has to be known by then
     private static boolean placed(Props shape) {
-        return literal(shape, BodyFields.SIZE)
+        return literal(shape, SIZE)
                 && literal(shape, LayerFields.GAP)
-                && literal(shape, BodyFields.REPEAT)
-                && shape.get(LayerFields.AT, List.of()).stream().allMatch(DialogConfig::counted);
+                && literal(shape, REPEAT)
+                && shape.get(LayerFields.AT, List.of()).stream().allMatch(Grid::counted);
     }
 
-    // typed text reaches a console command unchecked unless the input is validated whatever tier is showing
+    // whether what an input holds is safe for an elevated action, whichever tier is showing: checked when typed, or
+    // hidden and written in the config
     private static boolean validated(Input input) {
         return input.tiered().variants().stream().allMatch(shape -> {
+            if (shape.is(HIDDEN)) {
+                String initial = shape.get(InputFields.INITIAL);
+                return initial == null || DialogConfig.literal(initial);
+            }
+
             Validate validate = shape.get(InputFields.VALIDATE);
 
             return validate != null
@@ -70,10 +86,25 @@ public final class DialogReader {
         });
     }
 
-    private static boolean leaves(Tiered clickable) {
+    // whether 'value' falls between two steps. Never for what isn't known yet, which is NaN
+    private static boolean offGrid(double value, double from, double step) {
+        double steps = (value - from) / step;
+
+        return Double.isFinite(steps) && Math.abs(steps - Math.rint(steps)) > 1e-6;
+    }
+
+    private boolean elevated(String line) {
+        return ACTION.matcher(line).results()
+                .anyMatch(match -> traits.test(match.group(1), Actions.Trait.ELEVATED));
+    }
+
+    private boolean leaves(Tiered clickable) {
         return clickable.variants().stream()
-                .flatMap(shape -> shape.get(ButtonFields.ACTIONS, List.<String>of()).stream())
-                .anyMatch(line -> LEAVES.matcher(Lines.strip(line.trim()).trim()).find());
+                .flatMap(shape -> shape.get(ACTIONS, List.<String>of()).stream())
+                .anyMatch(line -> {
+                    Matcher action = ACTION.matcher(Lines.strip(line.trim()).trim());
+                    return action.lookingAt() && traits.test(action.group(1), Actions.Trait.LEAVES);
+                });
     }
 
     private final class Load {
@@ -227,37 +258,41 @@ public final class DialogReader {
 
             checkSource(tiered, label);
 
-            if (type == BodyType.TEXT && tiered.base().get(BodyFields.TEXT) == null) {
+            if (type == BodyType.TEXT && tiered.base().get(TEXT) == null) {
                 reader.fail(label + " is a TEXT entry without 'text'");
             }
 
             if (type == BodyType.ITEM
                     && tiered.base().get(ItemFields.MATERIAL) == null
-                    && tiered.base().get(BodyFields.SOURCE) == null) {
+                    && tiered.base().get(SOURCE) == null) {
                 reader.fail(label + " is an ITEM entry without 'material' or 'source'");
             }
 
-            if (type == BodyType.CANVAS && tiered.base().get(BodyFields.SIZE) == null) {
+            if (type != BodyType.CANVAS) {
+                return new Body(type, tiered, Map.of());
+            }
+
+            if (tiered.base().get(SIZE) == null) {
                 reader.fail(label + " is a CANVAS without 'size'");
             }
 
-            Map<String, Layer> layers = type == BodyType.CANVAS ? readLayers(resolved, label, false) : Map.of();
-            checkItems(tiered, layers, label);
+            Map<String, LayerConfig> layers = readLayers(resolved, label, false);
+            checkCanvas(tiered, layers, label);
 
             return new Body(type, tiered, layers);
         }
 
         // 'sourced' is whether a 'source' is around the layers
-        private Map<String, Layer> readLayers(ConfigurationSection parent,
-                                              String owner,
-                                              boolean sourced) {
+        private Map<String, LayerConfig> readLayers(ConfigurationSection parent,
+                                                    String owner,
+                                                    boolean sourced) {
             return readNamed(parent, "layers",
                     (entry, name) -> readLayer(entry, owner + " layer '" + name + "'", sourced));
         }
 
-        private Layer readLayer(ConfigurationSection entry,
-                                String label,
-                                boolean sourced) {
+        private LayerConfig readLayer(ConfigurationSection entry,
+                                      String label,
+                                      boolean sourced) {
             ConfigurationSection resolved = reader.extend(entry, TemplateKind.LAYER, label);
 
             reader.sections().warnUnknown(resolved, LayerFields.SCHEMA.keys(), label);
@@ -266,18 +301,21 @@ public final class DialogReader {
 
             checkSource(tiered, label);
 
-            boolean about = sourced || tiered.base().get(BodyFields.SOURCE) != null;
+            boolean about = sourced || tiered.base().get(SOURCE) != null;
             List<Props> shapes = tiered.variants();
             shapes.forEach(shape -> checkLayer(shape, about, label));
 
-            Layer layer = new Layer(
+            boolean drawsItem = shapes.stream().anyMatch(LayerFields::drawsItem);
+
+            if (!drawsItem && shapes.stream().anyMatch(shape -> shape.get(LayerFields.MODELS) != null)) {
+                reader.warn(label + " has 'models' but never shows an item, ignoring it");
+            }
+
+            LayerConfig layer = new LayerConfig(
                     tiered,
                     readLayers(resolved, label, about),
-                    shapes.stream().anyMatch(LayerFields::drawsItem),
-                    shapes.stream()
-                            .mapToInt(shape -> DialogConfig.copies(shape.get(BodyFields.REPEAT)))
-                            .max()
-                            .orElse(1));
+                    drawsItem,
+                    shapes.stream().mapToInt(shape -> Grid.copies(shape.get(REPEAT))).max().orElse(1));
 
             if (layer.itemsPerCopy() > 0 && !shapes.stream().allMatch(DialogReader::placed)) {
                 reader.fail(label + " holds a real item, so its 'size', 'gap' and 'repeat' must be plain numbers, "
@@ -304,7 +342,7 @@ public final class DialogReader {
 
             Tiered tiered = reader.tiered(resolved, TemplateKind.INPUT, InputFields.SCHEMA, label);
 
-            if (tiered.base().get(InputFields.LABEL) == null) {
+            if (tiered.base().get(LABEL) == null) {
                 reader.fail(label + " has no 'label'");
             }
 
@@ -368,17 +406,15 @@ public final class DialogReader {
             Props base = element.base();
             List<Props> shapes = element.variants();
 
-            if (shapes.stream().allMatch(shape -> shape.get(BodyFields.SOURCE) == null)) {
+            if (shapes.stream().allMatch(shape -> shape.get(SOURCE) == null)) {
                 return;
             }
 
             boolean fixed = shapes.stream().allMatch(shape ->
-                    Objects.equals(shape.get(BodyFields.SOURCE), base.get(BodyFields.SOURCE))
-                            && Objects.equals(shape.get(BodyFields.REPEAT), base.get(BodyFields.REPEAT)));
+                    Objects.equals(shape.get(SOURCE), base.get(SOURCE))
+                            && Objects.equals(shape.get(REPEAT), base.get(REPEAT)));
 
-            if (!fixed || !Stream.concat(
-                            Stream.of(base.get(BodyFields.SOURCE)),
-                            base.get(BodyFields.REPEAT, List.of()).stream())
+            if (!fixed || !Stream.concat(Stream.of(base.get(SOURCE)), base.get(REPEAT, List.of()).stream())
                     .allMatch(DialogConfig::literal)) {
                 reader.fail(label + " has a 'source', so it and 'repeat' can't be set by a tier or hold placeholders");
             }
@@ -387,9 +423,9 @@ public final class DialogReader {
         private void checkLayer(Props shape,
                                 boolean sourced,
                                 String label) {
-            boolean answers = shape.get(ButtonFields.TOOLTIP) != null || shape.get(ButtonFields.ACTIONS) != null;
+            boolean answers = shape.get(TOOLTIP) != null || shape.get(ACTIONS) != null;
 
-            if (answers && shape.get(BodyFields.SIZE) == null) {
+            if (answers && shape.get(SIZE) == null) {
                 reader.fail(label + " has a 'tooltip' or 'actions' without 'size', the box that answers the mouse");
             }
 
@@ -401,27 +437,55 @@ public final class DialogReader {
                 checkItem(shape, label);
             }
 
+            if (!literal(shape, LayerFields.MODELS)) {
+                reader.fail(label + " has a placeholder in 'models', which can't be known when the pack is written");
+            }
+
             // a canvas is clicked as text, which can't bring what the inputs hold
-            if (shape.get(ButtonFields.ACTIONS, List.of()).stream().anyMatch(DialogReader::mentionsInput)) {
+            if (shape.get(ACTIONS, List.of()).stream().anyMatch(DialogReader::mentionsInput)) {
                 reader.fail(label + " uses '%input_<key>%' in its actions, which only a button can");
             }
         }
 
         private void checkItem(Props shape, String label) {
-            List<Integer> size = DialogConfig.numbers(shape.get(BodyFields.SIZE));
+            if (!literal(shape, SIZE)) {
+                return; // reported as not placed
+            }
 
-            if (size.size() != 2 || !size.get(0).equals(size.get(1))) {
-                reader.fail(label + " has an item, which needs a square 'size' to say how big it is drawn");
+            List<Integer> size = DialogConfig.numbers(shape.get(SIZE));
+
+            if (size.size() != 2 || !size.get(0).equals(size.get(1)) || size.get(0) < 1) {
+                reader.fail(label + " has an item, which needs a square 'size' of at least 1 to say how big it is drawn");
             }
         }
 
-        // what a canvas as a whole has to hold for its real items
-        private void checkItems(Tiered canvas,
-                                Map<String, Layer> layers,
-                                String label) {
-            if (Layer.items(layers) > 0
-                    && !canvas.variants().stream().allMatch(shape -> literal(shape, BodyFields.SIZE))) {
-                reader.fail(label + " holds real items, so its 'size' can't hold placeholders");
+        private void checkCanvas(Tiered canvas,
+                                 Map<String, LayerConfig> layers,
+                                 String label) {
+            boolean crowded = LayerConfig.count(layers) > DialogConfig.MAX_COPIES;
+
+            if (crowded) {
+                reader.fail(label + " can put more than " + DialogConfig.MAX_COPIES
+                        + " layers on its canvas, lower a 'repeat'");
+            }
+
+            boolean items = !crowded && LayerConfig.items(layers) > 0;
+
+            for (Props shape : canvas.variants()) {
+                if (!literal(shape, SIZE)) {
+                    if (items) {
+                        reader.fail(label + " holds real items, so its 'size' can't hold placeholders");
+                    }
+
+                    continue;
+                }
+
+                List<Integer> size = DialogConfig.numbers(shape.get(SIZE));
+
+                if (size.size() == 2 && (size.get(0) < 1 || size.get(0) > DialogMetrics.MAX_CANVAS_WIDTH || size.get(1) < 1)) {
+                    reader.fail(label + " needs a 'size' of at least 1 each way, and at most "
+                            + DialogMetrics.MAX_CANVAS_WIDTH + " wide");
+                }
             }
         }
 
@@ -460,14 +524,33 @@ public final class DialogReader {
             }
 
             // what holds a placeholder is NaN here, which no comparison holds for
-            if (ExprEvaluator.calculate(max) < ExprEvaluator.calculate(min)) {
+            double low = ExprEvaluator.calculate(min);
+            double high = ExprEvaluator.calculate(max);
+            String initial = shape.get(InputFields.INITIAL);
+            double start = initial != null ? ExprEvaluator.calculate(initial) : Double.NaN;
+
+            if (high < low) {
                 reader.fail(label + " has a 'max' lower than its 'min'");
+            } else if (start < low || start > high) {
+                reader.warn(label + " has an 'initial' outside 'min' and 'max', it will be moved inside");
             }
 
             String step = shape.get(InputFields.STEP);
 
-            if (step != null && ExprEvaluator.calculate(step) <= 0) {
-                reader.warn(label + " has a 'step' that isn't a positive number, it will be ignored");
+            if (step != null) {
+                double size = ExprEvaluator.calculate(step);
+
+                if (size <= 0) {
+                    reader.warn(label + " has a 'step' that isn't a positive number, it will be ignored");
+                } else {
+                    if (offGrid(high, low, size)) {
+                        reader.warn(label + " has a 'max' that no 'step' from 'min' lands on, so it can't be picked");
+                    }
+
+                    if (offGrid(start, low, size)) {
+                        reader.warn(label + " has an 'initial' between two steps, it will be moved to one");
+                    }
+                }
             }
 
             String format = shape.get(InputFields.LABEL_FORMAT);
@@ -479,12 +562,12 @@ public final class DialogReader {
 
         private void checkButton(Tiered button,
                                  String label) {
-            if (button.base().get(ButtonFields.LABEL) == null && button.base().get(BodyFields.SOURCE) == null) {
+            if (button.base().get(LABEL) == null && button.base().get(SOURCE) == null) {
                 reader.fail(label + " has no 'label', and no 'source' to take one from");
             }
 
             for (Props shape : button.variants()) {
-                List<String> actions = shape.get(ButtonFields.ACTIONS);
+                List<String> actions = shape.get(ACTIONS);
                 long clientSide = Stream.of(
                         shape.get(ButtonFields.URL), shape.get(ButtonFields.COPY), shape.get(ButtonFields.SUGGEST)
                 ).filter(Objects::nonNull).count();
@@ -502,7 +585,7 @@ public final class DialogReader {
                     reader.fail(label + " has 'validate', which a 'url', 'copy' or 'suggest' button can't use");
                 }
 
-                if (shape.get(ButtonFields.COOLDOWN) != null || shape.get(ButtonFields.COOLDOWN_MESSAGE) != null) {
+                if (shape.get(COOLDOWN) != null || shape.get(COOLDOWN_MESSAGE) != null) {
                     reader.fail(label + " has a cooldown, which a 'url', 'copy' or 'suggest' button can't use");
                 }
 
@@ -517,26 +600,30 @@ public final class DialogReader {
 
         // Whole dialog
 
+        // a 'source' or a placeholder 'repeat' is only counted once the dialog is shown
         private void checkButtonCount(DialogConfig.Type type,
                                       Map<String, Tiered> buttons) {
-            long shown = buttons.values().stream().filter(button -> !button.base().is(ButtonFields.HIDDEN)).count();
+            List<Props> bases = buttons.values().stream().map(Tiered::base).toList();
+
+            if (bases.stream().anyMatch(base -> base.get(SOURCE) != null || !literal(base, REPEAT))) {
+                return;
+            }
+
+            int shown = bases.stream()
+                    .filter(base -> !base.is(HIDDEN))
+                    .mapToInt(base -> Grid.copies(base.get(REPEAT)))
+                    .sum();
 
             switch (type) {
-                case NOTICE -> {
-                    if (shown != 1) {
-                        reader.fail(context + " is a NOTICE and needs exactly one button, it has " + shown);
-                    }
-                }
-                case CONFIRMATION -> {
-                    if (shown != 2) {
-                        reader.fail(context + " is a CONFIRMATION and needs exactly two buttons, it has " + shown);
-                    }
-                }
-                case MULTI_ACTION -> {
-                    if (shown < 1) {
-                        reader.fail(context + " is a MULTI_ACTION and needs at least one button");
-                    }
-                }
+                case NOTICE -> require(shown == 1, "is a NOTICE and needs exactly one button", shown);
+                case CONFIRMATION -> require(shown == 2, "is a CONFIRMATION and needs exactly two buttons", shown);
+                case MULTI_ACTION -> require(shown > 0, "is a MULTI_ACTION and needs at least one button", shown);
+            }
+        }
+
+        private void require(boolean met, String need, int shown) {
+            if (!met) {
+                reader.fail(context + " " + need + ", it has " + shown);
             }
         }
 
@@ -591,7 +678,7 @@ public final class DialogReader {
             });
         }
 
-        // Typed text is data, never configuration. The one place it needs care is a command run with elevated
+        // Typed text is data, never configuration. The one place it needs care is an action run with elevated
         // rights, so it may only get there through an input and a button that both check it.
         private void checkElevated(Map<String, Input> inputs,
                                    Map<String, Tiered> buttons,
@@ -607,11 +694,11 @@ public final class DialogReader {
                                    Map<String, Input> inputs,
                                    String label) {
             for (Props shape : button.variants()) {
-                for (String written : shape.get(ButtonFields.ACTIONS, List.<String>of())) {
+                for (String written : shape.get(ACTIONS, List.<String>of())) {
                     // a reference is filled before the line runs, so what it holds is checked too
                     String line = Placeholders.expandReferences(written);
 
-                    if (!CONSOLE.matcher(line).find()) {
+                    if (!elevated(line)) {
                         continue;
                     }
 
@@ -624,8 +711,8 @@ public final class DialogReader {
                         if (input != null
                                 && input.type() == ControlType.TEXT
                                 && !(shape.is(ButtonFields.VALIDATE) && validated(input))) {
-                            reader.fail(label + " passes the text of input '" + key + "' to the console: the button needs "
-                                    + "'validate: true' and the input a 'validate.number' or a literal 'validate.pattern'");
+                            reader.fail(label + " passes the text of input '" + key + "' to an elevated action: the button "
+                                    + "needs 'validate: true' and the input a 'validate.number' or a literal 'validate.pattern'");
                         }
                     }
                 }
@@ -639,13 +726,14 @@ public final class DialogReader {
             if (settings.canClose()
                     || settings.afterAction() == GuiSettings.Dialog.AfterAction.CLOSE
                     || exit != null
-                    || buttons.values().stream().anyMatch(DialogReader::leaves)
-                    || body.values().stream().flatMap(Body::walk).map(Layer::tiered).anyMatch(DialogReader::leaves)) {
+                    || buttons.values().stream().anyMatch(DialogReader.this::leaves)
+                    || body.values().stream().flatMap(Body::walk).map(LayerConfig::tiered)
+                    .anyMatch(DialogReader.this::leaves)) {
                 return;
             }
 
             reader.warn(context + " can't be closed with Esc (dialog.can-close is false) and has no way out: "
-                    + "add an 'exit' button, a button that runs [close], [open] or [back], or set dialog.after-action: CLOSE");
+                    + "add an 'exit' button, a button that leaves (such as [close]), or set dialog.after-action: CLOSE");
         }
     }
 }

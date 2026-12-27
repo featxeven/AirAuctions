@@ -3,6 +3,10 @@ package com.ftxeven.airauctions.core.gui.dialog;
 import com.ftxeven.airauctions.core.gui.config.Props;
 import com.ftxeven.airauctions.core.gui.config.Schemas.ItemFields;
 import com.ftxeven.airauctions.core.gui.config.Schemas.LayerFields;
+import com.ftxeven.airauctions.core.gui.dialog.canvas.CanvasDrawing;
+import com.ftxeven.airauctions.core.gui.dialog.canvas.CanvasLayout;
+import com.ftxeven.airauctions.core.gui.dialog.canvas.CanvasPack;
+import com.ftxeven.airauctions.core.gui.dialog.canvas.PackFonts;
 import com.ftxeven.airauctions.core.gui.render.Items;
 import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.message.Messenger;
@@ -24,18 +28,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-// Draws a CANVAS body as one text. Spacing characters move the cursor to each layer along a line, and the lowered
-// copies of a font move it down within the line's 9 pixels. What answers the mouse is drawn too, with hitbox glyphs,
-// as the client hits a glyph exactly where it is drawn. All of it comes from the fonts the CanvasPack writes. A real
-// item can't be text: it is a body of its own under the canvas, whose model the CanvasPack moves up to its layer
-final class CanvasRenderer {
+import static com.ftxeven.airauctions.core.gui.config.DialogMetrics.*;
 
-    static final int LINE = 9; // the client's line height, and so the hitbox glyph's
-    private static final int OBJECT_WIDTH = 8; // <head:...> and <sprite:...>
-    private static final int MAX_BODY_WIDTH = 1024;
-    private static final int WRAP_SLACK = 18; // keeps the client from wrapping a canvas line
+// Draws a CANVAS body as one text. Spacing characters move the cursor to each layer along a line, and the lowered
+// copies of a font move it down within the line. What answers the mouse is drawn too, with hitbox glyphs, as the
+// client hits a glyph exactly where it is drawn. A real item can't be text: CanvasDrawing gives it a body under the
+// canvas, and the pack moves its model up to its layer
+final class CanvasRenderer {
 
     private final Messenger messenger;
     private final Items items;
@@ -72,14 +74,17 @@ final class CanvasRenderer {
         }
     }
 
-    // the canvas being drawn: its lines and item bodies fill up as the layers are painted
+    // the canvas being drawn: its lines and real items fill up as the layers are painted
     private record Painting(Player viewer,
                             ResolvedDialog dialog,
                             ResolvedDialog.Body.Canvas canvas,
                             DialogBuilder.ClickRoute route,
-                            PackFonts fonts,
-                            List<List<Run>> lines,
-                            NavigableMap<Integer, DialogBody> bodies) {
+                            CanvasDrawing drawing,
+                            List<List<Run>> lines) {
+
+        private PackFonts fonts() {
+            return drawing.fonts();
+        }
     }
 
     // the canvas's text, followed by the bodies of the real items on it
@@ -87,21 +92,20 @@ final class CanvasRenderer {
                             ResolvedDialog dialog,
                             ResolvedDialog.Body.Canvas canvas,
                             DialogBuilder.ClickRoute route) {
-        PackFonts fonts = pack.fonts();
+        CanvasPack.Written written = pack.written();
 
-        if (fonts == null) {
+        if (written == null) {
             warn.accept("Canvas '" + canvas.name() + "' in GUI '" + dialog.guiId() + "' can't be drawn as no canvas "
                     + "pack was written, are the pack's assets there?");
             return List.of();
         }
 
-        List<List<Run>> lines = new ArrayList<>();
+        CanvasDrawing drawing = new CanvasDrawing(written, canvas.width(), canvas.height(), warn);
+        List<List<Run>> lines = IntStream.range(0, Math.ceilDiv(canvas.height(), LINE))
+                .<List<Run>>mapToObj(i -> new ArrayList<>())
+                .toList();
 
-        for (int i = 0; i < Math.ceilDiv(canvas.height(), LINE); i++) {
-            lines.add(new ArrayList<>());
-        }
-
-        Painting painting = new Painting(viewer, dialog, canvas, route, fonts, lines, new TreeMap<>());
+        Painting painting = new Painting(viewer, dialog, canvas, route, drawing, lines);
         List<ResolvedDialog.Layer> layers = canvas.layers();
 
         for (int i = 0; i < layers.size(); i++) {
@@ -113,11 +117,8 @@ final class CanvasRenderer {
             draw(painting, layer, placeholders);
 
             if (stack != null) {
-                DialogBody placed = pack.place(stack, canvas, layer, icon.body(), context(dialog, layer));
-
-                if (placed != null) {
-                    painting.bodies().put(icon.body(), placed);
-                }
+                CanvasLayout.Box box = new CanvasLayout.Box(layer.x(), layer.y(), layer.width(), layer.height());
+                drawing.item(stack, box, icon.body(), context(dialog, layer));
             }
 
             if (layer.interactive()) {
@@ -126,18 +127,11 @@ final class CanvasRenderer {
         }
 
         Component text = Component.join(JoinConfiguration.newlines(),
-                lines.stream().map(runs -> row(runs, canvas.width(), fonts)).toList());
+                lines.stream().map(runs -> row(runs, canvas.width(), drawing.fonts())).toList());
 
         List<DialogBody> body = new ArrayList<>();
-        body.add(DialogBody.plainMessage(text, Math.min(MAX_BODY_WIDTH, canvas.width() + WRAP_SLACK)));
-
-        // each copy in the pack is written for one body, so what isn't showing before the last item leaves a gap
-        int last = painting.bodies().isEmpty() ? -1 : painting.bodies().lastKey();
-
-        for (int i = 0; i <= last; i++) {
-            DialogBody item = painting.bodies().get(i);
-            body.add(item != null ? item : pack.gap());
-        }
+        body.add(DialogBody.plainMessage(text, Math.min(MAX_WIDTH, canvas.width() + WRAP_SLACK)));
+        body.addAll(drawing.bodies());
 
         return body;
     }
@@ -323,7 +317,10 @@ final class CanvasRenderer {
             case TextComponent text -> text.content().codePoints()
                     .map(symbol -> fonts.advance(key, symbol) + (heavy ? 1 : 0))
                     .sum();
-            case ObjectComponent ignored -> OBJECT_WIDTH;
+            case ObjectComponent ignored -> {
+                warnSnapped(painting, y);
+                yield OBJECT_WIDTH;
+            }
             default -> {
                 warn.accept("'<lang:...>', '<key:...>' and the like can't be measured, don't use them on a canvas");
                 yield 0;
@@ -341,6 +338,18 @@ final class CanvasRenderer {
         Component rebuilt = component.children(children);
 
         return new Measured(rebuilt.style(rebuilt.style().font(fonts.lowered(key, y))), width);
+    }
+
+    // a head or sprite draws with a font of its own, so no lowered copy reaches it
+    private void warnSnapped(Painting painting,
+                             int y) {
+        int offset = Math.floorMod(y, LINE);
+
+        if (offset != 0) {
+            warn.accept("A <head:...> or <sprite:...> of canvas '" + painting.canvas().name() + "' in GUI '"
+                    + painting.dialog().guiId() + "' is at y " + y + " but shows at y " + (y - offset)
+                    + ": use a multiple of " + LINE);
+        }
     }
 
     private void place(Painting painting,

@@ -10,7 +10,6 @@ import com.ftxeven.airauctions.core.gui.config.Props.Schema;
 import com.ftxeven.airauctions.core.gui.config.SharedConfig.TemplateKind;
 import com.ftxeven.airauctions.core.gui.load.ConfigReader;
 import com.ftxeven.airauctions.core.gui.load.Sections;
-import com.ftxeven.airauctions.core.gui.render.MaterialResolver;
 import net.kyori.adventure.key.Key;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
@@ -25,7 +24,39 @@ import java.util.stream.Stream;
 // A field says its key, its type and how it is read
 public final class Schemas {
 
+    // what more than one kind of block has. A value is only found through the field that read it, so each is here once
+    public static final Field<Boolean> HIDDEN = Field.bool("hidden");
+    // a count of copies, or '[columns, rows]'
+    public static final Field<List<String>> REPEAT = Field.numbers("repeat", 1, 2);
+    // a list the screen holds, each copy taking the entry of its number. An ITEM entry starts from its item instead of
+    // a 'material', buttons and canvas layers take its click, hover and placeholders
+    public static final Field<String> SOURCE = Field.text("source");
+    // '[width, height]' of a canvas, or of a layer on one
+    public static final Field<List<String>> SIZE = Field.numbers("size", 2, 2);
+    // the resource pack's font that a canvas, or a layer on one, draws with
+    public static final Field<Key> FONT = Field.font("font");
+    public static final Field<List<String>> TEXT = Field.lines("text");
+    public static final Field<Integer> WIDTH = Field.ranged("width", 1, DialogMetrics.MAX_WIDTH);
+    public static final Field<String> LABEL = Field.alias("label");
+    public static final Field<List<String>> TOOLTIP = Field.lines("tooltip");
+    // of a button or a layer: a plain list, as both have a single click
+    public static final Field<List<String>> ACTIONS = Field.custom("actions", Schemas::singleClick);
+    public static final Field<Double> COOLDOWN = Field.decimal("cooldown");
+    public static final Field<String> COOLDOWN_MESSAGE = Field.alias("cooldown-message");
+
     private Schemas() {
+    }
+
+    private static @Nullable List<String> singleClick(ConfigReader reader,
+                                                      ConfigurationSection sec,
+                                                      String key,
+                                                      String label) {
+        if (sec.isConfigurationSection(key)) {
+            reader.fail(label + ": 'actions' is a plain list in a dialog, click keys like 'left' or 'any' don't exist");
+            return null;
+        }
+
+        return reader.aliases().expandAll(sec.getStringList(key), label + " actions");
     }
 
     public static final class ItemFields {
@@ -45,8 +76,8 @@ public final class Schemas {
         public static final Field<Integer> DAMAGE = Field.integer("damage");
         public static final Field<String> LEATHER_COLOR = Field.text("leather-color");
         public static final Field<String> POTION_COLOR = Field.text("potion-color");
-        public static final Field<Double> COOLDOWN = Field.decimal("cooldown");
-        public static final Field<String> COOLDOWN_MESSAGE = Field.alias("cooldown-message");
+        public static final Field<Double> COOLDOWN = Schemas.COOLDOWN;
+        public static final Field<String> COOLDOWN_MESSAGE = Schemas.COOLDOWN_MESSAGE;
         public static final Field<Map<ClickType, List<String>>> ACTIONS = Field.custom("actions", ItemFields::actions);
         public static final Field<ItemConfig.Animation> ANIMATION = Field.custom("animation", ItemFields::animation);
 
@@ -155,22 +186,10 @@ public final class Schemas {
 
     public static final class BodyFields {
 
-        public static final Field<List<String>> TEXT = Field.lines("text");
-        public static final Field<Integer> WIDTH = Field.ranged("width", 1, 1024);
-        public static final Field<Integer> ITEM_WIDTH = Field.ranged("width", 1, 256);
-        public static final Field<Integer> HEIGHT = Field.ranged("height", 1, 256);
+        public static final Field<Integer> ITEM_WIDTH = Field.ranged("width", 1, DialogMetrics.MAX_ITEM_SIZE);
+        public static final Field<Integer> HEIGHT = Field.ranged("height", 1, DialogMetrics.MAX_ITEM_SIZE);
         public static final Field<DialogConfig.Description> DESCRIPTION = Field.custom("description", BodyFields::description);
         public static final Field<Boolean> SHOW_DECORATIONS = Field.bool("show-decorations");
-        public static final Field<Boolean> HIDDEN = Field.bool("hidden");
-        // a count of copies, or '[columns, rows]'
-        public static final Field<List<String>> REPEAT = Field.numbers("repeat", 1, 2);
-        // a list the screen holds, each copy taking the entry of its number. An ITEM entry starts from its item
-        // instead of a 'material', buttons and canvas layers take its click, hover and placeholders
-        public static final Field<String> SOURCE = Field.text("source");
-        // '[width, height]' of a canvas, or of a layer on one
-        public static final Field<List<String>> SIZE = Field.numbers("size", 2, 2);
-        // the resource pack's font that a canvas, or a layer on one, draws with
-        public static final Field<Key> FONT = Field.font("font");
 
         public static final Schema TEXT_SCHEMA = Schema.of(TEXT, WIDTH, HIDDEN, REPEAT, SOURCE).typed();
         public static final Schema ITEM_SCHEMA = ItemFields.APPEARANCE
@@ -204,12 +223,12 @@ public final class Schemas {
                     block.isSet("text")
                             ? reader.aliases().expandAll(Sections.lines(block, "text"), where + " text")
                             : null,
-                    reader.range(block, "width", 1, 1024, where)
+                    reader.range(block, "width", 1, DialogMetrics.MAX_WIDTH, where)
             );
         }
     }
 
-    // one layer of a CANVAS. What it shares with body entries, buttons and items is declared there
+    // one layer of a CANVAS, on top of what it shares with other blocks
     public static final class LayerFields {
 
         public static final Field<List<String>> AT = Field.numbers("at", 2, 2);
@@ -220,23 +239,27 @@ public final class Schemas {
         public static final Field<List<String>> GAP = Field.numbers("gap", 1, 2);
         // draws the item of the entry the layer is about ('source' on it or around it), its own item keys on top
         public static final Field<Boolean> SOURCE_ITEM = Field.bool("source-item");
+        // the models the layer's item can have when neither 'material' nor 'item-model' says on load, each written
+        // as an 'item-model'. The pack then holds copies of these alone
+        public static final Field<List<String>> MODELS = Field.lines("models");
 
         public static final Schema SCHEMA = new Schema(List.of(
                 AT,
-                BodyFields.SIZE,
+                SIZE,
                 GLYPH,
-                BodyFields.TEXT,
+                TEXT,
                 ALIGN,
-                BodyFields.FONT,
-                BodyFields.REPEAT,
+                FONT,
+                REPEAT,
                 GAP,
                 SOURCE_ITEM,
-                BodyFields.SOURCE,
-                ButtonFields.TOOLTIP,
-                ButtonFields.ACTIONS,
-                ButtonFields.COOLDOWN,
-                ButtonFields.COOLDOWN_MESSAGE,
-                ButtonFields.HIDDEN
+                MODELS,
+                SOURCE,
+                TOOLTIP,
+                ACTIONS,
+                COOLDOWN,
+                COOLDOWN_MESSAGE,
+                HIDDEN
         ), Set.of("template", "priority", "layers"))
                 .plus(ItemFields.APPEARANCE.fields().toArray(Field<?>[]::new));
 
@@ -255,26 +278,11 @@ public final class Schemas {
             return drawsItem(props) && !props.is(ItemFields.HIDE_TOOLTIP)
                     && (props.get(ItemFields.DISPLAY_NAME) != null || props.get(ItemFields.LORE) != null);
         }
-
-        // whether 'item-model' or 'material' say on load what the item looks like. Every head shares one model
-        public static boolean namesModel(Props props) {
-            String model = props.get(ItemFields.ITEM_MODEL);
-
-            if (model != null) {
-                return DialogConfig.literal(model);
-            }
-
-            String material = props.get(ItemFields.MATERIAL);
-
-            return material != null && (MaterialResolver.isHead(material) || DialogConfig.literal(material));
-        }
     }
 
     public static final class InputFields {
 
-        public static final Field<String> LABEL = Field.alias("label");
         public static final Field<Boolean> LABEL_VISIBLE = Field.bool("label-visible");
-        public static final Field<Integer> WIDTH = Field.ranged("width", 1, 1024);
         public static final Field<String> INITIAL = Field.text("initial");
         public static final Field<Integer> MAX_LENGTH = Field.ranged("max-length", 1, Integer.MAX_VALUE);
         public static final Field<Multiline> MULTILINE = Field.custom("multiline", InputFields::multiline);
@@ -286,7 +294,6 @@ public final class Schemas {
         public static final Field<String> MAX = Field.text("max");
         public static final Field<String> STEP = Field.text("step");
         public static final Field<String> LABEL_FORMAT = Field.alias("label-format");
-        public static final Field<Boolean> HIDDEN = Field.bool("hidden");
 
         public static final Schema SCHEMA = Schema.of(
                 LABEL,
@@ -324,7 +331,7 @@ public final class Schemas {
 
             return new Multiline(
                     reader.range(block, "max-lines", 1, Integer.MAX_VALUE, where),
-                    reader.range(block, "height", 1, 512, where)
+                    reader.range(block, "height", 1, DialogMetrics.MAX_INPUT_HEIGHT, where)
             );
         }
 
@@ -401,17 +408,10 @@ public final class Schemas {
 
     public static final class ButtonFields {
 
-        public static final Field<String> LABEL = Field.alias("label");
-        public static final Field<List<String>> TOOLTIP = Field.lines("tooltip");
-        public static final Field<Integer> WIDTH = Field.ranged("width", 1, 1024);
-        public static final Field<List<String>> ACTIONS = Field.custom("actions", ButtonFields::actions);
         public static final Field<String> URL = Field.text("url");
         public static final Field<String> COPY = Field.text("copy");
         public static final Field<String> SUGGEST = Field.text("suggest");
         public static final Field<Boolean> VALIDATE = Field.bool("validate");
-        public static final Field<Double> COOLDOWN = Field.decimal("cooldown");
-        public static final Field<String> COOLDOWN_MESSAGE = Field.alias("cooldown-message");
-        public static final Field<Boolean> HIDDEN = Field.bool("hidden");
 
         public static final Schema SCHEMA = Schema.of(
                 LABEL,
@@ -425,8 +425,8 @@ public final class Schemas {
                 COOLDOWN,
                 COOLDOWN_MESSAGE,
                 HIDDEN,
-                BodyFields.REPEAT,
-                BodyFields.SOURCE
+                REPEAT,
+                SOURCE
         );
 
         // the footer button only leaves the dialog: the client carries out nothing for it, it has no cooldown, and
@@ -435,19 +435,6 @@ public final class Schemas {
                 "cooldown", "cooldown-message", "url", "copy", "suggest", "repeat", "source");
 
         private ButtonFields() {
-        }
-
-        // a plain list: a button has a single click
-        private static @Nullable List<String> actions(ConfigReader reader,
-                                                      ConfigurationSection sec,
-                                                      String key,
-                                                      String label) {
-            if (sec.isConfigurationSection(key)) {
-                reader.fail(label + ": 'actions' is a plain list in a dialog, click keys like 'left' or 'any' don't exist");
-                return null;
-            }
-
-            return reader.aliases().expandAll(sec.getStringList(key), label + " actions");
         }
     }
 }

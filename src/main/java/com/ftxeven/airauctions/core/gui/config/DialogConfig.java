@@ -3,7 +3,6 @@ package com.ftxeven.airauctions.core.gui.config;
 import com.ftxeven.airauctions.core.condition.ExprEvaluator;
 import org.jetbrains.annotations.Nullable;
 
-import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -31,9 +30,6 @@ public record DialogConfig(Type type,
 
     // '%key%', or '{key}' spliced into another. Neither the '{3}' nor the '\p{L}' of a regex is one
     private static final Pattern PLACEHOLDER = Pattern.compile("%|(?<!\\\\[pP])\\{[A-Za-z_][A-Za-z0-9_]*}");
-
-    // the counters of a copy and of those around it: the only placeholders whose values are known on load
-    private static final Pattern COUNTER = Pattern.compile("[%{]((?:parent_)*(?:index|column|row))[%}]");
 
     public DialogConfig {
         state = frozen(state);
@@ -63,43 +59,25 @@ public record DialogConfig(Type type,
         return !PLACEHOLDER.matcher(value).find();
     }
 
-    // 'value' with the counters 'vars' holds filled in
-    public static String fill(String value, Map<String, String> vars) {
-        return COUNTER.matcher(value).replaceAll(match ->
-                Matcher.quoteReplacement(vars.getOrDefault(match.group(1), match.group())));
-    }
-
-    // whether 'value' depends on nothing but where a copy is among its repeats
-    public static boolean counted(String value) {
-        return literal(COUNTER.matcher(value).replaceAll("0"));
-    }
-
-    // A plain number, written or typed
-    public static @Nullable Double number(@Nullable String text) {
-        if (text == null) {
-            return null;
+    // the whole numbers of a written '[x, y]'. Empty when it isn't written or one of them isn't a number
+    public static List<Integer> numbers(@Nullable List<String> values) {
+        if (values == null) {
+            return List.of();
         }
 
-        try {
-            double value = new BigDecimal(text.trim()).doubleValue();
-            return Double.isFinite(value) ? value : null;
-        } catch (NumberFormatException e) {
-            return null;
+        List<Integer> numbers = new ArrayList<>(values.size());
+
+        for (String value : values) {
+            double number = ExprEvaluator.calculate(value);
+
+            if (!Double.isFinite(number)) {
+                return List.of();
+            }
+
+            numbers.add((int) Math.round(number));
         }
-    }
 
-    // the whole numbers of literal values, such as a written '[x, y]'. Empty when there are none
-    public static List<Integer> numbers(@Nullable List<String> literals) {
-        return literals == null ? List.of() : literals.stream()
-                                              .map(value -> (int) Math.round(ExprEvaluator.calculate(value)))
-                                              .toList();
-    }
-
-    // how many copies a literal 'repeat' makes
-    public static int copies(@Nullable List<String> repeat) {
-        Grid grid = Grid.of(numbers(repeat));
-
-        return grid != null ? grid.size() : 1;
+        return numbers;
     }
 
     public enum Type {
@@ -121,8 +99,7 @@ public record DialogConfig(Type type,
         SLIDER
     }
 
-    public enum NumberKind
-    {
+    public enum NumberKind {
         INTEGER,
         DOUBLE
     }
@@ -134,9 +111,13 @@ public record DialogConfig(Type type,
         RIGHT
     }
 
-    // the columns and rows a 'repeat' asks for
+    // the columns and rows of a 'repeat', and the counters its copies fill in: %index%, %column% and %row%, with those
+    // of a repeat around it as %parent_<name>%
     public record Grid(int columns,
                        int rows) {
+
+        // the only placeholders whose values are known on load
+        private static final Pattern COUNTER = Pattern.compile("[%{]((?:parent_)*(?:index|column|row))[%}]");
 
         // null when the element isn't repeated
         public static @Nullable Grid of(List<Integer> repeat) {
@@ -149,22 +130,50 @@ public record DialogConfig(Type type,
                     repeat.size() < 2 ? 1 : Math.clamp(repeat.get(1), 0, MAX_COPIES));
         }
 
+        public static int sizeOf(@Nullable Grid grid) {
+            return grid != null ? grid.size() : 1;
+        }
+
+        // how many copies a literal 'repeat' makes
+        public static int copies(@Nullable List<String> literals) {
+            return sizeOf(of(numbers(literals)));
+        }
+
+        // 'value' with the counters 'counters' holds filled in
+        public static String fill(String value, Map<String, String> counters) {
+            return COUNTER.matcher(value).replaceAll(match ->
+                    Matcher.quoteReplacement(counters.getOrDefault(match.group(1), match.group())));
+        }
+
+        // whether 'value' depends on nothing but where a copy is among its repeats
+        public static boolean counted(String value) {
+            return literal(COUNTER.matcher(value).replaceAll("0"));
+        }
+
         public int size() {
             return Math.min(columns * rows, MAX_COPIES);
         }
 
-        // the counters of copy 'copy'. Those of a repeat around it move to '%parent_<name>%', and so on out
-        public void count(Map<String, String> vars, int copy) {
-            push(vars, "index", copy + 1);
-            push(vars, "column", copy % columns + 1);
-            push(vars, "row", copy / columns + 1);
+        public int column(int copy) {
+            return copy % columns;
         }
 
-        private static void push(Map<String, String> vars, String name, int number) {
+        public int row(int copy) {
+            return copy / columns;
+        }
+
+        // adds the counters of copy 'copy'. Those of a repeat around it move to '%parent_<name>%', and so on out
+        public void count(Map<String, String> counters, int copy) {
+            push(counters, "index", copy + 1);
+            push(counters, "column", column(copy) + 1);
+            push(counters, "row", row(copy) + 1);
+        }
+
+        private static void push(Map<String, String> counters, String name, int number) {
             String pushed = String.valueOf(number);
 
             for (String key = name; pushed != null; key = "parent_" + key) {
-                pushed = vars.put(key, pushed);
+                pushed = counters.put(key, pushed);
             }
         }
     }
@@ -172,23 +181,24 @@ public record DialogConfig(Type type,
     // 'layers' is only filled for a CANVAS
     public record Body(BodyType type,
                        Tiered tiered,
-                       Map<String, Layer> layers) {
+                       Map<String, LayerConfig> layers) {
         public Body {
             layers = frozen(layers);
         }
 
         // every layer, however deep
-        public Stream<Layer> walk() {
-            return layers.values().stream().flatMap(Layer::walk);
+        public Stream<LayerConfig> walk() {
+            return layers.values().stream().flatMap(LayerConfig::walk);
         }
     }
 
-    // 'drawsItem' and 'copies' are the most any tier does, so that every real item has its own body under the canvas
-    public record Layer(Tiered tiered,
-                        Map<String, Layer> layers,
-                        boolean drawsItem,
-                        int copies) {
-        public Layer {
+    // one layer of a canvas. 'drawsItem' and 'copies' are the most any tier does, so that every real item has its own
+    // body under the canvas
+    public record LayerConfig(Tiered tiered,
+                              Map<String, LayerConfig> layers,
+                              boolean drawsItem,
+                              int copies) {
+        public LayerConfig {
             layers = frozen(layers);
         }
 
@@ -198,12 +208,27 @@ public record DialogConfig(Type type,
         }
 
         // the real items every copy of 'layers' can show
-        public static int items(Map<String, Layer> layers) {
+        public static int items(Map<String, LayerConfig> layers) {
             return layers.values().stream().mapToInt(layer -> layer.copies * layer.itemsPerCopy()).sum();
         }
 
-        private Stream<Layer> walk() {
-            return Stream.concat(Stream.of(this), layers.values().stream().flatMap(Layer::walk));
+        // the most layers 'layers' can put on a canvas. Stops just past the limit, so that it can't overflow
+        public static int count(Map<String, LayerConfig> layers) {
+            long total = 0;
+
+            for (LayerConfig layer : layers.values()) {
+                total += layer.copies * (1L + count(layer.layers));
+
+                if (total > MAX_COPIES) {
+                    return MAX_COPIES + 1;
+                }
+            }
+
+            return (int) total;
+        }
+
+        private Stream<LayerConfig> walk() {
+            return Stream.concat(Stream.of(this), layers.values().stream().flatMap(LayerConfig::walk));
         }
     }
 

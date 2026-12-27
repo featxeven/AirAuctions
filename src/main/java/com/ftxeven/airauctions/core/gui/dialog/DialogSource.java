@@ -4,7 +4,7 @@ import com.ftxeven.airauctions.core.gui.GuiSession;
 import com.ftxeven.airauctions.core.gui.config.DialogConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiConfig;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
-import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
+import com.ftxeven.airauctions.core.gui.render.RenderEntry;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;

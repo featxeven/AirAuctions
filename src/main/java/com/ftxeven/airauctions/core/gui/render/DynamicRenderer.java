@@ -1,7 +1,6 @@
 package com.ftxeven.airauctions.core.gui.render;
 
 import com.ftxeven.airauctions.core.gui.GuiSession;
-import com.ftxeven.airauctions.core.gui.inventory.RenderEntry;
 import org.bukkit.entity.Player;
 
 import java.util.List;

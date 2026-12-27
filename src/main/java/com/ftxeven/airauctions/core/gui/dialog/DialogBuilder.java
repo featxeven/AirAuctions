@@ -3,6 +3,7 @@ package com.ftxeven.airauctions.core.gui.dialog;
 import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog.Body;
 import com.ftxeven.airauctions.core.gui.dialog.ResolvedDialog.Input;
+import com.ftxeven.airauctions.core.gui.dialog.canvas.CanvasPack;
 import com.ftxeven.airauctions.core.gui.render.Items;
 import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.message.Messenger;

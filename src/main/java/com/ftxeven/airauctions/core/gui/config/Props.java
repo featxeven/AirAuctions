@@ -9,7 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 import java.util.function.Consumer;
 
-// The values of one configured block (an item, a dialog entry, a priority tier) by field
+// The values of one configured block (an item, a dialog entry, a priority tier), each under the field that read it:
+// two fields sharing a key, such as the 'actions' of an item and of a button, can't be mistaken for each other
 public final class Props {
 
     public static final Props EMPTY = new Props(Map.of());
@@ -133,19 +134,19 @@ public final class Props {
         }
     }
 
-    private final Map<String, Object> values;
+    private final Map<Field<?>, Object> values;
 
-    private Props(Map<String, Object> values) {
+    private Props(Map<Field<?>, Object> values) {
         this.values = values;
     }
 
-    public static Props of(Map<String, Object> values) {
+    public static Props of(Map<Field<?>, Object> values) {
         return values.isEmpty() ? EMPTY : new Props(Map.copyOf(values));
     }
 
     @SuppressWarnings("unchecked")
     public <T> @Nullable T get(Field<T> field) {
-        return (T) values.get(field.key());
+        return (T) values.get(field);
     }
 
     public <T> T get(Field<T> field,
@@ -167,7 +168,7 @@ public final class Props {
             return override;
         }
 
-        Map<String, Object> merged = new LinkedHashMap<>(values);
+        Map<Field<?>, Object> merged = new LinkedHashMap<>(values);
         merged.putAll(override.values);
 
         return new Props(Map.copyOf(merged));

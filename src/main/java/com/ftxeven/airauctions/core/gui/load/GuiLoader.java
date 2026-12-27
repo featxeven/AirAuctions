@@ -1,6 +1,7 @@
 package com.ftxeven.airauctions.core.gui.load;
 
 import com.ftxeven.airauctions.core.config.ResourceExtractor;
+import com.ftxeven.airauctions.core.gui.action.Actions;
 import com.ftxeven.airauctions.core.gui.config.*;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.BiPredicate;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -34,6 +36,7 @@ public final class GuiLoader {
     private final Path guisFolder;
     private final SettingsReader settingsReader;
     private final Set<String> layoutReplaceKeys;
+    private final BiPredicate<String, Actions.Trait> traits;
 
     private volatile SharedConfig shared;
     private volatile ConfigReader reader;
@@ -42,12 +45,14 @@ public final class GuiLoader {
 
     public GuiLoader(JavaPlugin plugin,
                      Set<String> layoutReplaceKeys,
-                     boolean canHidePlayerInventory) {
+                     boolean canHidePlayerInventory,
+                     BiPredicate<String, Actions.Trait> traits) {
         this.resourceExtractor = new ResourceExtractor(plugin);
         this.logger = plugin.getLogger();
         this.guisFolder = plugin.getDataFolder().toPath().resolve("guis");
         this.settingsReader = new SettingsReader(logger, canHidePlayerInventory);
         this.layoutReplaceKeys = Set.copyOf(layoutReplaceKeys);
+        this.traits = traits;
     }
 
     public boolean load() {
@@ -122,7 +127,7 @@ public final class GuiLoader {
         SharedConfig newShared = new SharedConfig(defaults, aliases, templates.templates(), pack);
 
         reader = new ConfigReader(logger, newShared);
-        dialogReader = new DialogReader(reader);
+        dialogReader = new DialogReader(reader, traits);
 
         List<Path> ymlFiles;
 
@@ -240,7 +245,7 @@ public final class GuiLoader {
         settingsReader.check(settingsSec, describe(id, "") + " settings");
         checkPageSettings(pagesSec, id);
 
-        Layer base = readLayer(
+        Variant base = readVariant(
                 settingsSec,
                 yaml.getConfigurationSection("items"),
                 yaml.getConfigurationSection("layout"),
@@ -268,17 +273,17 @@ public final class GuiLoader {
                 : "GUI '" + id + "', " + label;
     }
 
-    // resolves one layer of a GUI (the file itself, a context or a page) from its raw sections, on top of
-    // shared.yml 'defaults'. 'beneath' is the layer this one was laid over, so that what is identical to it is
+    // resolves one variant of a GUI (the file itself, a context or a page) from its raw sections, on top of
+    // shared.yml 'defaults'. 'beneath' is the variant this one was laid over, so that what is identical to it is
     // not read twice
-    private @Nullable Layer readLayer(@Nullable ConfigurationSection settingsSec,
-                                      @Nullable ConfigurationSection itemsSec,
-                                      @Nullable ConfigurationSection layoutSec,
-                                      @Nullable ConfigurationSection dialogSec,
-                                      @Nullable Layer beneath,
-                                      String id,
-                                      String label,
-                                      SharedConfig shared) {
+    private @Nullable Variant readVariant(@Nullable ConfigurationSection settingsSec,
+                                          @Nullable ConfigurationSection itemsSec,
+                                          @Nullable ConfigurationSection layoutSec,
+                                          @Nullable ConfigurationSection dialogSec,
+                                          @Nullable Variant beneath,
+                                          String id,
+                                          String label,
+                                          SharedConfig shared) {
         String context = describe(id, label);
 
         GuiSettings settings = settingsReader.read(
@@ -308,12 +313,12 @@ public final class GuiLoader {
 
         Map<String, ItemConfig> items = readItems(itemsSec, id, settings.inventory().size());
 
-        return new Layer(settingsSec, itemsSec, layoutSec, dialogSec, settings, items, dialog);
+        return new Variant(settingsSec, itemsSec, layoutSec, dialogSec, settings, items, dialog);
     }
 
     private @Nullable DialogConfig readDialog(@Nullable ConfigurationSection dialogSec,
                                               GuiSettings settings,
-                                              @Nullable Layer beneath,
+                                              @Nullable Variant beneath,
                                               String context) {
         if (dialogSec == null) {
             logger.warning(context + " is shown as a dialog but has no 'dialog' section, skipping it");
@@ -394,7 +399,7 @@ public final class GuiLoader {
     private Map<String, GuiConfig> readContexts(@Nullable ConfigurationSection sec,
                                                 String id,
                                                 SharedConfig shared,
-                                                Layer base,
+                                                Variant base,
                                                 @Nullable ConfigurationSection pagesSec) {
         if (sec == null) {
             return Map.of();
@@ -413,9 +418,9 @@ public final class GuiLoader {
 
             settingsReader.check(entry.getConfigurationSection("settings"), describe(id, label) + " settings");
 
-            Layer layer = overlay(entry, base, id, shared, label);
+            Variant variant = overlay(entry, base, id, shared, label);
 
-            contexts.put(pathKey, layer.config(id, Map.of(), readPages(pagesSec, id, label + " ", shared, layer)));
+            contexts.put(pathKey, variant.config(id, Map.of(), readPages(pagesSec, id, label + " ", shared, variant)));
         }
 
         return contexts;
@@ -425,13 +430,13 @@ public final class GuiLoader {
                                               String id,
                                               String scope,
                                               SharedConfig shared,
-                                              Layer base) {
+                                              Variant base) {
         if (sec == null) {
             return Map.of();
         }
 
         int pageLimit = base.settings().pageLimit(base.settings().renderer());
-        Map<Integer, Layer> built = new LinkedHashMap<>();
+        Map<Integer, Variant> built = new LinkedHashMap<>();
 
         for (String pageKey : sec.getKeys(false)) {
             ConfigurationSection entry = sec.getConfigurationSection(pageKey);
@@ -443,8 +448,8 @@ public final class GuiLoader {
             String label = scope + "pages.'" + pageKey + "'";
             Set<Integer> numbers = Sections.slots(pageKey, describe(id, label), logger);
 
-            // pages that reach this block with the same layers beneath it share one parsed copy of it
-            Map<Layer, Layer> layered = new IdentityHashMap<>();
+            // pages that reach this block with the same variant beneath it share one parsed copy of it
+            Map<Variant, Variant> laid = new IdentityHashMap<>();
 
             for (int page : numbers) {
                 if (page < 1) {
@@ -457,33 +462,33 @@ public final class GuiLoader {
                             + pageLimit + "', it won't show there");
                 }
 
-                Layer beneath = built.getOrDefault(page, base);
+                Variant beneath = built.getOrDefault(page, base);
 
-                built.put(page, layered.computeIfAbsent(beneath, below -> overlay(entry, below, id, shared, label)));
+                built.put(page, laid.computeIfAbsent(beneath, below -> overlay(entry, below, id, shared, label)));
             }
         }
 
         Map<Integer, GuiConfig> pages = new LinkedHashMap<>();
 
-        built.forEach((page, layer) -> pages.put(page, new GuiConfig(
-                id, layer.settings(), layer.items(), layer.layoutSec(),
-                layer.dialog() != null ? layer.dialog() : base.dialog(), Map.of(), Map.of())));
+        built.forEach((page, variant) -> pages.put(page, new GuiConfig(
+                id, variant.settings(), variant.items(), variant.layoutSec(),
+                variant.dialog() != null ? variant.dialog() : base.dialog(), Map.of(), Map.of())));
 
         return pages;
     }
 
     // one override entry (a context or a page block) merged onto what's beneath it
     // An entry that can't be applied leaves what is beneath it as it was.
-    private Layer overlay(ConfigurationSection entry,
-                          Layer base,
-                          String id,
-                          SharedConfig shared,
-                          String label) {
+    private Variant overlay(ConfigurationSection entry,
+                            Variant base,
+                            String id,
+                            SharedConfig shared,
+                            String label) {
         ConfigurationSection layoutOverride = entry.getConfigurationSection("layout");
         ConfigurationSection dialogOverride = entry.getConfigurationSection("dialog");
         ConfigurationSection settingsOverride = entry.getConfigurationSection("settings");
 
-        Layer layer = readLayer(
+        Variant variant = readVariant(
                 Sections.merge(base.settingsSec(), settingsOverride, false),
                 // overridden items go last, so they win shared slots
                 Sections.merge(base.itemsSec(), entry.getConfigurationSection("items"), true),
@@ -499,7 +504,7 @@ public final class GuiLoader {
                 shared
         );
 
-        return layer != null ? layer : base;
+        return variant != null ? variant : base;
     }
 
     private @Nullable ConfigurationSection replaceFullReplaceKeys(@Nullable ConfigurationSection base,
@@ -552,13 +557,13 @@ public final class GuiLoader {
 
     // A GUI's settings/items/layout/dialog as the raw sections they were read from plus what those parsed to,
     // so a context (and then a page) can be layered on top
-    private record Layer(@Nullable ConfigurationSection settingsSec,
-                         @Nullable ConfigurationSection itemsSec,
-                         @Nullable ConfigurationSection layoutSec,
-                         @Nullable ConfigurationSection dialogSec,
-                         GuiSettings settings,
-                         Map<String, ItemConfig> items,
-                         @Nullable DialogConfig dialog
+    private record Variant(@Nullable ConfigurationSection settingsSec,
+                           @Nullable ConfigurationSection itemsSec,
+                           @Nullable ConfigurationSection layoutSec,
+                           @Nullable ConfigurationSection dialogSec,
+                           GuiSettings settings,
+                           Map<String, ItemConfig> items,
+                           @Nullable DialogConfig dialog
     ) {
         private GuiConfig config(String id,
                                  Map<String, GuiConfig> contexts,

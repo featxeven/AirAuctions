@@ -8,6 +8,7 @@ import com.ftxeven.airauctions.core.gui.config.GuiSettings;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig;
 import com.ftxeven.airauctions.core.gui.render.DynamicRenderer;
 import com.ftxeven.airauctions.core.gui.render.Items;
+import com.ftxeven.airauctions.core.gui.render.RenderEntry;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.util.Scheduler;
 import net.kyori.adventure.text.Component;

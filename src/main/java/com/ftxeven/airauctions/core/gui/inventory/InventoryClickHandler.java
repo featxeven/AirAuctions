@@ -6,6 +6,7 @@ import com.ftxeven.airauctions.core.gui.OpenOptions;
 import com.ftxeven.airauctions.core.gui.action.Actions;
 import com.ftxeven.airauctions.core.gui.config.ItemConfig;
 import com.ftxeven.airauctions.core.gui.render.Items;
+import com.ftxeven.airauctions.core.gui.render.RenderEntry;
 import com.ftxeven.airauctions.core.message.Lines;
 import com.ftxeven.airauctions.core.util.Scheduler;
 import org.bukkit.entity.Player;
@@ -16,12 +17,18 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 // what happens when a player clicks or drags inside a GUI shown as an inventory
 public final class InventoryClickHandler {
+
+    // one slot of a drag: what it held, and what the drag would leave there
+    private record Placement(int slot,
+                             @Nullable ItemStack before,
+                             ItemStack after) {
+    }
 
     private final GuiManager manager;
     private final InventoryView inventories;
@@ -85,9 +92,8 @@ public final class InventoryClickHandler {
         }
 
         ItemStack incoming = event.getOldCursor();
-        Map<Integer, ItemStack> allowed = new HashMap<>();
+        List<Placement> allowed = new ArrayList<>();
         boolean rejected = false;
-        int handedOut = 0;
 
         for (Map.Entry<Integer, ItemStack> entry : event.getNewItems().entrySet()) {
             int slot = entry.getKey();
@@ -98,17 +104,54 @@ public final class InventoryClickHandler {
             }
 
             ItemStack current = event.getView().getItem(slot);
-            handedOut += entry.getValue().getAmount() - (isEmpty(current) ? 0 : current.getAmount());
-            allowed.put(slot, entry.getValue());
+            allowed.add(new Placement(slot, current != null ? current.clone() : null, entry.getValue()));
         }
 
         if (rejected) {
+            // cancelling hands the whole cursor back, so what may go in is placed a tick later
             event.setCancelled(true);
-            allowed.forEach((slot, item) -> event.getView().setItem(slot, item));
-            returnToCursor(viewer, incoming, incoming.getAmount() - handedOut);
+            Scheduler.runEntityLater(viewer, () -> place(viewer, session, live, incoming, allowed), 1L);
+            return;
         }
 
         scheduleReconcile(viewer, session, live);
+    }
+
+    // slots and cursor change together, and only while both are as the drag found them, so nothing is placed twice
+    private static void place(Player viewer,
+                              GuiSession session,
+                              LiveContainer live,
+                              ItemStack cursor,
+                              List<Placement> placements) {
+        var view = viewer.getOpenInventory();
+
+        if (!session.active()
+                || session.liveContainer() != live
+                || !live.canModify()
+                || !session.owns(view.getTopInventory())
+                || !cursor.equals(viewer.getItemOnCursor())
+                || !placements.stream().allMatch(placement -> unchanged(placement.before(), view.getItem(placement.slot())))) {
+            return;
+        }
+
+        int remaining = cursor.getAmount();
+
+        for (Placement placement : placements) {
+            view.setItem(placement.slot(), placement.after());
+            remaining -= placement.after().getAmount() - amount(placement.before());
+        }
+
+        viewer.setItemOnCursor(remaining > 0 ? cursor.asQuantity(remaining) : null);
+        live.reconcile(session);
+    }
+
+    private static boolean unchanged(@Nullable ItemStack before,
+                                     @Nullable ItemStack now) {
+        return isEmpty(before) ? isEmpty(now) : before.equals(now);
+    }
+
+    private static int amount(@Nullable ItemStack item) {
+        return isEmpty(item) ? 0 : item.getAmount();
     }
 
     // a GUI that hides the player's inventory has nothing to trade items with
@@ -297,19 +340,6 @@ public final class InventoryClickHandler {
         ItemStack leftover = live.receive(session, source.clone());
 
         bottom.setItem(event.getSlot(), leftover != null && leftover.getAmount() > 0 ? leftover : null);
-    }
-
-    // a cancelled drag hands the whole cursor back, so what did go in is taken off it a tick later
-    private static void returnToCursor(Player viewer,
-                                       ItemStack incoming,
-                                       int remaining) {
-        Scheduler.runEntityLater(viewer, () -> {
-            ItemStack cursor = viewer.getItemOnCursor();
-
-            if (isEmpty(cursor) || cursor.isSimilar(incoming)) {
-                viewer.setItemOnCursor(remaining > 0 ? incoming.asQuantity(remaining) : null);
-            }
-        }, 1L);
     }
 
     private static void scheduleReconcile(Player viewer,

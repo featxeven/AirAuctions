@@ -1,4 +1,4 @@
-package com.ftxeven.airauctions.core.gui.inventory;
+package com.ftxeven.airauctions.core.gui.render;
 
 import com.ftxeven.airauctions.core.gui.config.Tiered;
 import org.bukkit.inventory.ItemStack;
