@@ -38,8 +38,8 @@ public final class CommonActions {
                 "subtitle", addressed(targets, (context, args) -> screen("subtitle", context, args)),
                 "title", addressed(targets, (context, args) -> screen("title", context, args)),
                 "bossbar", addressed(targets, CommonActions::bossBar),
-                "console", ActionHandler.awaited((context, args) ->
-                        CommandExecution.asConsole(context.resolve(args.strip()))),
+                "console", ActionHandler.elevated(ActionHandler.awaited((context, args) ->
+                        CommandExecution.asConsole(context.resolve(args.strip())))),
                 "player", ActionHandler.awaited(CommonActions::asPlayer));
     }
 

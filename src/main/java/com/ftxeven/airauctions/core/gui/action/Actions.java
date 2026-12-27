@@ -6,7 +6,10 @@ import com.ftxeven.airauctions.core.action.ActionList;
 import com.ftxeven.airauctions.core.condition.ConditionEvaluator;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 
@@ -15,14 +18,14 @@ import java.util.logging.Logger;
 public final class Actions {
 
     public enum Trait {
-        ELEVATED, // runs with rights the viewer doesn't have, so typed text only reaches it validated
+        ELEVATED, // the action says so itself
         LEAVES // takes the viewer off the screen
     }
 
     private static final String CONFIRM_PREFIX = "confirm:";
 
     private final ActionEngine<ActionContext> engine;
-    private final Map<Trait, Set<String>> traits = new EnumMap<>(Trait.class);
+    private final Set<String> leaving = new HashSet<>();
 
     public Actions(ConditionEvaluator conditions,
                    Logger logger) {
@@ -44,12 +47,9 @@ public final class Actions {
         return register(key, action).register(CONFIRM_PREFIX + key, gate);
     }
 
-    public Actions mark(Trait trait,
-                        String... keys) {
-        Set<String> marked = traits.computeIfAbsent(trait, unused -> new HashSet<>());
-
+    public Actions markLeaving(String... keys) {
         for (String key : keys) {
-            marked.add(key.toLowerCase(Locale.ROOT));
+            leaving.add(key.toLowerCase(Locale.ROOT));
         }
 
         return this;
@@ -64,7 +64,13 @@ public final class Actions {
             name = name.substring(CONFIRM_PREFIX.length());
         }
 
-        return traits.getOrDefault(trait, Set.of()).contains(name);
+        return switch (trait) {
+            case ELEVATED -> {
+                ActionHandler<? super ActionContext> action = engine.resolve(name);
+                yield action != null && action.runsElevated();
+            }
+            case LEAVES -> leaving.contains(name);
+        };
     }
 
     public @Nullable ActionHandler<? super ActionContext> resolve(String key) {
