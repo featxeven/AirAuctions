@@ -1,9 +1,7 @@
-# --------------------------------------------------
-# DIALOG TEMPLATES
-# Reusable dialog parts. Reference them with template: <name>
-# on a dialog, body entry, input or button.
-# --------------------------------------------------
+# AirCore - Dialog templates
+# Docs: https://airdevelopment.gitbook.io/docs/core-features/guis/shared-config#templates
 
+# Reusable dialog parts: template: <name>
 body-templates:
   # The listing the screen is about, drawn the way 'layout.listing' draws it.
   listing:

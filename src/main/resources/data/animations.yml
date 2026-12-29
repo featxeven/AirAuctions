@@ -1,12 +1,5 @@
-# AirAuctions - Animations Configuration
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# Define reusable text animations here, then reference them anywhere
-# MiniMessage text is used (messages, titles, actionbars, bossbars, etc.) with:
-#   <anim:key>  |  <a:key> (shorthand)
-#
-# 'interval' is in ticks (20 ticks = 1 second). Frames loop in order.
-
+# AirCore Animations Configuration
+# Docs: https://airdevelopment.gitbook.io/docs/core-features/messaging#animations
 animations:
 
   rainbow:

@@ -1,5 +1,8 @@
 package com.ftxeven.airauctions.service.listing.workflow;
 
+import com.ftxeven.airauctions.api.event.ListingExpireEvent;
+import com.ftxeven.airauctions.api.event.ListingPurchaseEvent;
+import com.ftxeven.airauctions.api.event.ListingSoldEvent;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.ExpansionsConfig;
 import com.ftxeven.airauctions.economy.EconomyProvider;
@@ -26,7 +29,6 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.UUID;
 
 // what is particular to auctions: how long they run, what buying costs, and the sale
@@ -135,8 +137,15 @@ public final class AuctionService {
     // Buying
 
     public Outcome<Void> purchase(Player buyer,
-                                  Listing.Auction auction,
+                                  Listing.Auction snapshot,
                                   int amount) {
+        // priced and taken from the listing as it is now, not as the caller last saw it
+        Listing.Auction auction = listings.findAuction(snapshot.info().id()).orElse(null);
+
+        if (auction == null) {
+            return Outcome.denied(Denial.UNAVAILABLE);
+        }
+
         Outcome<Void> check = checkPurchase(buyer, auction, amount);
 
         if (!check.ok()) {
@@ -147,27 +156,35 @@ public final class AuctionService {
         EconomyProvider provider = economy.get(info.economy()).orElseThrow();
         Quote quote = quote(auction, amount, provider);
 
+        if (!new ListingPurchaseEvent(buyer, auction, amount, quote.price()).callEvent()) {
+            return Outcome.denied(Denial.CANCELLED);
+        }
+
         if (!provider.withdraw(buyer, quote.price())) {
             return Outcome.denied("auctions.purchase.errors.withdraw-failed");
         }
 
-        OptionalInt remaining = listings.reduceStock(info.id(), amount);
+        // the event or the economy plugin may have filled the inventory, so look again before taking stock
+        Outcome<Void> room = checkRoom(buyer, auction, amount);
 
-        if (remaining.isEmpty()) { // another buyer got there since the check
-            players.payout(buyer.getUniqueId(), info.economy(), quote.price());
+        if (!room.ok()) {
+            players.refund(buyer.getUniqueId(), info.economy(), quote.price());
+            return room;
+        }
+
+        Listing.Auction sold = listings.reduceStock(auction, amount).orElse(null);
+
+        if (sold == null) { // another buyer got there first
+            players.refund(buyer.getUniqueId(), info.economy(), quote.price());
             return Outcome.denied(Denial.UNAVAILABLE);
         }
 
         ItemDelivery.Result delivery = listings.give(buyer, info.item(), amount);
 
-        if (delivery == ItemDelivery.Result.REJECTED) {
-            players.payout(buyer.getUniqueId(), info.economy(), quote.price());
-            return Outcome.denied("auctions.purchase.errors.inventory-full");
-        }
-
         recordSale(info, buyer.getUniqueId(), amount, quote);
         players.payout(info.seller(), info.economy(), quote.payout());
-        announceSale(info, buyer, amount, remaining.getAsInt(), quote, delivery);
+        announceSale(info, buyer, amount, sold.remainingAmount(), quote, delivery);
+        new ListingSoldEvent(auction, buyer.getUniqueId(), amount, quote.price(), quote.tax()).callEvent();
 
         return Outcome.success();
     }
@@ -222,9 +239,11 @@ public final class AuctionService {
     public void expire(Listing.Auction auction) {
         Listing.Info info = auction.info();
 
-        if (listings.transition(info.id(), ListingStatus.EXPIRED).isEmpty()) {
-            return; // already settled
+        if (listings.transition(auction, ListingStatus.EXPIRED).isEmpty()) {
+            return; // changed or already settled, the next sweep sees it as it is now
         }
+
+        new ListingExpireEvent(auction).callEvent();
 
         Map<String, String> embed = new HashMap<>();
         economy.formatInto(embed, "price", info.economy(), auction.price());

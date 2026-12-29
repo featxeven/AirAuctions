@@ -1,86 +1,78 @@
-# AirAuctions - Main Configuration
+# AirAuctions Configuration
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# --------------------------------------------------
-# GENERAL
-# --------------------------------------------------
 general:
-  lang: "en_US"                      # File name under lang/messages/<KEY>.yml
-  items-lang: "en_US"                # File name under lang/items/<KEY>.yml
-  notify-updates: true               # Notify admins on join when a new plugin version is available
-  console-feedback: true             # Send feedback to players when console runs commands targeting them
-  strict-args: true                  # Show an error if extra arguments are passed to a command
+  # Message file: lang/messages/<lang>.yml
+  lang: "en_US"
+  # Item file: lang/items/<items-lang>.yml
+  items-lang: "en_US"
+  # Notify admins on join about new releases
+  notify-updates: true
+  # Message the target when console runs a command on them
+  console-feedback: true
+  # Reject commands with extra arguments
+  strict-args: true
 
-# --------------------------------------------------
-# FORMATTING
-# --------------------------------------------------
 formatting:
-  # How durations are displayed in placeholders.
-  # DETAILED    - "2 days 3 hours 4 minutes 36 seconds"
-  # SEQUENTIAL  - One unit at a time, largest first
-  # CUSTOM      - Up to <granularity> units
+  # Duration placeholders
   duration:
+    # DETAILED   -> 2 days 3 hours 4 minutes 36 seconds
+    # SEQUENTIAL -> one unit at a time, largest first
+    # CUSTOM     -> up to <granularity> units
     mode: CUSTOM
-    granularity: 2    # 1 = only the largest unit, 4 = full breakdown
+    # 1 = largest unit only, 4 = full breakdown
+    granularity: 2
 
-  # Time pattern used in placeholders.
-  # HH:mm          -> 14:05
-  # hh:mm a        -> 02:05 PM
+  # Time pattern (HH:mm -> 14:05, hh:mm a -> 02:05 PM)
   time: "HH:mm"
-
-  # Date pattern used in placeholders.
-  # dd/MM/yy       -> 08/03/26
-  # dd MMM         -> 08 Mar
-  # MMMM dd, yyyy  -> March 08, 2026
-  # E, dd MMM      -> Sun, 08 Mar
+  # Date pattern (dd/MM/yy, dd MMM, MMMM dd, yyyy, E, dd MMM)
   date: "dd/MM/yy"
-
-  # Zone both 'time' and 'date' above are computed against.
-  # Use a valid IANA zone id (https://timeapi.io/documentation/iana-timezones),
-  # or "system" to use the JVM's default zone.
+  # IANA zone id for time/date, or "system" for the JVM default
   timezone: "system"
 
-# --------------------------------------------------
-# LISTINGS  (shared by both auctions and bids)
-# --------------------------------------------------
+# Shared by auctions and bids
 listings:
+  # Active listings per player. Bypass: airauctions.bypass.limit.<number>
+  max-active: 3
+  # History GUI entries per player, -1 = unlimited
+  max-history: 150
+  # Expired GUI entries per player, -1 = unlimited
+  max-expired: 50
+  # Seconds between listings, -1 = disabled.
+  # Bypass: airauctions.bypass.cooldown
+  cooldown: 5
 
-  # --- Limits ---
-  max-active: 3                      # Max active listings per player. Bypass: airauctions.bypass.limit.<number>
-  max-history: 150                   # Max entries shown in the history GUI per player. -1 = unlimited
-  max-expired: 50                    # Max entries allowed in the expired GUI per player. -1 = unlimited.
-  cooldown: 5                        # Seconds between listings per player. -1 = disabled. Bypass: airauctions.bypass.cooldown
-
-  # --- Item amount ---
-  # Controls how /ah sell and /ah bid handle the optional [amount] argument.
-  # REQUIRED  - argument must always be provided
-  # OPTIONAL  - argument may be omitted; defaults to the full held stack
-  # DISABLED  - argument is never accepted; always uses the full held stack
+  # [amount] argument of /ah sell and /ah bid
+  # REQUIRED -> must be provided
+  # OPTIONAL -> defaults to the full held stack
+  # DISABLED -> not accepted, always the full held stack
   amount-mode: OPTIONAL
-  min-amount: 1                      # Minimum items per listing. -1 or 1 = no minimum
+  # Items per listing, -1 or 1 = no minimum
+  min-amount: 1
 
-  # --- Lifecycle ---
-  drop-on-full-inventory: false      # Drop items at the player's feet if their inventory is full
-  instant-cancel: false              # Return canceled items immediately instead of routing through expired GUI
-  expired-purge-delay: 604800        # Seconds before an expired listing is purged from the expired GUI. -1 = disabled
-  sweep-interval: 5                  # Seconds between expiry sweeps for auctions and bids
+  # Drop items at the player's feet if the inventory is full
+  drop-on-full-inventory: false
+  # Return cancelled items directly, skipping the expired GUI
+  instant-cancel: false
+  # Seconds before expired listings are purged, -1 = disabled
+  expired-purge-delay: 604800
+  # Seconds between expiry sweeps
+  sweep-interval: 5
 
-  # Other listings also drawn in a player's own active GUI, after their active ones.
-  # They keep the look and actions of their own GUI. ACTIVE is always drawn and does not need listing.
-  #   EXPIRED - expired and canceled listings.
-  #   STORAGE - won bids waiting to be collected.
-  # Every scope listed here holds one of the player's listing slots (max-active)
-  # until it is claimed, collected or purged.
+  # Extra scopes drawn in the player's own active GUI, after active listings.
+  # They keep the look and actions of their own GUI.
+  #   EXPIRED -> expired and cancelled listings
+  #   STORAGE -> won bids waiting to be collected
+  # Each entry holds a max-active slot until claimed, collected or purged.
   # Example: [EXPIRED, STORAGE]
   show-in-active: []
 
-  # --- Deletion ---
-  require-delete-confirmation: true  # Require confirmation before a listing is deleted
-  delete-confirmation-timeout: 60    # Seconds before an unconfirmed deletion request expires. -1 = never.
-                                     # Only used as a fallback when confirm/delete.yml has 'enabled: false'.
+  # Confirm before deleting a listing
+  require-delete-confirmation: true
+  # Seconds, -1 = never. Only used if confirm/delete.yml is disabled.
+  delete-confirmation-timeout: 60
 
-  # --- Sort options ---
-  # Order here controls the cycle order in GUIs.
+  # Order here is the cycle order in GUIs
   sort:
     active:
       newest_date: "Newest Date"
@@ -90,7 +82,7 @@ listings:
       alphabetical: "Alphabetical"
       amount: "Amount"
 
-    # Applies to both 'expired' and 'storage' GUIs
+    # 'expired' and 'storage' GUIs
     unclaimed:
       purges_soonest: "Purges Soonest"
       purges_latest: "Purges Latest"
@@ -107,121 +99,124 @@ listings:
       alphabetical: "Alphabetical"
       amount: "Amount"
 
-  # --- Filter options ---
-  # Order here controls the cycle order in GUIs.
-  # Additional filters are configured in expansions.yml and filter.yml.
+  # Cycle order in GUIs. More filters in expansions.yml and filter.yml.
   filter:
     type:
       all: "All"
       auctions: "Auctions"
       bids: "Bids"
 
-# --------------------------------------------------
-# AUCTIONS
-# --------------------------------------------------
 auctions:
+  # Sellers can buy their own listing
+  allow-self-purchase: false
 
-  # --- Limits ---
-  allow-self-purchase: false         # Allow the seller to purchase their own listing
+  # Seconds before an unsold listing expires, -1 = never.
+  # Bypass: airauctions.bypass.expire-time.<seconds>
+  lifetime: 86400
 
-  # --- Lifetime ---
-  lifetime: 86400                    # Seconds before an unsold listing expires. -1 = never. Bypass: airauctions.bypass.expire-time.<seconds>
+  # Confirm before the listing goes live
+  require-confirmation: true
+  # Seconds, -1 = never. Only used if confirm/auction.yml is disabled.
+  confirmation-timeout: 60
+  # Also send the global broadcast to the seller
+  announce-to-seller: false
 
-  # --- Listing flow ---
-  require-confirmation: true         # Require the seller to confirm before the listing goes live
-  confirmation-timeout: 60           # Seconds before an unconfirmed listing is discarded. -1 = never
-                                     # Only used as a fallback when confirm/auction.yml has 'enabled: false'.
-  announce-to-seller: false          # Send the global broadcast to the seller as well
-
-# --------------------------------------------------
-# BIDS
-# --------------------------------------------------
 bids:
+  # Sellers can bid on their own listing
+  allow-self-bidding: false
+  # Minimum raise over the current highest bid
+  min-increment: 5
+  # -1 = no limit
+  max-increment: 100000
 
-  # --- Limits ---
-  allow-self-bidding: false          # Allow the seller to bid on their own listing
-  min-increment: 5                   # Minimum amount a new bid must exceed the current highest
-  max-increment: 100000              # Maximum allowed bid increment. -1 = no limit
+  # Listing duration in seconds
+  min-duration: 60
+  # -1 = unlimited. Bypass: airauctions.bypass.duration-time.<seconds>
+  max-duration: 3600
+  # Used when the command has no duration
+  default-duration: 300
 
-  # --- Duration ---
-  min-duration: 60                   # Minimum bid listing duration in seconds
-  max-duration: 3600                 # Maximum bid listing duration in seconds. -1 = unlimited. Bypass: airauctions.bypass.duration-time.<seconds>
-  default-duration: 300              # Duration used when none is specified in the command
+  # Confirm before the listing goes live
+  require-confirmation: true
+  # Seconds, -1 = never. Only used if confirm/bid.yml is disabled.
+  confirmation-timeout: 60
+  # Also send the global broadcast to the seller
+  announce-to-seller: false
 
-  # --- Listing flow ---
-  require-confirmation: true         # Require the seller to confirm before the listing goes live
-  confirmation-timeout: 60           # Seconds before an unconfirmed listing is discarded. -1 = never
-                                     # Only used as a fallback when confirm/bid.yml has 'enabled: false'.
-  announce-to-seller: false          # Send the global broadcast to the seller as well
+  # Sniper protection: a bid in the last <snipe-window> seconds
+  # extends the listing by <snipe-extend> seconds.
+  # -1 = disabled
+  snipe-extend: 20
+  snipe-window: 5
 
-  # --- Sniper protection ---
-  # If a bid arrives within the final <snipe-window> seconds, the listing is
-  # extended by <snipe-extend> seconds to give other bidders time to respond.
-  snipe-extend: 20                   # Seconds added to the listing when a snipe is detected. -1 = disabled
-  snipe-window: 5                    # Seconds from expiry within which a bid is considered a snipe
+  # Deliver won items directly, skipping the storage GUI
+  instant-collect: false
+  # Seconds before uncollected items are purged, -1 = never
+  collect-purge-delay: 604800
+  # Uncollected items allowed before bidding is blocked, -1 = unlimited
+  max-uncollected: 10
 
-  # --- Won items ---
-  instant-collect: false             # Deliver won items immediately, bypassing the storage GUI
-  collect-purge-delay: 604800        # Seconds before an uncollected won item is purged from storage GUI. -1 = never
-  max-uncollected: 10                # Max uncollected won items before a player must collect before bidding again. -1 = unlimited
-
-# --------------------------------------------------
-# NOTIFICATIONS
-# --------------------------------------------------
 notifications:
   enabled: true
-  join-delay: 40                     # Ticks after join before showing pending offline messages. -1 = disabled. 20 ticks = 1 second
-  repeat-times: 3                    # Number of separate joins the uncollected won bids reminder is shown on. -1 = unlimited.
-                                     # Resets once the player collects everything.
+  # Ticks after join before offline messages, -1 = disabled
+  join-delay: 40
+  # Joins that show the uncollected bids reminder, -1 = unlimited.
+  # Resets once everything is collected.
+  repeat-times: 3
 
-# --------------------------------------------------
-# RESTRICTIONS
-# --------------------------------------------------
+# Remove [] before uncommenting any example.
 restrictions:
-
-  # --- Gamemodes & worlds ---
-  blocked-gamemodes: []              # Players in these gamemodes cannot create listings or place bids. Bypass: airauctions.bypass.gamemodes
+  # Can't list or bid. Bypass: airauctions.bypass.gamemodes
+  blocked-gamemodes: []
   # - CREATIVE
   # - SPECTATOR
 
-  blocked-worlds: []                 # Players in these worlds cannot create listings or place bids. Bypass: airauctions.bypass.worlds
+  # Can't list or bid. Bypass: airauctions.bypass.worlds
+  blocked-worlds: []
   # - "world_name"
 
-  # --- Items ---
-  allow-damaged-items: true          # Allow items with durability damage to be listed. Bypass: airauctions.bypass.damaged-items
-  max-search-length: 32              # Maximum characters allowed in a search query
+  # Bypass: airauctions.bypass.damaged-items
+  allow-damaged-items: true
+  # Characters per search query
+  max-search-length: 32
 
-  # --- Blacklist ---
-  # Prevents matched items from being listed.
-  # Set as-whitelist: true to invert - only matched items will be allowed.
   # Bypass: airauctions.bypass.blacklist
   blacklist:
+    # true = only matched items can be listed
     as-whitelist: false
 
-    materials: []                    # Bukkit material name
+    # Bukkit material names
+    materials: []
     # - BEDROCK
 
-    names: []                        # Display name substring (color-code-insensitive)
+    # Display name substring, ignores color codes
+    names: []
     # - "Soulbound Item"
 
-    lores: []                        # Lore line substring (color-code-insensitive)
+    # Lore line substring, ignores color codes
+    lores: []
     # - "Not for Sale"
 
-    enchantments: []                 # Format: "ENCHANT_NAME" or "ENCHANT_NAME:LEVEL"
+    # "ENCHANT_NAME" or "ENCHANT_NAME:LEVEL"
+    enchantments: []
     # - "BINDING_CURSE"
     # - "UNBREAKING:3"
 
-    nbt-keys: []                     # Match by NBT key presence
+    # NBT key presence
+    nbt-keys: []
     # - "undroppable"
 
-    custom-model-data: []            # Format: "DATA" or "MATERIAL:DATA"
+    # "DATA" or "MATERIAL:DATA"
+    custom-model-data: []
     # - "1005"
     # - "PAPER:1006"
 
-    item-models: []                  # Item model key (1.21.4+). Format: "namespace:path"
+    # "namespace:path" (1.21.4+)
+    item-models: []
     # - "namespace:path/model"
 
-    plugin-items: []                 # Nexo, ItemsAdder, or CraftEngine item ID
+    # Nexo, ItemsAdder or CraftEngine item IDs
+    plugin-items: []
     # - "nexo:item_id"
     # - "itemsadder:namespace:item_id"
     # - "craftengine:namespace:item_id"

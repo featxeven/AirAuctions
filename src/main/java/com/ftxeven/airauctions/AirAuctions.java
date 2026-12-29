@@ -1,5 +1,6 @@
 package com.ftxeven.airauctions;
 
+import com.ftxeven.airauctions.api.AirAuctionsApi;
 import com.ftxeven.airauctions.hook.papi.AirAuctionsExpansion;
 import com.ftxeven.airauctions.command.CommandManager;
 import com.ftxeven.airauctions.config.ConfigManager;
@@ -18,6 +19,7 @@ import com.ftxeven.airauctions.service.ServiceManager;
 import com.ftxeven.airauctions.util.Version;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class AirAuctions extends JavaPlugin {
@@ -72,6 +74,9 @@ public final class AirAuctions extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+
+        getServer().getServicesManager().register(
+                AirAuctionsApi.class, new ApiProvider(services, configs), this, ServicePriority.Normal);
 
         commands = new CommandManager(this);
         commands.registerAll();

@@ -6,13 +6,11 @@ import com.ftxeven.airauctions.database.query.PageResult;
 import com.ftxeven.airauctions.model.BidEntry;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
-import com.ftxeven.airauctions.model.ListingStatus;
 
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.UUID;
 
 public interface ListingRepository {
@@ -36,12 +34,19 @@ public interface ListingRepository {
 
     Listing create(Listing listing);
 
-    OptionalInt reduceAuctionAmount(String id,
-                                    int purchasedAmount);
+    // Changes apply only while the stored listing is still in the state of 'expected': its status, and the stock
+    // left (auctions) or the leading offer (bids). False when it has moved on or is gone
 
-    OptionalInt placeBid(String id, UUID bidder,
-                         double offer,
-                         Instant newExpiresAt);
+    // writes the status, end time and stock of 'next'
+    boolean update(Listing expected,
+                   Listing next);
+
+    boolean placeBid(Listing.Bid expected,
+                     UUID bidder,
+                     double offer,
+                     Instant newExpiresAt);
+
+    boolean delete(Listing expected);
 
     PageResult<BidEntry> bidEntries(String id,
                                     int page,
@@ -52,12 +57,6 @@ public interface ListingRepository {
 
     // bumps how many times the won-bid reminder has been shown for this bid
     void incrementBidReminders(String id);
-
-    boolean updateStatus(String id,
-                         ListingStatus status,
-                         Instant endedAt);
-
-    void delete(String id);
 
     int deleteBySeller(Collection<UUID> sellers);
 

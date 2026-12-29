@@ -1,5 +1,7 @@
 package com.ftxeven.airauctions.service.listing.workflow;
 
+import com.ftxeven.airauctions.api.event.ListingCreateEvent;
+import com.ftxeven.airauctions.api.event.ListingCreatedEvent;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.util.ItemWithdrawal;
@@ -129,21 +131,34 @@ public final class CreationService {
             return;
         }
 
-        if (!economy.charge(seller, provider, fee)) {
-            notices.send(seller, "errors.economy.insufficient-funds-fee", refusal);
-            return;
-        }
-
         Instant now = Instant.now();
         Instant expiresAt = draft.type() == ListingType.AUCTION
                 ? auctions.expiresAt(seller, now)
                 : now.plusSeconds(draft.bidDurationSeconds());
         Listing listing = assemble(seller, seller.getUniqueId(), draft, provider, now, expiresAt);
 
-        // stored first, then the item is taken on the seller's thread, undoing it all if the item is gone
+        if (!new ListingCreateEvent(seller, listing).callEvent()) {
+            return;
+        }
+
+        if (!economy.charge(seller, provider, fee)) {
+            notices.send(seller, "errors.economy.insufficient-funds-fee", refusal);
+            return;
+        }
+
+        // stored first, then the item is taken on the seller's thread, and only then does it go up for sale
         Scheduler.runAsync(() -> {
-            Listing created = listings.create(listing);
-            Runnable rollback = () -> rollback(created, fee);
+            Listing stored;
+
+            try {
+                stored = listings.store(listing);
+            } catch (RuntimeException e) {
+                refundFee(listing, fee);
+                notices.send(seller, "errors.database");
+                throw e; // keeps the stack trace in the console
+            }
+
+            Runnable rollback = () -> rollback(stored, fee);
 
             Scheduler.runEntity(seller, () -> {
                 if (!ItemWithdrawal.take(seller.getInventory(), draft.itemSnapshot(), draft.amount(), draft.slot())) {
@@ -152,20 +167,26 @@ public final class CreationService {
                     return;
                 }
 
-                announce(seller, draft, created, fee);
+                listings.publish(stored);
+                new ListingCreatedEvent(seller, stored).callEvent();
+                announce(seller, draft, stored, fee);
             }, rollback);
         });
     }
 
-    private void rollback(Listing created,
+    private void rollback(Listing stored,
                           EconomyService.ChargeResult fee) {
         Scheduler.runAsync(() -> {
-            listings.remove(created);
-
-            if (!fee.waived()) {
-                players.payout(created.info().seller(), created.info().economy(), fee.amount());
-            }
+            listings.discard(stored);
+            refundFee(stored, fee);
         });
+    }
+
+    private void refundFee(Listing listing,
+                           EconomyService.ChargeResult fee) {
+        if (!fee.waived()) {
+            players.refund(listing.info().seller(), listing.info().economy(), fee.amount());
+        }
     }
 
     private void announce(Player seller,

@@ -1,5 +1,8 @@
 package com.ftxeven.airauctions.service.listing.workflow;
 
+import com.ftxeven.airauctions.api.event.BidPlaceEvent;
+import com.ftxeven.airauctions.api.event.ListingExpireEvent;
+import com.ftxeven.airauctions.api.event.ListingSoldEvent;
 import com.ftxeven.airauctions.config.ConfigManager;
 import com.ftxeven.airauctions.config.MainConfig;
 import com.ftxeven.airauctions.core.util.Scheduler;
@@ -17,6 +20,7 @@ import com.ftxeven.airauctions.service.discord.DiscordService;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.HistoryService;
 import com.ftxeven.airauctions.service.listing.ListingService;
+import com.ftxeven.airauctions.service.listing.ListingValidator;
 import com.ftxeven.airauctions.service.player.PlayerService;
 import com.ftxeven.airauctions.util.ItemDelivery;
 import com.ftxeven.airauctions.util.ItemDisplay;
@@ -29,7 +33,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.UUID;
 
 // what is particular to bids: offers, placing them, and who wins
@@ -40,6 +43,7 @@ public final class BidService {
 
     private final ConfigManager configs;
     private final ListingService listings;
+    private final ListingValidator validator;
     private final HistoryService history;
     private final EconomyService economy;
     private final PlayerService players;
@@ -48,6 +52,7 @@ public final class BidService {
 
     public BidService(ConfigManager configs,
                       ListingService listings,
+                      ListingValidator validator,
                       HistoryService history,
                       EconomyService economy,
                       PlayerService players,
@@ -55,6 +60,7 @@ public final class BidService {
                       DiscordService discord) {
         this.configs = configs;
         this.listings = listings;
+        this.validator = validator;
         this.history = history;
         this.economy = economy;
         this.players = players;
@@ -126,6 +132,10 @@ public final class BidService {
             return check;
         }
 
+        if (!new BidPlaceEvent(bidder, bid, offer).callEvent()) {
+            return Outcome.denied(Denial.CANCELLED);
+        }
+
         UUID uuid = bidder.getUniqueId();
         String economyId = bid.info().economy();
 
@@ -134,14 +144,14 @@ public final class BidService {
         }
 
         for (int attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt++) {
-            OptionalInt totalBidders = listings.placeBid(bid, uuid, offer, snipeExpiry(bid.info()));
+            Listing.Bid placed = listings.placeBid(bid, uuid, offer, snipeExpiry(bid.info())).orElse(null);
 
-            if (totalBidders.isPresent()) {
+            if (placed != null) {
                 if (bid.hasLeader()) {
-                    players.payout(bid.currentBidder(), economyId, bid.currentPrice());
+                    players.refund(bid.currentBidder(), economyId, bid.currentPrice());
                 }
 
-                announcePlaced(bid, bidder, offer, totalBidders.getAsInt());
+                announcePlaced(bid, bidder, offer, placed.totalBidders());
                 return Outcome.success();
             }
 
@@ -154,7 +164,7 @@ public final class BidService {
             }
         }
 
-        players.payout(uuid, economyId, offer);
+        players.refund(uuid, economyId, offer);
         return check.ok() ? Outcome.denied(Denial.UNAVAILABLE) : check;
     }
 
@@ -163,16 +173,18 @@ public final class BidService {
     public void expire(Listing.Bid bid) {
         Listing.Info info = bid.info();
         ListingStatus status = bid.hasLeader() ? ListingStatus.UNCOLLECTED : ListingStatus.EXPIRED;
-        Instant endedAt = listings.transition(info.id(), status).orElse(null);
+        Listing.Bid ended = listings.transition(bid, status).orElse(null);
 
-        if (endedAt == null) {
-            return; // another server already settled it
+        if (ended == null) {
+            return; // changed or already settled, the next sweep sees it as it is now
         }
 
-        if (bid.hasLeader()) {
-            settle(bid, endedAt);
+        if (ended.hasLeader()) {
+            settle(bid, ended);
             return;
         }
+
+        new ListingExpireEvent(bid).callEvent();
 
         Map<String, String> embed = new HashMap<>();
         economy.formatInto(embed, "price", info.economy(), bid.startingPrice());
@@ -202,7 +214,7 @@ public final class BidService {
             return Outcome.denied("bids.place.errors.already-highest");
         }
 
-        return Outcome.success();
+        return validator.checkTrader(bidder);
     }
 
     private Outcome<Void> checkOffer(Player bidder,
@@ -282,14 +294,15 @@ public final class BidService {
                 : now.plusSeconds(config.snipeExtend());
     }
 
-    private void settle(Listing.Bid bid,
-                        Instant endedAt) {
-        Listing.Info info = bid.info();
+    // 'live' is the listing as it was while on sale, 'ended' as it is stored now
+    private void settle(Listing.Bid live,
+                        Listing.Bid ended) {
+        Listing.Info info = ended.info();
         double tax = economy.get(info.economy())
-                .map(provider -> economy.finalizeTax(provider, info.taxRate(), info.tax(), bid.currentPrice()))
+                .map(provider -> economy.finalizeTax(provider, info.taxRate(), info.tax(), ended.currentPrice()))
                 .orElse(info.tax());
 
-        players.payout(info.seller(), info.economy(), bid.currentPrice() - tax);
+        players.payout(info.seller(), info.economy(), ended.currentPrice() - tax);
 
         List<BidEntry> bidders = bidEntries(info.id(), 1, Integer.MAX_VALUE).items();
 
@@ -297,7 +310,7 @@ public final class BidService {
                 new HistoryEntry.Info(
                         info.id(),
                         info.seller(),
-                        bid.currentBidder(),
+                        ended.currentBidder(),
                         info.item(),
                         info.amount(),
                         info.economy(),
@@ -306,13 +319,15 @@ public final class BidService {
                         info.category(),
                         info.searchName(),
                         info.createdAt(),
-                        endedAt),
-                bid.startingPrice(),
-                bid.currentPrice(),
-                bid.totalBidders()), bidders);
+                        info.endedAt()),
+                ended.startingPrice(),
+                ended.currentPrice(),
+                ended.totalBidders()), bidders);
 
-        Win win = new Win(bid, bidders, tax, endedAt);
-        Player winner = Bukkit.getPlayer(bid.currentBidder());
+        new ListingSoldEvent(live, ended.currentBidder(), info.amount(), ended.currentPrice(), tax).callEvent();
+
+        Win win = new Win(ended, bidders, tax, info.endedAt());
+        Player winner = Bukkit.getPlayer(ended.currentBidder());
 
         if (winner == null) {
             announceWon(win, false);
@@ -322,7 +337,9 @@ public final class BidService {
         Scheduler.runEntity(
                 winner,
                 () -> announceWon(win, configs.main().bids().instantCollect()
-                        && listings.deliver(winner, bid) == ItemDelivery.Result.DROPPED),
+                        && listings.deliver(winner, ended)
+                        .filter(result -> result == ItemDelivery.Result.DROPPED)
+                        .isPresent()),
                 () -> announceWon(win, false));
     }
 

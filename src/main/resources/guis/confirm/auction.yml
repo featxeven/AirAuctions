@@ -1,29 +1,23 @@
-# AirAuctions - confirm/auction.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
+# AirAuctions confirm/auction.yml
 
 settings:
   renderer: DIALOG
-  # If disabled, it will fallback to chat confirmation
+  # If disabled, falls back to chat confirmation.
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Auction Listing</bold></gradient>"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how the listing is displayed.
-# --------------------------------------------------
 layout:
   filters:
     format:
-      economy: # %filter_ECONOMY_list%
+      # %filter_ECONOMY_list%
+      economy:
         selected: "<aqua>> <white>%name%"
         unselected: "<dark_gray>  %name%"
 
-  #  Slots where the target listing is displayed.
   listing-slots: 22
 
-  #  How the listing is rendered inside listing-slots.
   listing:
     lore:
       - "%item_lore%"
@@ -36,9 +30,7 @@ layout:
     item-flags:
       - HIDE_ATTRIBUTES
 
-# --------------------------------------------------
-# DIALOG
-# --------------------------------------------------
+# Dialog
 dialog:
   template: create-listing
   body:
@@ -52,10 +44,7 @@ dialog:
     confirm:
       label: "<green><bold>List for %price_plain%"
 
-# --------------------------------------------------
-# ITEMS
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -131,7 +120,6 @@ items:
         - "[close]"
         - "[sound] $deny"
 
-    # --- Footer ---
   add-1:
     slots: 37
     material: LIME_STAINED_GLASS_PANE

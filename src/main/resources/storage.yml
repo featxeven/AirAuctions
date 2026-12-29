@@ -1,44 +1,29 @@
-# AirAuctions - Storage Configuration
+# AirAuctions Storage Configuration
 # Docs: https://airdevelopment.gitbook.io/docs/
-#
-# - Loaded per server. Every server requires its own copy of this file.
-# - A full server restart is required to apply changes.
+# Per server: each one needs its own copy. Requires a full restart.
 
-# --------------------------------------------------
-# SERVER
-# --------------------------------------------------
-
-# Unique identifier for this server instance. Required when Redis is enabled:
-# every server sharing the same Redis must use a different value (e.g. "survival-1"),
-# so a server can tell its own cache invalidations apart from the ones sent by the others.
+# Required with Redis. Must be unique per server (e.g. "survival-1"),
+# used to tell own cache invalidations apart from other servers'.
 server-id: ""
 
-# --------------------------------------------------
-# DATABASE
-# --------------------------------------------------
 database:
-
-  # SQLITE   - file-based, no additional setup required
-  # MYSQL    - requires a MySQL 8.0+ server
-  # MARIADB  - uses the MySQL connector, compatible driver
-  # MONGODB  - requires a MongoDB 5.0+ server (standalone, replica set, or Atlas)
+  # SQLITE  -> file-based, no setup
+  # MYSQL   -> MySQL 8.0+
+  # MARIADB -> uses the MySQL connector
+  # MONGODB -> MongoDB 5.0+ (standalone, replica set or Atlas)
   driver: SQLITE
 
-  # AUTO_INCREMENT - integer IDs (simpler for players, e.g. /ah delete 42)
-  # UUID           - random hex id, length below (recommended for multiserver setups)
-  #
-  # Note for MongoDB: AUTO_INCREMENT still works fine, but it's a bit slower
-  # than UUID, since every new listing needs one extra step to look up its
-  # number. If your server lists a lot of items and is on MongoDB, UUID
-  # will perform better.
+  # AUTO_INCREMENT -> integer IDs (/ah delete 42)
+  # UUID           -> random hex, recommended for multi-server
+  # On MongoDB, AUTO_INCREMENT needs an extra lookup per listing,
+  # prefer UUID for high volume.
   listing-id-format: AUTO_INCREMENT
 
-  # Length of the generated id when listing-id-format is UUID. Ignored otherwise.
-  # Must be between 4 and 32.
+  # UUID format only, 4-32
   uuid-length: 8
 
-  # Prefix applied to all plugin tables across all drivers. When sharing
-  # a database across servers, this must be identical on all of them.
+  # Table prefix, all drivers.
+  # Must match across servers sharing a database.
   table-prefix: "aa_"
 
   sqlite:
@@ -55,13 +40,15 @@ database:
 
     pool:
       size: 5
-      name: "AirAuctions-Pool"          # Internal HikariCP pool label, shown in thread names and logs
-      connection-timeout: 30000         # ms before giving up acquiring a connection
-      idle-timeout: 600000              # ms a connection can sit idle before being released
-      max-lifetime: 1800000             # ms before a connection is retired and replaced
+      # HikariCP pool name, shown in thread names and logs
+      name: "AirAuctions-Pool"
+      # Timeouts in ms
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
 
   mongodb:
-    # Full connection URI (e.g. mongodb+srv://user:pass@cluster.mongodb.net).
+    # Full connection URI, e.g. mongodb+srv://user:pass@cluster.mongodb.net
     uri: ""
 
     host: "localhost"
@@ -69,28 +56,29 @@ database:
     database: "airauctions"
     user: ""
     password: ""
-    auth-source: "admin"                # Database the user's credentials are defined against
+    # Database the credentials are defined in
+    auth-source: "admin"
     ssl: false
 
     pool:
       min-size: 0
       max-size: 5
-      connect-timeout: 10000            # ms before giving up establishing a connection
-      server-selection-timeout: 5000    # ms before giving up finding a suitable server
-      idle-timeout: 600000              # ms a connection can sit idle before being released
-      max-lifetime: 1800000             # ms before a connection is retired and replaced
+      # Timeouts in ms
+      connect-timeout: 10000
+      server-selection-timeout: 5000
+      idle-timeout: 600000
+      max-lifetime: 1800000
 
-# --------------------------------------------------
-# REDIS
-# Required for cross-server cache sync and real-time
-# actions across a BungeeCord/Velocity network.
-# --------------------------------------------------
+# Cross-server cache sync and real-time actions (BungeeCord/Velocity)
 redis:
   enabled: false
   host: "localhost"
   port: 6379
   password: ""
   database: 0
-  timeout: 3000                         # ms before a Redis operation times out
-  pool-size: 4                          # Number of connections held in the Redis connection pool
-  resync-interval: 60                   # Seconds between full cache resyncs from the database.
+  # ms per operation
+  timeout: 3000
+  # Connections in the pool
+  pool-size: 4
+  # Seconds between full cache resyncs from the database
+  resync-interval: 60

@@ -109,17 +109,26 @@ public final class PlayerService {
         give(recipient, economyId, amount, Owed.REFUNDS);
     }
 
-    // pays what was kept for a player, by currency
-    public void claim(UUID uuid,
-                      Owed owed,
-                      Map<String, Double> amounts) {
-        write(uuid, "clear pending " + owed, () -> {
-            switch (owed) {
-                case EARNINGS -> database.players().clearPendingEarnings(uuid);
-                case REFUNDS -> database.players().clearPendingRefunds(uuid);
-            }
-        });
+    // removes what was kept for a player and returns it by currency, for 'pay'. Reaches the database,
+    // so call it off the server's threads
+    public Map<String, Double> takePending(UUID uuid,
+                                           Owed owed) {
+        Map<String, Double> amounts = switch (owed) {
+            case EARNINGS -> database.players().takePendingEarnings(uuid);
+            case REFUNDS -> database.players().takePendingRefunds(uuid);
+        };
 
+        if (!amounts.isEmpty()) {
+            cache.players().invalidate(uuid);
+        }
+
+        return amounts;
+    }
+
+    // whatever can't be deposited is kept again
+    public void pay(UUID uuid,
+                    Owed owed,
+                    Map<String, Double> amounts) {
         amounts.forEach((economyId, amount) -> give(uuid, economyId, amount, owed));
     }
 

@@ -1,27 +1,16 @@
-# AirAuctions - confirm/place_bid.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the confirmation (e.g. target/active).
+# AirAuctions confirm/place_bid.yml
 
 settings:
   renderer: DIALOG
-  # If disabled, it will fallback to INPUT instead of opening this GUI.
+  # If disabled, falls back to INPUT instead of opening this GUI.
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Place Bid</bold></gradient>"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how the listing is displayed.
-# --------------------------------------------------
 layout:
-  # Slots where targeted listing is rendered.
   listing-slots: 22
 
-  # How the targeted listing is rendered inside listing-slots.
   listing:
     lore:
       - "%item_lore%"
@@ -42,9 +31,7 @@ layout:
     item-flags:
       - HIDE_ATTRIBUTES
 
-# --------------------------------------------------
-# DIALOG
-# --------------------------------------------------
+# Dialog
 dialog:
   type: MULTI_ACTION
   columns: 2
@@ -97,10 +84,7 @@ dialog:
   exit:
     template: cancel
 
-# --------------------------------------------------
-# ITEMS (base - used when no context overrides items)
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -154,7 +138,6 @@ items:
         - "[back]"
         - "[sound] $deny"
 
-  # --- Footer ---
   add-1:
     slots: 37
     material: LIME_STAINED_GLASS_PANE
@@ -247,11 +230,7 @@ items:
         - "=is:valid [sound] $click"
         - "!=is:valid [back]"
 
-# --------------------------------------------------
-#  GUI CONTEXTS
-#  Override any field based on which GUI triggered the overlay.
-#  Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   target/active:
     settings:

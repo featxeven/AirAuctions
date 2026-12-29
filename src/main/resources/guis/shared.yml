@@ -1,107 +1,81 @@
-# AirCore - Shared GUI Configuration
-# Docs: https://airdevelopment.gitbook.io/docs/
+# AirAuctions Shared GUI Configuration
+# Docs: https://airdevelopment.gitbook.io/docs/airauctions/configuration/guis
+# Applied to all GUIs, each GUI can override any value.
 #
-# Shared resources applied across all GUIs.
-# Individual GUIs can override any value defined here.
-#
-# Text prompts live in .prompts/.
-# Templates live in .templates/ (any file name, any folder depth).
-# Dialog canvas assets live in .pack/ (see RESOURCE PACK).
+# Text prompts:  .prompts/
+# Templates:     .templates/ (any name, any depth)
+# Dialog assets: .pack/
 
-# ---------------------------------------------------------------
-# DEFAULTS
-# These values apply to any GUI unless that GUI overrides them.
-# ---------------------------------------------------------------
 defaults:
   # INVENTORY | DIALOG
-  # A GUI without a 'dialog' section is drawn as an inventory when DIALOG
-  # only comes from here, so DIALOG is safe for existing GUIs.
-  # Bedrock and Java clients older than 26.1 always use the inventory side.
+  # GUIs without a 'dialog' section stay inventories if DIALOG is only set here.
+  # Bedrock and Java clients older than 26.1+ always get the inventory.
   renderer: INVENTORY
 
-  # --- Shared by both renderers ---
-
-  # Trim consecutive empty lore lines (inventory lore and dialog tooltips).
+  # Collapse consecutive empty lore/tooltip lines
   trim-lore: true
 
-  # --- Inventory only ---
   inventory:
-    # Re-open the GUI instead of refreshing in place.
-    # Recommended when the title contains placeholders (e.g. %page%).
+    # Re-open instead of refreshing in place.
+    # Recommended with placeholders in the title (%page%).
     force-reopen: true
 
-    # How often the inventory auto-refreshes. -1 = disabled.
-    # Value is in ticks (20 ticks = 1 second).
+    # Auto-refresh in ticks, -1 = disabled
     refresh-interval: -1
 
-    # Actions fired when any inventory opens.
-    # Dialogs have no open-actions: put them in the action that opens the dialog.
+    # Run on open. Dialogs: put these in the action that opens them.
     open-actions:
       - "[sound] ui.toast.in 1 2"
       # - "[message] <rainbow>GUI opened!"
 
-    # Actions fired when any inventory closes.
-    # Dialogs have no close-actions: use an 'exit' button instead.
+    # Run on close. Dialogs: use an 'exit' button.
     close-actions:
       - "[sound] ui.toast.out 1 2"
 
-    # Hide the player's inventory while the GUI is open and free its slots for items.
-    # Requires PacketEvents.
+    # Hide the player inventory and use its slots. Requires PacketEvents.
     hide-player-inventory: false
 
-  # --- Dialog only ---
   dialog:
-    # Whether Esc closes the dialog.
+    # Esc closes the dialog
     can-close: true
 
-    # NONE              = the dialog stays open until an action closes it or opens another GUI
-    # CLOSE             = the dialog closes on every click, before actions run
-    # WAIT_FOR_RESPONSE = the client shows a waiting screen until the server answers
+    # NONE              -> stays open until an action closes it or opens a GUI
+    # CLOSE             -> closes on click, before actions run
+    # WAIT_FOR_RESPONSE -> client waits for the server
     after-action: NONE
 
-    # Longest an action chain may run after a dialog click.
-    # Value is in ticks (20 ticks = 1 second).
+    # Max action chain duration after a click, ticks
     action-timeout: 200
 
-    # How often an open dialog is sent again, which updates its placeholders,
-    # conditions and animations. -1 = disabled. Value is in ticks.
-    #
-    # It only runs on a dialog that has:
+    # Resend interval in ticks (updates placeholders, conditions, animations),
+    # -1 = disabled. Only applies to dialogs with:
     #   - after-action: NONE
     #   - no inputs
     #   - no 'url' or 'suggest' button
     #   - can-close: false, or type MULTI_ACTION with an 'exit' button
     refresh-interval: -1
 
-  # --- Text prompts ---
   prompt:
-    # CHAT    - player types in chat
-    # SIGN    - player writes on a sign (1.20+)
-    # DIALOG  - player writes in a dialog box (26.1+) < recommended
+    # CHAT   -> typed in chat
+    # SIGN   -> sign editor (1.20+)
+    # DIALOG -> dialog box (26.1+, recommended)
     type: DIALOG
-    # Input method for clients that cannot show dialogs
-    # (only used when prompt.type is DIALOG). CHAT or SIGN.
+    # For clients without dialogs: CHAT | SIGN
     fallback: CHAT
 
-# ---------------------------------------------------------------
-# RESOURCE PACK
-# Only used by dialog canvases.
-# ---------------------------------------------------------------
+# Dialog canvases only
 pack:
-  # Read only. Relative to guis/, or absolute.
+  # Read only. Relative to guis/ or absolute.
   assets: .pack/assets
 
-  # Generated files.
+  # Generated files
   output: .pack/output
 
-  # What the generated files are called.
+  # Naming of generated files
   namespace: airauctions
   path: canvas
 
-# ---------------------------------------------------------------
-# ALIASES
-# Named strings reusable anywhere on GUIs via $name.
-# ---------------------------------------------------------------
+# Named strings, used in GUIs as $name
 aliases:
   click: "ui.button.click 1 1.2"
   success: "entity.player.levelup 1 2"

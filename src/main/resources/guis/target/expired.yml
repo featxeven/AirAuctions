@@ -1,51 +1,45 @@
-# AirAuctions - target/expired.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
+# AirAuctions target/expired.yml
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>%seller%'s Expired Listings</bold></gradient> <dark_gray>- Page %page%/%pages%"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how listings are displayed.
-# --------------------------------------------------
 layout:
   filters:
-    # Filters excluded from this GUI.
+    # category, type, economy
     excluded: [category, type, economy]
 
     format:
-      category: # %filter_CATEGORY_list%
+      # %filter_CATEGORY_list%
+      category:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
-      type: # %filter_TYPE_list%
+      # %filter_TYPE_list%
+      type:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
-      economy: # %filter_ECONOMY_list%
+      # %filter_ECONOMY_list%
+      economy:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
 
   sorts:
-    # Sort options excluded from this GUI.
-    excluded: [] # expired
+    # unclaimed
+    excluded: []
 
     format:
-      unclaimed: # %sort_UNCLAIMED_list%
+      # %sort_UNCLAIMED_list%
+      unclaimed:
         selected: "<aqua>> <white>%name%"
         unselected: "<dark_gray>  %name%"
 
-  # Slots where listings are rendered.
   listing-slots: [9-35]
 
-  # How each listing is rendered inside listing-slots.
   listing:
     template: row-expired
 
-# --------------------------------------------------
-# ITEMS
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -55,7 +49,6 @@ items:
     template: no-listings
     slots: 22
 
-  # --- Header ---
   back:
     slots: 0
     material: DARK_OAK_DOOR
@@ -67,7 +60,6 @@ items:
         - "[open] gui:browsing/market page:resume"
         - "[sound] $click"
 
-  # --- Footer ---
   next-page:
     template: next-page
     slots: 44

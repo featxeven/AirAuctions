@@ -254,83 +254,93 @@ public final class SqlListingRepository implements ListingRepository {
     }
 
     @Override
-    public OptionalInt reduceAuctionAmount(String id,
-                                           int purchasedAmount) {
-        String updateSql = "UPDATE " + listingsTable
-                + " SET remaining_amount = remaining_amount - ? "
-                + "WHERE id = ? AND listing_type = 'AUCTION' AND status = 'ACTIVE' AND remaining_amount >= ?";
+    public boolean update(Listing expected,
+                          Listing next) {
+        SqlFilter state = stateOf(expected);
+        String sql = "UPDATE " + listingsTable
+                + " SET status = ?, ended_at = ?, remaining_amount = ?" + state.whereClause();
 
-        String selectSql = "SELECT remaining_amount FROM " + listingsTable + " WHERE id = ?";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, next.info().status().name());
+            setNullableLong(statement, 2, next.info().endedAt());
 
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-
-            try {
-                try (PreparedStatement update = connection.prepareStatement(updateSql)) {
-                    update.setInt(1, purchasedAmount);
-                    update.setString(2, id);
-                    update.setInt(3, purchasedAmount);
-
-                    if (update.executeUpdate() == 0) {
-                        connection.rollback();
-                        return OptionalInt.empty();
-                    }
-                }
-
-                try (PreparedStatement select = connection.prepareStatement(selectSql)) {
-                    select.setString(1, id);
-
-                    try (ResultSet result = select.executeQuery()) {
-                        result.next();
-
-                        int remaining = result.getInt(1);
-                        connection.commit();
-
-                        return OptionalInt.of(remaining);
-                    }
-                }
-            } catch (SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
+            if (next instanceof Listing.Auction auction) {
+                statement.setInt(3, auction.remainingAmount());
+            } else {
+                statement.setNull(3, Types.INTEGER);
             }
+
+            bindFrom(statement, 4, state);
+            return statement.executeUpdate() > 0;
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not reduce auction amount for listing " + id, e);
+            throw new IllegalStateException("Could not update listing " + expected.info().id(), e);
         }
     }
 
     @Override
-    public OptionalInt placeBid(String id,
-                                UUID bidder,
-                                double offer,
-                                Instant newExpiresAt) {
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
+    public boolean placeBid(Listing.Bid expected,
+                            UUID bidder,
+                            double offer,
+                            Instant newExpiresAt) {
+        String id = expected.info().id();
+        SqlFilter state = stateOf(expected);
+        String sql = "UPDATE " + listingsTable
+                + " SET current_price = ?, current_bidder = ?, expires_at = ?" + state.whereClause();
 
-            try {
-                if (!acceptBidPrice(connection, id, bidder, offer, newExpiresAt)) {
-                    connection.rollback();
-                    return OptionalInt.empty();
+        return transaction("Could not place bid on listing " + id, connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setDouble(1, offer);
+                statement.setString(2, bidder.toString());
+                statement.setLong(3, newExpiresAt.toEpochMilli());
+                bindFrom(statement, 4, state);
+
+                if (statement.executeUpdate() == 0) {
+                    return false;
                 }
-
-                if (upsertBidEntry(connection, id, bidder, offer)) {
-                    incrementTotalBidders(connection, id);
-                }
-
-                int totalBidders = readTotalBidders(connection, id);
-                connection.commit();
-
-                return OptionalInt.of(totalBidders);
-            } catch (SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
             }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not place bid on listing " + id, e);
-        }
+
+            if (upsertBidEntry(connection, id, bidder, offer)) {
+                incrementTotalBidders(connection, id);
+            }
+
+            return true;
+        });
+    }
+
+    @Override
+    public boolean delete(Listing expected) {
+        String id = expected.info().id();
+        SqlFilter state = stateOf(expected);
+
+        return transaction("Could not delete listing " + id, connection -> {
+            // writing first locks the row while its state is checked
+            try (PreparedStatement lock = connection.prepareStatement(
+                    "UPDATE " + listingsTable + " SET status = status" + state.whereClause()
+            )) {
+                state.bind(lock);
+
+                if (lock.executeUpdate() == 0) {
+                    return false;
+                }
+            }
+
+            try (PreparedStatement deleteEntries = connection.prepareStatement(
+                    "DELETE FROM " + bidEntriesTable + " WHERE listing_id = ?"
+            )) {
+                deleteEntries.setString(1, id);
+                deleteEntries.executeUpdate();
+            }
+
+            try (PreparedStatement deleteListing = connection.prepareStatement(
+                    "DELETE FROM " + listingsTable + " WHERE id = ?"
+            )) {
+                deleteListing.setString(1, id);
+                deleteListing.executeUpdate();
+            }
+
+            return true;
+        });
     }
 
     @Override
@@ -358,11 +368,7 @@ public final class SqlListingRepository implements ListingRepository {
 
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-                    entries.add(new BidEntry(
-                            UUID.fromString(result.getString("bidder")),
-                            result.getDouble("offer"),
-                            result.getInt("total_offers")
-                    ));
+                    entries.add(SqlBidEntries.read(result));
                 }
             }
         } catch (SQLException e) {
@@ -410,57 +416,6 @@ public final class SqlListingRepository implements ListingRepository {
             statement.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not increment bid reminders for listing " + id, e);
-        }
-    }
-
-    @Override
-    public boolean updateStatus(String id,
-                                ListingStatus status,
-                                Instant endedAt) {
-        String sql = "UPDATE " + listingsTable
-                + " SET status = ?, ended_at = ? WHERE id = ? AND status = 'ACTIVE'";
-
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, status.name());
-            setNullableLong(statement, 2, endedAt);
-            statement.setString(3, id);
-
-            return statement.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not update status for listing " + id, e);
-        }
-    }
-
-    @Override
-    public void delete(String id) {
-        try (Connection connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-
-            try {
-                try (PreparedStatement deleteEntries = connection.prepareStatement(
-                        "DELETE FROM " + bidEntriesTable + " WHERE listing_id = ?"
-                )) {
-                    deleteEntries.setString(1, id);
-                    deleteEntries.executeUpdate();
-                }
-
-                try (PreparedStatement deleteListing = connection.prepareStatement(
-                        "DELETE FROM " + listingsTable + " WHERE id = ?"
-                )) {
-                    deleteListing.setString(1, id);
-                    deleteListing.executeUpdate();
-                }
-
-                connection.commit();
-            } catch (SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not delete listing " + id, e);
         }
     }
 
@@ -633,27 +588,66 @@ public final class SqlListingRepository implements ListingRepository {
         return sort.ascending() ? "ASC" : "DESC";
     }
 
-    // Bid placement
+    // Changes
 
-    private boolean acceptBidPrice(Connection connection,
-                                   String id,
-                                   UUID bidder,
-                                   double offer,
-                                   Instant newExpiresAt) throws SQLException {
-        String sql = "UPDATE " + listingsTable
-                + " SET current_price = ?, current_bidder = ?, expires_at = ? "
-                + "WHERE id = ? AND listing_type = 'BID' AND status = 'ACTIVE' AND current_price < ?";
+    // the row as 'listing' saw it. Stock only falls and offers only rise, so a match means nothing happened since
+    private static SqlFilter stateOf(Listing listing) {
+        SqlFilter filter = new SqlFilter()
+                .eq("id", listing.info().id())
+                .eq("status", listing.info().status().name());
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setDouble(1, offer);
-            statement.setString(2, bidder.toString());
-            statement.setLong(3, newExpiresAt.toEpochMilli());
-            statement.setString(4, id);
-            statement.setDouble(5, offer);
+        switch (listing) {
+            case Listing.Auction auction -> filter.eq("remaining_amount", auction.remainingAmount());
+            case Listing.Bid bid -> {
+                filter.eq("current_price", bid.currentPrice());
 
-            return statement.executeUpdate() > 0;
+                if (bid.hasLeader()) {
+                    filter.eq("current_bidder", bid.currentBidder().toString());
+                } else {
+                    filter.eq("total_bidders", 0);
+                }
+            }
+        }
+
+        return filter;
+    }
+
+    private static void bindFrom(PreparedStatement statement,
+                                 int index,
+                                 SqlFilter filter) throws SQLException {
+        for (Object value : filter.params()) {
+            statement.setObject(index++, value);
         }
     }
+
+    // commits when 'work' returns true, rolls back when it returns false or fails
+    private boolean transaction(String failure,
+                                Transaction work) {
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+
+            try {
+                boolean done = work.run(connection);
+
+                if (done) {
+                    connection.commit();
+                } else {
+                    connection.rollback();
+                }
+
+                return done;
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(failure, e);
+        }
+    }
+
+    // Bid placement
 
     private boolean upsertBidEntry(Connection connection,
                                    String id,
@@ -692,20 +686,6 @@ public final class SqlListingRepository implements ListingRepository {
         )) {
             statement.setString(1, id);
             statement.executeUpdate();
-        }
-    }
-
-    private int readTotalBidders(Connection connection,
-                                 String id) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT total_bidders FROM " + listingsTable + " WHERE id = ?"
-        )) {
-            statement.setString(1, id);
-
-            try (ResultSet result = statement.executeQuery()) {
-                result.next();
-                return result.getInt(1);
-            }
         }
     }
 
@@ -795,5 +775,11 @@ public final class SqlListingRepository implements ListingRepository {
                                             String column) throws SQLException {
         double value = rs.getDouble(column);
         return rs.wasNull() ? null : value;
+    }
+
+    @FunctionalInterface
+    private interface Transaction {
+
+        boolean run(Connection connection) throws SQLException;
     }
 }

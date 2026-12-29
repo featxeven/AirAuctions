@@ -1,26 +1,8 @@
-# --------------------------------------------------
-# ITEM TEMPLATES
-# Reusable item definitions. Reference in any GUI
-# item via: template: <name>
-# --------------------------------------------------
+# AirCore - Item templates
+# Docs: https://airdevelopment.gitbook.io/docs/core-features/guis/shared-config#templates
 
-#   row-*   Interactive grid card. One per row in a paginated list, carries
-#           its own click actions (buy/bid/cancel/claim/collect/delete/...).
-#
-#   card-*  Read-only preview card, no actions of its own. Used inside confirm
-#           GUIs and the shulker/history preview. The SAME template renders the
-#           viewer's own listing or someone else's (e.g. confirm/buy.yml uses
-#           card-active to preview a listing that is never the viewer's).
-#
-#   view-bid-card   A read-only card that also keeps a live "click to bid" action.
-#                   Only used in browsing/view_bid.yml.
-
+# Reusable item definitions: template: <name>
 item-templates:
-
-  # ---------------------------------------------------
-  # Structural / filler
-  # ---------------------------------------------------
-
   filler:
     material: BLACK_STAINED_GLASS_PANE
     hide-tooltip: true
@@ -81,7 +63,6 @@ item-templates:
         - "[sound] $click"
         - "[search] page:1 target:current page:resume"
 
-  # --- Pagination ---
   previous-page:
     material: ARROW
     display-name: "<dark_gray>Previous Page"
@@ -118,7 +99,6 @@ item-templates:
             - "[page] to:next"
         cooldown: 0.2
 
-  # --- Sort ---
   sort-active:
     material: COMPARATOR
     display-name: "<aqua><bold>Sort</bold>"
@@ -179,7 +159,6 @@ item-templates:
         - "[sort] by:history to:previous"
     cooldown: 0.2
 
-  # --- Filters ---
   filter-category:
     material: SPRUCE_HANGING_SIGN
     display-name: "<aqua><bold>Category</bold>"
@@ -240,9 +219,7 @@ item-templates:
         - "[filter] by:economy to:previous"
     cooldown: 0.2
 
-  # ---------------------------------------------------
-  # ROW TEMPLATES
-  # ---------------------------------------------------
+  # Row templates
 
   # Used by: browsing/market.yml, browsing/search.yml (default / browsing/market context)
   row-market:
@@ -486,9 +463,7 @@ item-templates:
         - "=is:shulker [sound] $click"
         - "=is:shulker [view_shulker]"
 
-  # ---------------------------------------------------
-  # CARD TEMPLATES
-  # ---------------------------------------------------
+  # Card templates
 
   # Used by: confirm/buy.yml, confirm/buy_shulker.yml, confirm/cancel.yml,
   #          confirm/delete.yml (base + player/active & target/active contexts),
@@ -608,9 +583,7 @@ item-templates:
     item-flags:
       - HIDE_ATTRIBUTES
 
-  # ---------------------------------------------------
-  # VIEW-BID CARD
-  # ---------------------------------------------------
+  # View-bid card
 
   # Used by: browsing/view_bid.yml (base template - covers the default, player/active & target/active contexts)
   view-bid-card:

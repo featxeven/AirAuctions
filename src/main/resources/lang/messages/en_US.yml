@@ -1,11 +1,7 @@
-# AirAuctions - Language File
-# Docs: https://airdevelopment.gitbook.io/docs/
+# AirAuctions Language File
+# Docs: https://airdevelopment.gitbook.io/docs/core-features/messaging
 
-# --------------------------------------------------
-# REFERENCES
-# Expand these references in any message below using:
-# <ref:value> | <r:value> (shorthand)
-# --------------------------------------------------
+# Reusable in any message: <ref:value> or <r:value>
 references:
   prefix: "<gray>[<gradient:#00ffcc:#0066ff>AirAuctions</gradient>]</gray>"
   url_spigot: "https://www.spigotmc.org/resources/133357/"
@@ -13,9 +9,6 @@ references:
   # success: "<sound:entity.player.levelup:1:2>"
   # error: "<sound:block.note_block.didgeridoo:1:0.5>"
 
-# --------------------------------------------------
-# GENERAL
-# --------------------------------------------------
 general:
 
   console-name: "@Console"
@@ -40,9 +33,6 @@ general:
       - "  <gray>Latest: <gradient:#00ffcc:#0066ff>%latest%"
       - "  <gray>Download on <yellow><click:open_url:'<ref:url_spigot>'><hover:show_text:'<yellow>Click to go to SpigotMC'>[SpigotMC]</hover></click> <green><click:open_url:'<ref:url_modrinth>'><hover:show_text:'<green>Click to go to Modrinth'>[Modrinth]</hover></click>"
 
-  # --------------------------------------------------
-  # SIMULATE
-  # --------------------------------------------------
   simulate:
     invalid-count: "<ref:prefix> <red>Count must be a whole number greater than 0."
 
@@ -74,29 +64,26 @@ general:
 
     failed: "<ref:prefix> <red>Simulation failed. Check console for details."
 
-# --------------------------------------------------
-# PLACEHOLDERS
-# Values inserted into messages and GUIs.
-# --------------------------------------------------
+# Values inserted into messages and GUIs
 placeholders:
 
   never: "<red>Never"
   unlimited: "<gold>Unlimited"
 
-  # Per-unit price suffix appended to stack prices.
-  # '-fractional' is shown when unit price < 1 (allow-decimals: false in expansions.yml).
+  # Unit price suffix for stack prices.
+  # -fractional: unit price < 1 with allow-decimals: false
   price:
     per-unit: " <dark_gray>%price_plain% each"
     per-unit-fractional: " <dark_gray>< %price_plain% each"
 
-  # Fallback text shown when a value is absent or not applicable.
+  # Shown when a value is absent or not applicable
   empty:
     bidder: "<red>-"
     offer: "<red>-"
     fee: "-"
     tax: "-"
 
-  # Unit labels used when formatting durations.
+  # Duration unit labels
   time:
     second: " second"
     seconds: " seconds"
@@ -107,9 +94,6 @@ placeholders:
     day: " day"
     days: " days"
 
-# --------------------------------------------------
-# ERRORS
-# --------------------------------------------------
 errors:
 
   reload-failed: "<ref:prefix> <red>Reload failed. Check console for details."
@@ -157,14 +141,9 @@ errors:
     expired-limit-reached: "<ref:prefix> <red>Clean up your expired listings before creating new ones. <gray>(%count%<dark_gray>/<gray>%limit%)"
     search-too-long: "<ref:prefix> <red>Search query is too long. <gray>(%length%<dark_gray>/<gray>%limit% chars)"
 
-# --------------------------------------------------
-# LISTINGS  (shared - applies to both auctions and bids)
-# --------------------------------------------------
+# Shared by auctions and bids
 listings:
 
-  # --------------------------------------------------
-  # LISTINGS - CLAIM
-  # --------------------------------------------------
   claim:
     errors:
       nothing-to-claim: "<ref:prefix> <red>You have no expired items to claim."
@@ -175,28 +154,23 @@ listings:
     dropped: "<ref:prefix> <gold>Inventory full - claimed item dropped at your feet."
     dropped-all: "<ref:prefix> <gold>Inventory full - some items were dropped at your feet."
 
-  # --------------------------------------------------
-  # LISTINGS - CANCEL
-  # --------------------------------------------------
   cancel:
     errors:
       inventory-full: "<ref:prefix> <red>Your inventory is full. Make some space to cancel your listing."
 
     success: "<ref:prefix> <green>Listing removed. <gray>(Cancelled <aqua>x%amount% %item%</aqua>)"
 
-    # Used instead of 'success' when listings.instant-cancel is true.
+    # Replaces 'success' with listings.instant-cancel: true
     instant:
       success: "<ref:prefix> <green>Listing cancelled and returned. <gray>(<aqua>x%amount% %item%</aqua>)"
       dropped: "<ref:prefix> <gold>Inventory full - cancelled item dropped at your feet."
 
-  # --------------------------------------------------
-  # LISTINGS - DELETE  (admin)
-  # --------------------------------------------------
+  # Admin
   delete:
     errors:
       not-found: "<ref:prefix> <red>Listing not found or is no longer available."
 
-    # Confirmation prompt used when the delete GUI is disabled.
+    # Used when the delete GUI is disabled
     confirmation:
       request:
         - "<ref:prefix> <gray>Deleting listing <gold>#%id%</gold> <gray>(<aqua>x%amount% %item%</aqua> by <white>%seller%</white>)."
@@ -206,12 +180,10 @@ listings:
         - "<sound:block.note_block.didgeridoo:1:0.5>"
 
     success: "<ref:prefix> <green>Listing <gold>#%id%</gold> deleted. <gray>(<aqua>x%amount% %item%</aqua> by <white>%seller%</white>)"
-    # Sent to the seller when an admin deletes their listing.
+    # To the seller
     notify-seller: "<ref:prefix> <red>Your listing <gray>(<aqua>x%amount% %item%</aqua>)</gray> was deleted by <dark_red>%player%</dark_red>."
 
-  # --------------------------------------------------
-  # LISTINGS - SLOTS  (admin)
-  # --------------------------------------------------
+  # Admin
   slots:
     errors:
       invalid-amount: "<ref:prefix> <red>That's an invalid amount. <gray>Enter a whole number greater than 0."
@@ -230,16 +202,10 @@ listings:
       all: "<ref:prefix> <gray>Removed up to <white>%amount%</white> extra slot(s) from all players."
       by: "<ref:prefix> <red><white>%player%</white> removed <white>%amount%</white> extra slot(s) from your listing limit. <dark_gray>(<gray>Bonus: <white>%extra%</white> <dark_gray>| <gray>Total: <white>%total%<dark_gray>)"
 
-# --------------------------------------------------
-# AUCTIONS
-# --------------------------------------------------
 auctions:
 
-  # --------------------------------------------------
-  # AUCTIONS - SELL
-  # --------------------------------------------------
   sell:
-    # Confirmation prompt used when the confirmation GUI is disabled.
+    # Used when the confirmation GUI is disabled
     confirmation:
       request:
         - "<ref:prefix> <gray>Listing <aqua>x%amount% %item%</aqua> for %price%."
@@ -256,22 +222,19 @@ auctions:
 
     broadcast: "<ref:prefix> <white>%seller%</white> <gray>listed <aqua>x%amount% %item%</aqua> for %price%."
 
-    # Sent to the seller when their listing is purchased.
+    # To the seller on purchase
     sold:
       - "<ref:prefix> <gradient:#00ffcc:#0066ff><bold>SOLD!</bold></gradient> <aqua>x%amount% %item%</aqua> purchased by <white>%buyer%</white>."
       - "<gray>  Payout: %payout% <dark_gray>| <gray>Taxed: <red>%tax_plain%"
       - "<sound:entity.experience_orb.pickup:1:1.5>"
 
-    # Sent to the seller when their listing is partially purchased (stackable items).
+    # To the seller on partial purchase (stackable items)
     partial-sold:
       - "<ref:prefix> <gradient:#00ffcc:#0066ff><bold>SOLD!</bold></gradient> <gray>(partial)</gray> <aqua>x%amount% %item%</aqua> purchased by <white>%buyer%</white>."
       - "<gray>  Payout: %payout% <dark_gray>| <gray>Taxed: <red>%tax_plain%"
       - "<gray>  Remaining: <white>x%remaining_amount%"
       - "<sound:entity.experience_orb.pickup:1:1.5>"
 
-  # --------------------------------------------------
-  # AUCTIONS - PURCHASE
-  # --------------------------------------------------
   purchase:
     errors:
       self-purchase: "<ref:prefix> <red>You cannot purchase your own listing."
@@ -289,19 +252,13 @@ auctions:
 
     dropped: "<ref:prefix> <gold>Inventory full - bought item dropped at your feet."
 
-# --------------------------------------------------
-# BIDS
-# --------------------------------------------------
 bids:
 
-  # --------------------------------------------------
-  # BIDS - CREATE
-  # --------------------------------------------------
   create:
     errors:
       invalid-duration: "<ref:prefix> <red>Invalid duration. Enter a duration between <white>%min%</white> and <white>%max%</white>."
 
-    # Confirmation prompt used when the confirmation GUI is disabled.
+    # Used when the confirmation GUI is disabled
     confirmation:
       request:
         - "<ref:prefix> <gray>Starting bid of %price% set for <white>x%amount% %item%</white>."
@@ -319,15 +276,12 @@ bids:
 
     broadcast: "<ref:prefix> <white>%seller%</white> <gray>opened a bid for <aqua>x%amount% %item%</aqua> starting at %price%!"
 
-    # Sent to the seller when their bid listing is won and the item has been delivered.
+    # To the seller once the item is won and delivered
     sold:
       - "<ref:prefix> <gradient:#00ffcc:#0066ff><bold>SOLD!</bold></gradient> Bid <aqua>x%amount% %item%</aqua> won by %bidder%."
       - "<gray>  Payout: %payout% <dark_gray>| <gray>Taxed: <red>%tax_plain%"
       - "<sound:entity.experience_orb.pickup:1:1.5>"
 
-  # --------------------------------------------------
-  # BIDS - PLACE
-  # --------------------------------------------------
   place:
     errors:
       below-minimum: "<ref:prefix> <red>Your bid must be at least %min_offer%."
@@ -339,18 +293,15 @@ bids:
 
     success: "<ref:prefix> <green>Bid placed! %offer% on <white>x%amount% %item%</white> from <white>%seller%</white>."
 
-    # Sent to the player who was outbid.
+    # To the outbid player
     outbid-notify: "<ref:prefix> <red>You were outbid on <aqua>x%amount% %item%</aqua> by <white>%bidder%</white>! New high: %highest_offer%."
 
-    # Sent to the seller when a new bid is placed (requires bids.announce-to-seller: true).
+    # To the seller, requires bids.announce-to-seller: true
     seller-notify: "<ref:prefix> <gray>A new bid of %offer% was placed on your listing for <white>x%amount% %item%</white> by <white>%bidder%</white>."
 
-  # --------------------------------------------------
-  # BIDS - END
-  # --------------------------------------------------
   end:
     errors:
-      # Sent to online bidders when an admin deletes the listing.
+      # To online bidders when an admin deletes the listing
       deleted: "<ref:prefix> <red>Your bid for <white>x%amount% %item%</white> was deleted by <white>%player%</white>. <gray>Refunded: %refund%"
 
     winner:
@@ -373,9 +324,6 @@ bids:
 
     dropped: "<ref:prefix> <gold>Your inventory is full - won item dropped at your feet."
 
-  # --------------------------------------------------
-  # BIDS - COLLECT
-  # --------------------------------------------------
   collect:
     errors:
       nothing-to-collect: "<ref:prefix> <red>You have no items to collect."
@@ -387,67 +335,49 @@ bids:
     dropped: "<ref:prefix> <gold>Inventory full - collected item dropped at your feet."
     dropped-all: "<ref:prefix> <gold>Inventory full - some items were dropped at your feet."
 
-  # --------------------------------------------------
-  # BIDS - CANCEL
-  # --------------------------------------------------
   cancel:
     errors:
       has-bids: "<ref:prefix> <red>You cannot cancel a listing that already has bids."
 
-# --------------------------------------------------
-# NOTIFICATIONS  (offline/join messages)
-# --------------------------------------------------
+# Offline messages shown on join
 notifications:
 
-  # Sent once at the top when the player has ANY pending offline notifications.
-  # Global tags defined here (e.g. sounds) apply to the whole block, preventing
-  # the same sound from stacking when multiple notification types are present.
+  # Sent once if anything is pending. Put sounds here so they don't stack.
   header:
     - "<ref:prefix> <gradient:#00ffcc:#0066ff><bold>Welcome back!</bold></gradient>"
     - "<gray>While you were offline:"
     - "<sound:entity.player.levelup:1:2>"
 
-  # --------------------------------------------------
-  # NOTIFICATIONS - REFUNDS
-  # --------------------------------------------------
   refunds:
-    # Shown when exactly one currency has a pending refund.
+    # One currency
     single:
       - "<gray> - You got refunded %refund%."
 
-    # Shown when two or more currencies have pending refunds.
+    # Two or more currencies
     multiple:
       - "<gray> - You got refunded: %refunds%"
 
-    # How each currency entry is formatted inside %refunds% (multiple variant only).
+    # Each item of %refunds%
     entry: "%amount% <gray>(<white>%economy%</white>)"
 
-    # Separator between entries in the multiple variant.
     separator: "<gray>, "
 
-  # --------------------------------------------------
-  # NOTIFICATIONS - EARNINGS
-  # --------------------------------------------------
   earnings:
-    # Shown when exactly one currency has a pending payout.
+    # One currency
     single:
       - "<gray> - You earned %earned%."
 
-    # Shown when two or more currencies have pending payouts.
+    # Two or more currencies
     multiple:
       - "<gray> - You earned: %earnings%"
 
-    # How each currency entry is formatted inside %earnings% (multiple variant only).
+    # Each item of %earnings%
     entry: "%amount% <gray>(<white>%economy%</white>)"
 
-    # Separator between entries in the multiple variant.
     separator: "<gray>, "
 
-  # --------------------------------------------------
-  # NOTIFICATIONS - WON BIDS
-  # --------------------------------------------------
   won-bids:
-    # Shown when exactly one bid is pending claiming.
+    # One unclaimed bid
     single:
       - "<gray> - You won the bid <aqua>x%amount% %item%</aqua> from <white>%seller%</white>."
       - "<gray>    Your offer: %offer%"
@@ -456,7 +386,7 @@ notifications:
       - "<gold>   Go to your storage and collect your items before they get automatically deleted."
       - "<gray>   Purges in: <red>%purges%"
 
-    # Shown when two or more bids are pending claiming.
+    # Two or more unclaimed bids
     multiple:
       - "<gray> - You won a total of <white>%total%</white> bids:"
       - "%bids%"
@@ -464,8 +394,7 @@ notifications:
       - "<gold>   Go to your storage and collect your items before they get automatically deleted."
       - "<gray>   Purges in (for oldest item): <red>%purges%"
 
-    # How each bid entry is formatted inside %bids% (multiple variant only).
+    # Each item of %bids%
     entry: "<gray>  * <white>x%amount% %item%</white> - %price% (starting price) from <white>%seller%</white> - Your offer: %offer% (<white>%total_bidders% total bidders</white>)"
 
-    # Separator between entries in the multiple variant.
     separator: "<newline>"

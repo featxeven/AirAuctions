@@ -1,36 +1,21 @@
-# AirAuctions - confirm/buy_shulker.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the search (e.g. target/active).
+# AirAuctions confirm/buy_shulker.yml
 
 settings:
-  # If disabled, it will fallback to confirm/buy instead
+  # If disabled, falls back to confirm/buy.
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Purchase</bold></gradient>"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how the listing is displayed.
-# --------------------------------------------------
 layout:
-  #  Slots where the target listing is displayed.
   listing-slots: 4
 
-  # How the targeted listing is rendered inside listing-slots.
   listing:
     template: card-active
 
-  #  Slots where the shulker box contents are displayed.
   shulker-slots: [9-35]
 
-# --------------------------------------------------
-# ITEMS (base - used when no context overrides items)
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -59,11 +44,7 @@ items:
         - "[back]"
         - "[sound] $deny"
 
-# --------------------------------------------------
-# GUI CONTEXTS
-# Override any field based on which GUI triggered the overlay.
-# Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   target/active:
     settings:

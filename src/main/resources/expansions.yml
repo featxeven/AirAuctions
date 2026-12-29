@@ -1,55 +1,46 @@
-# AirAuctions - Expansions Configuration
+# AirAuctions Expansions Configuration
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# --------------------------------------------------
-# ECONOMY
-# --------------------------------------------------
 economy:
-
-  # --- Number display ---
-  # How amounts are displayed across messages, placeholders, and GUIs
-  # SHORT      - 1250000   > 1.25M
-  # FORMATTED  - 1250000   > 1,250,000
-  # RAW        - 1250000   > 1250000
+  # SHORT     -> 1.25M
+  # FORMATTED -> 1,250,000
+  # RAW       -> 1250000
   number-format: FORMATTED
   number-format-suffixes: ["", "k", "M", "B", "T", "Q"]
-  allow-shorthand-input: true        # Allow shorthand in commands (e.g. /ah sell 1.5k instead of 1500)
+  # Accept shorthand input in commands (/ah sell 1.5k)
+  allow-shorthand-input: true
 
-  # --- Decimal handling ---
-  # Only applies when allow-decimals: false on a provider.
-  # FLOOR   - silently truncate to the nearest whole number
-  # REJECT  - treat decimal prices as invalid
+  # Only for providers with allow-decimals: false
+  # FLOOR  -> truncate to a whole number
+  # REJECT -> treat decimals as invalid
   decimal-handling: REJECT
 
-  # --- Price constraints ---
   min-price: 1
-  max-price: 10000000                # -1 = no limit
+  # -1 = no limit
+  max-price: 10000000
 
-  # --- Purchase check ---
-  # Controls the funds check when a player initiates a purchase.
-  # MINIMUM  - player needs only enough for the minimum partial amount (based on min-partial-price)
-  # FULL     - player must have the full listing price to open the buy_amount GUI
+  # Funds required to start a purchase
+  # MINIMUM -> enough for the smallest partial purchase (min-partial-price)
+  # FULL    -> the full listing price
   buy-check: MINIMUM
-  buy-amount-trigger: 2              # Minimum listing amount to open buy_amount instead of buy. Must be >= 2
-  min-partial-price: 1               # Minimum total price for a partial purchase (prevents sub-cent prorated costs)
+  # Listing amount that opens buy_amount instead of buy, >= 2
+  buy-amount-trigger: 2
+  # Minimum total for a partial purchase, avoids sub-cent prorated costs
+  min-partial-price: 1
 
-  # --- Currency ---
-  multi-currency: true               # When false, only the default provider is used and [economy] args are ignored
+  # false = default provider only, [economy] args are ignored
+  multi-currency: true
   default-currency: "vault"
 
-  # --------------------------------------------------
-  # PROVIDERS
-  # --------------------------------------------------
-  # Supported types:
-  #   VAULT            - requires Vault + a compatible economy plugin
-  #   EXP              - uses player experience points (no plugin required)
-  #   PLACEHOLDER      - custom provider via PAPI placeholder + console commands
-  #   PLAYERPOINTS     - requires PlayerPoints
-  #   EXCELLENTECONOMY - requires ExcellentEconomy
+  # Types:
+  #   VAULT            -> Vault + an economy plugin
+  #   EXP              -> player experience points
+  #   PLACEHOLDER      -> PAPI placeholder + console commands
+  #   PLAYERPOINTS     -> PlayerPoints
+  #   EXCELLENTECONOMY -> ExcellentEconomy
   #
-  # Order controls the cycle order in the economy filter menu.
-  # The 'all' entry is reserved and represents no filter (shows all economies).
-  # It can be placed anywhere in the list to control where it appears in the cycle.
+  # Order is the cycle order in the economy filter menu.
+  # 'all' is reserved (no filter) and can be placed anywhere.
   providers:
 
     all:
@@ -58,9 +49,9 @@ economy:
     vault:
       enabled: true
       type: VAULT
-      # Used for ECONOMY_OPTIONS tab-complete source
+      # ECONOMY_OPTIONS tab-complete value
       key: "Money"
-      # Used for %economy% placeholders
+      # %economy% placeholder value
       display-name: "<green>Money</green>"
       format: "<green>$%amount%</green>"
       allow-decimals: true
@@ -89,7 +80,8 @@ economy:
       format: "<gold>%amount% Coins</gold>"
       allow-decimals: true
       settings:
-        currency: "coins"   # must match a currency ID configured in ExcellentEconomy's own currencies/*.yml
+        # Currency ID from ExcellentEconomy's currencies/*.yml
+        currency: "coins"
 
     crystals:
       enabled: false
@@ -103,54 +95,51 @@ economy:
         give-command: "mycurrency give %player% %amount%"
         take-command: "mycurrency take %player% %amount%"
 
-  # --------------------------------------------------
-  # LISTING FEE
-  # Charged to the seller when a listing is created.
-  # --------------------------------------------------
+  # Charged to the seller on listing creation
   listing-fee:
     enabled: true
-    type: PERCENTAGE                 # PERCENTAGE of asking price | FIXED flat amount
-    default: 5                       # Default value: 5% or $5. Override: airauctions.bypass.fee.<value>
-    min: 1                           # Minimum charge. Ignored when type is FIXED
-    max: 1000                        # Maximum charge. -1 = no cap. Ignored when type is FIXED
+    # PERCENTAGE (of asking price) | FIXED
+    type: PERCENTAGE
+    # Override: airauctions.bypass.fee.<value>
+    default: 5
+    # min/max are ignored for FIXED
+    min: 1
+    # -1 = no cap
+    max: 1000
 
-  # --------------------------------------------------
-  # SALES TAX
-  # Deducted from the seller's payout when a sale completes.
-  # --------------------------------------------------
+  # Deducted from the seller's payout on sale
   sales-tax:
     enabled: true
-    type: PERCENTAGE                 # PERCENTAGE of sale price | FIXED flat amount
-    default: 10                      # Default value: 10% or $10. Override: airauctions.bypass.tax.<value>
-    min: 1                           # Minimum tax. Ignored when type is FIXED
-    max: 1000                        # Maximum tax. -1 = no cap. Ignored when type is FIXED
+    # PERCENTAGE (of sale price) | FIXED
+    type: PERCENTAGE
+    # Override: airauctions.bypass.tax.<value>
+    default: 10
+    # min/max are ignored for FIXED
+    min: 1
+    # -1 = no cap
+    max: 1000
 
-# --------------------------------------------------
-# DISCORD
-# Sends webhook embeds to a Discord channel on
-# configurable events. Placeholders supported in
-# all text fields.
-# --------------------------------------------------
+# Webhook embeds. All text fields support placeholders.
 discord:
   enabled: false
   webhook-url: ""
 
-  # RELATIVE            - "in a day"
-  # DATETIME            - "August 12, 2026 at 7:42 PM"
-  # DATETIME_RELATIVE   - "August 12, 2026 at 7:42 PM (in a day)"
-  # TEXT                - raw text
+  # RELATIVE          -> in a day
+  # DATETIME          -> August 12, 2026 at 7:42 PM
+  # DATETIME_RELATIVE -> August 12, 2026 at 7:42 PM (in a day)
+  # TEXT              -> raw text
   time-format: RELATIVE
 
+  # Per-event webhook-url and time-format override the global ones, "" = inherit.
+  # color is a decimal RGB value.
   events:
 
-    # --------------------------------------------------
-    # LISTINGS
-    # --------------------------------------------------
     listing-deleted:
       enabled: false
-      webhook-url: ""                # Override the global webhook-url for this event only. Blank = inherit.
-      time-format: ""                # Override the global time-format for this event only. Blank = inherit.
-      color: 15158332                # #E74C3C red
+      webhook-url: ""
+      time-format: ""
+      # #E74C3C
+      color: 15158332
 
       author:
         name: ""
@@ -187,14 +176,12 @@ discord:
 
       timestamp: true
 
-    # --------------------------------------------------
-    # AUCTIONS
-    # --------------------------------------------------
     auction-new:
       enabled: true
       webhook-url: ""
       time-format: ""
-      color: 5763719                 # #57F287 green
+      # #57F287
+      color: 5763719
 
       author:
         name: ""
@@ -238,7 +225,8 @@ discord:
       enabled: true
       webhook-url: ""
       time-format: ""
-      color: 3066993                 # #2ECC71 dark green
+      # #2ECC71
+      color: 3066993
 
       author:
         name: ""
@@ -285,7 +273,8 @@ discord:
       enabled: true
       webhook-url: ""
       time-format: ""
-      color: 16776960                # #FFFF00 yellow
+      # #FFFF00
+      color: 16776960
 
       author:
         name: ""
@@ -335,7 +324,8 @@ discord:
       enabled: false
       webhook-url: ""
       time-format: ""
-      color: 15158332                # #E74C3C red
+      # #E74C3C
+      color: 15158332
 
       author:
         name: ""
@@ -369,14 +359,12 @@ discord:
 
       timestamp: true
 
-    # --------------------------------------------------
-    # BIDS
-    # --------------------------------------------------
     bid-new:
       enabled: true
       webhook-url: ""
       time-format: ""
-      color: 5763719                 # #57F287 green
+      # #57F287
+      color: 5763719
 
       author:
         name: ""
@@ -420,7 +408,8 @@ discord:
       enabled: true
       webhook-url: ""
       time-format: ""
-      color: 3447003                 # #3498DB blue
+      # #3498DB
+      color: 3447003
 
       author:
         name: ""
@@ -464,7 +453,8 @@ discord:
       enabled: true
       webhook-url: ""
       time-format: ""
-      color: 15844367                # #F1C40F gold
+      # #F1C40F
+      color: 15844367
 
       author:
         name: ""
@@ -514,7 +504,8 @@ discord:
       enabled: false
       webhook-url: ""
       time-format: ""
-      color: 15158332                # #E74C3C red
+      # #E74C3C
+      color: 15158332
 
       author:
         name: ""

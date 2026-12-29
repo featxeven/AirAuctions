@@ -1,9 +1,4 @@
-# AirAuctions - confirm/buy.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the confirmation (e.g. target/active).
+# AirAuctions confirm/buy.yml
 
 settings:
   renderer: DIALOG
@@ -11,21 +6,13 @@ settings:
   inventory:
     rows: 3
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how the listing is displayed.
-# --------------------------------------------------
 layout:
-  # Slots where targeted listing is rendered.
   listing-slots: 13
 
-  # How the targeted listing is rendered inside listing-slots.
   listing:
     template: card-active
 
-# --------------------------------------------------
-# DIALOG
-# --------------------------------------------------
+
 dialog:
   template: confirm-listing
   body:
@@ -41,10 +28,7 @@ dialog:
         - "=can:buy =is:valid [sound] $success"
         - "[back]"
 
-# --------------------------------------------------
-# ITEMS (base - used when no context overrides items)
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -73,17 +57,11 @@ items:
         - "[back]"
         - "[sound] $deny"
 
-# --------------------------------------------------
-# GUI CONTEXTS
-# Override any field based on which GUI triggered the overlay.
-# Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   target/active:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Purchase</bold></gradient> <dark_gray>- <white>%seller%'s Listing"
-
-    # The rest is inherited from the base config above unless overridden here.
 
   target/active|browsing/search:
     settings:

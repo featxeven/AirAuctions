@@ -1,15 +1,8 @@
-# AirAuctions - Commands Configuration
+# AirAuctions Commands Configuration
 # Docs: https://airdevelopment.gitbook.io/docs/
 
-# --------------------------------------------------
-# SHORTCUTS
-# Maps a short alias to a full command string.
-#
-# Requires restart to reflect changes.
-#
-# Note: 'runs' MUST reference a command defined in
-#        the bundles section by its 'name'.
-# --------------------------------------------------
+# Short alias -> full command. Requires restart.
+# 'runs' must reference the command's id from the commands section.
 shortcuts:
   auction:
     runs: "ah sell"
@@ -19,13 +12,9 @@ shortcuts:
     runs: "ah bid"
     aliases: []
 
-# --------------------------------------------------
-# DURATION UNITS
 # Suffixes accepted by duration arguments.
-# --------------------------------------------------
+# Values without a suffix use the first unit listed (or first in the command's tab-complete filter).
 duration-units:
-  # A value typed with no suffix (e.g. "200") uses whichever unit is listed
-  # first in this section (or filtered in command tab-complete).
   t:
     ticks: 1
   s:
@@ -39,17 +28,13 @@ duration-units:
   w:
     ticks: 12096000
 
-# --------------------------------------------------
-# SELECTORS
-# Reusable selector tokens referenced in tab-complete sources.
-# --------------------------------------------------
+# Selector tokens used by tab-complete sources
 selectors:
-  all: "@a"      # All online players
-  server: "@s"   # All players (including from database)
+  # Online players only
+  all: "@a"
+  # All players, including from database
+  server: "@s"
 
-# --------------------------------------------------
-# COMMANDS
-# --------------------------------------------------
 commands:
   auctionhouse:
     enabled: true

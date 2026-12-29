@@ -1,17 +1,11 @@
 # AirAuctions - .prompts/dialog.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
+# This input type requires version 26.1+ to work.
 
-# -----------------------------------------------
-# DEFAULTS
-# Applies to all prompts unless overridden.
-# -----------------------------------------------
 defaults:
-  # BACK  = reopen the previous GUI
-  # CLOSE = just close the dialog
+  # BACK  -> reopen the previous GUI
+  # CLOSE -> just close the dialog
   on-cancel: BACK
 
-  # Whether Esc cancels the prompt.
-  # false = Esc does nothing and the player must click a button.
   can-close: true
 
   input:
@@ -27,9 +21,6 @@ defaults:
       label: "<red>Cancel"
       width: 100
 
-# -----------------------------------------------
-# PROMPTS
-# -----------------------------------------------
 prompts:
   search:
     # on-cancel: CLOSE

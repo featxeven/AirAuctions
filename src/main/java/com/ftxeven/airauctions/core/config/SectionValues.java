@@ -42,16 +42,11 @@ public final class SectionValues {
         return section.isBoolean(path) ? section.getBoolean(path) : fallback;
     }
 
-    public static List<String> stringList(ConfigurationSection section,
-                                          String path) {
-        return List.copyOf(section.getStringList(path));
-    }
-
     public static List<String> stringOrList(ConfigurationSection section,
                                             String path) {
         return section.isString(path)
                 ? List.of(section.getString(path, ""))
-                : stringList(section, path);
+                : List.copyOf(section.getStringList(path));
     }
 
     public static <T extends Enum<T>> T enumOr(ConfigurationSection section,

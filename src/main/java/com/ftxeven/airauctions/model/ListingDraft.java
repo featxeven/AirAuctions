@@ -22,7 +22,7 @@ public final class ListingDraft {
                          double price,
                          String economyId) {
         this.type = type;
-        this.itemSnapshot = itemSnapshot;
+        this.itemSnapshot = itemSnapshot.clone();
         this.slot = slot;
         this.amount = amount;
         this.bidDurationSeconds = bidDurationSeconds;
@@ -56,7 +56,7 @@ public final class ListingDraft {
     }
 
     public ItemStack itemSnapshot() {
-        return itemSnapshot;
+        return itemSnapshot.clone();
     }
 
     public int slot() {

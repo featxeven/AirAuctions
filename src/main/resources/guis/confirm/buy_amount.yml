@@ -1,27 +1,16 @@
-# AirAuctions - confirm/buy_amount.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the search (e.g. target/active).
+# AirAuctions confirm/buy_amount.yml
 
 settings:
   renderer: DIALOG
-  # If disabled, it will fallback to confirm/buy instead
+  # If disabled, falls back to confirm/buy.
   enabled: true
   title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Purchase</bold></gradient>"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how the listing is displayed.
-# --------------------------------------------------
 layout:
-  # Slots where targeted listing is rendered.
   listing-slots: 22
 
-  # How the targeted listing is rendered inside listing-slots.
   listing:
     lore:
       - "%item_lore%"
@@ -37,9 +26,7 @@ layout:
     item-flags:
       - HIDE_ATTRIBUTES
 
-# --------------------------------------------------
-# DIALOG
-# --------------------------------------------------
+# Dialog
 dialog:
   template: confirm-listing
   body:
@@ -83,10 +70,7 @@ dialog:
           actions:
             - "[amount] to:%input_amount%"
 
-# --------------------------------------------------
-# ITEMS (base - used when no context overrides items)
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -226,11 +210,7 @@ items:
         - "=is:valid [sound] $click"
         - "!=is:valid [back]"
 
-# --------------------------------------------------
-# GUI CONTEXTS
-# Override any field based on which GUI triggered the overlay.
-# Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   target/active:
     settings:

@@ -1,5 +1,4 @@
 # AirAuctions - browsing/categories.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
 
 settings:
   renderer: DIALOG
@@ -9,9 +8,7 @@ settings:
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# DIALOG
-# --------------------------------------------------
+# Dialog
 dialog:
   type: MULTI_ACTION
   columns: 2
@@ -50,16 +47,12 @@ dialog:
     actions:
       - "[close]"
 
-# --------------------------------------------------
-# ITEMS
-# Static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
     slots: [1-3, 5-8, 36-44]
 
-  # --- Header ---
   close:
     slots: 0
     material: RED_STAINED_GLASS_PANE
@@ -71,7 +64,6 @@ items:
         - "[sound] $click"
         - "[close]"
 
-  # --- Categories ---
   category-all:
     slots: 4
     display-name: "<aqua><bold>All Listings</bold>"

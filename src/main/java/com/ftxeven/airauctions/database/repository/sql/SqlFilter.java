@@ -11,6 +11,9 @@ import java.util.stream.Collectors;
 // Any null/blank value is silently skipped
 final class SqlFilter {
 
+    // not a backslash: MySQL reads '\' as an unfinished string, while SQLite doesn't
+    private static final String ESCAPE = "!";
+
     private final List<String> conditions = new ArrayList<>();
     private final List<Object> params = new ArrayList<>();
 
@@ -35,14 +38,17 @@ final class SqlFilter {
         return this;
     }
 
+    // 'column' contains 'value'
     SqlFilter like(String column,
                    String value) {
-        if (value != null && !value.isBlank()) {
-            conditions.add(column + " LIKE ? ESCAPE '\\'");
-            params.add("%" + escapeLike(value) + "%");
-        }
+        return value != null && !value.isBlank()
+                ? match(column, "%" + escapeLike(value) + "%")
+                : this;
+    }
 
-        return this;
+    SqlFilter startsWith(String column,
+                         String prefix) {
+        return match(column, escapeLike(prefix) + "%");
     }
 
     SqlFilter in(String column,
@@ -87,9 +93,17 @@ final class SqlFilter {
         }
     }
 
+    private SqlFilter match(String column,
+                            String pattern) {
+        conditions.add(column + " LIKE ? ESCAPE '" + ESCAPE + "'");
+        params.add(pattern);
+
+        return this;
+    }
+
     private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
+        return value.replace(ESCAPE, ESCAPE + ESCAPE)
+                .replace("%", ESCAPE + "%")
+                .replace("_", ESCAPE + "_");
     }
 }

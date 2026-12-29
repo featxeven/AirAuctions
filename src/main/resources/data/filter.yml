@@ -1,25 +1,18 @@
-# AirAuctions - Filter Configuration
-# Docs: https://airdevelopment.gitbook.io/docs/
+# AirAuctions filter.yml
+# Item categories for the GUI filter. Order here is the cycle order.
 
-# Defines the item categories available in the Auction House GUI.
-# The order of sections here controls the cycle order in the filter menu.
-
-# The "all" section matches every item regardless of rules and represents the
-# unfiltered "show everything" option in the category cycle.
+# Matches every item, ignores rules
 all:
   display-name: "All"
 
-# All other sections are custom categories you can add, remove, or rename freely.
-# 'match-rules' supports the same strategies as restrictions.blacklist in config.yml.
+# Custom categories: add, remove or rename freely.
+# match-rules takes the same strategies as restrictions.blacklist in config.yml.
 
-# -------------------------------
-# MINERALS
-# -------------------------------
 minerals:
   display-name: "Minerals"
   match-rules:
     materials:
-      # Ores (natural form)
+      # Ores
       - coal_ore
       - deepslate_coal_ore
       - iron_ore
@@ -68,9 +61,6 @@ minerals:
       - prismarine_shard
       - prismarine_crystals
 
-# -------------------------------
-# GEAR
-# -------------------------------
 gear:
   display-name: "Gear"
   match-rules:
@@ -171,9 +161,6 @@ gear:
       - green_harness
       - red_harness
       - black_harness
-      # -------------------------------
-      # TOOLS & UTILITIES
-      # -------------------------------
       # Basic tools
       - wooden_pickaxe
       - wooden_axe
@@ -306,9 +293,6 @@ gear:
       - music_disc_wait
       - music_disc_ward
 
-# -------------------------------
-# FOOD
-# -------------------------------
 food:
   display-name: "Food"
   match-rules:
@@ -365,16 +349,10 @@ food:
       - honey_bottle
       - ominous_bottle
 
-# -------------------------------
-# BLOCKS
-# -------------------------------
 blocks:
   display-name: "Blocks"
   match-rules:
     materials:
-      # -------------------------------
-      # FUNCTIONAL BLOCKS
-      # -------------------------------
       # Crafting & Utility
       - crafting_table
       - crafter
@@ -487,9 +465,6 @@ blocks:
       - bamboo_hanging_sign
       - crimson_hanging_sign
       - warped_hanging_sign
-      # -------------------------------
-      # REDSTONE BLOCKS
-      # -------------------------------
       # Core redstone
       - redstone
       - redstone_block
@@ -542,9 +517,6 @@ blocks:
       - note_block
       - jukebox
       - bell
-      # -------------------------------
-      # NATURAL BLOCKS
-      # -------------------------------
       # Soil & Ground
       - dirt
       - dirt_path
@@ -750,9 +722,6 @@ blocks:
       - icicle
       - snow_block
       - powder_snow
-      # -------------------------------
-      # COLORED BLOCKS
-      # -------------------------------
       # Wool
       - white_wool
       - orange_wool
@@ -1029,10 +998,6 @@ blocks:
       - green_candle
       - red_candle
       - black_candle
-
-      # -------------------------------
-      # BUILDING BLOCKS
-      # -------------------------------
       # Planks
       - oak_wood
       - oak_planks
@@ -1450,16 +1415,10 @@ blocks:
       - polished_cinnabar_slab
       - polished_cinnabar_wall
 
-# -------------------------------
-# MISC
-# -------------------------------
 misc:
   display-name: "Misc"
   match-rules:
     materials:
-      # -------------------------------
-      # INGREDIENTS
-      # -------------------------------
       # Basic materials
       - string
       - paper

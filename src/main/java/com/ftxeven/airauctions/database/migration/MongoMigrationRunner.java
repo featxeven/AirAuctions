@@ -60,43 +60,49 @@ public final class MongoMigrationRunner implements MigrationRunner {
         Document spec = Document.parse(content);
 
         for (Document collectionSpec : spec.getList("collections", Document.class)) {
-            MongoCollection<Document> collection = database.getCollection(
-                    collectionSpec.getString("name")
-            );
+            MongoCollection<Document> collection = database.getCollection(collectionSpec.getString("name"));
 
             for (Document index : collectionSpec.getList("indexes", Document.class, List.of())) {
                 Document keys = index.get("keys", Document.class);
                 Document options = index.get("options", new Document());
 
-                IndexOptions indexOptions = new IndexOptions()
-                        .unique(options.getBoolean("unique", false));
+                IndexOptions indexOptions = new IndexOptions().unique(options.getBoolean("unique", false));
 
                 String name = options.getString("name");
+
                 if (name != null) {
                     indexOptions.name(name);
                 }
 
+                Document partialFilter = options.get("partialFilterExpression", Document.class);
+
+                if (partialFilter != null) {
+                    indexOptions.partialFilterExpression(partialFilter);
+                }
+
                 Document collationSpec = options.get("collation", Document.class);
+
                 if (collationSpec != null) {
-                    indexOptions.collation(
-                            Collation.builder()
-                                    .locale(collationSpec.getString("locale"))
-                                    .collationStrength(
-                                            CollationStrength.fromInt(collationSpec.getInteger("strength"))
-                                    )
-                                    .build()
-                    );
+                    indexOptions.collation(Collation.builder()
+                            .locale(collationSpec.getString("locale"))
+                            .collationStrength(CollationStrength.fromInt(collationSpec.getInteger("strength")))
+                            .build());
                 }
 
                 collection.createIndex(keys, indexOptions);
             }
+
+            // data changes. A filter must skip migrated documents, as a failed migration runs again
+            for (Document update : collectionSpec.getList("updates", Document.class, List.of())) {
+                collection.updateMany(
+                        update.get("filter", Document.class),
+                        update.getList("pipeline", Document.class));
+            }
         }
 
-        database.getCollection(versionCollection).insertOne(
-                new Document()
-                        .append("_id", migration.version())
-                        .append("description", migration.description())
-                        .append("appliedAt", new Date())
-        );
+        database.getCollection(versionCollection).insertOne(new Document()
+                .append("_id", migration.version())
+                .append("description", migration.description())
+                .append("appliedAt", new Date()));
     }
 }

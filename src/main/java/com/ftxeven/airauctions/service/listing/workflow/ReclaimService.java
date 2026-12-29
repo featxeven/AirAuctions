@@ -48,9 +48,8 @@ public final class ReclaimService {
             return check;
         }
 
-        return listings.handOver(player, listing, kind.key("success"), kind.key("dropped"))
-                ? Outcome.success()
-                : Outcome.denied(kind.key("errors.inventory-full"));
+        return listings.handOver(player, listing,
+                kind.key("success"), kind.key("dropped"), kind.key("errors.inventory-full"));
     }
 
     // Bulk
@@ -95,7 +94,8 @@ public final class ReclaimService {
                 continue;
             }
 
-            ItemDelivery.Result delivery = listings.deliver(player, listing);
+            ItemDelivery.Result delivery = listings.deliver(player, listing)
+                    .orElse(ItemDelivery.Result.REJECTED);
 
             if (delivery != ItemDelivery.Result.REJECTED) {
                 reclaimed++;

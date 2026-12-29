@@ -1,5 +1,6 @@
 package com.ftxeven.airauctions.database.cache;
 
+import com.ftxeven.airauctions.core.cache.WriteBehind;
 import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.database.cache.sync.CacheSync;
 import com.ftxeven.airauctions.database.query.FacetCounts;
@@ -18,6 +19,9 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class ListingCache {
 
@@ -25,6 +29,8 @@ public final class ListingCache {
 
     private final ListingRepository repository;
     private final CacheSync sync;
+    private final WriteBehind writes;
+    private final Logger logger;
 
     private final Map<String, Listing> byId = new ConcurrentHashMap<>();
 
@@ -39,9 +45,13 @@ public final class ListingCache {
     private final Map<String, Map<UUID, BidEntry>> ledgers = new ConcurrentHashMap<>();
 
     public ListingCache(ListingRepository repository,
-                        CacheSync sync) {
+                        CacheSync sync,
+                        WriteBehind writes,
+                        Logger logger) {
         this.repository = repository;
         this.sync = sync;
+        this.writes = writes;
+        this.logger = logger;
 
         for (ListingScope scope : ListingScope.values()) {
             idsByScope.put(scope, ConcurrentHashMap.newKeySet());
@@ -63,23 +73,19 @@ public final class ListingCache {
     // Startup / recovery
 
     public void loadAll() {
-        for (ListingScope scope : ListingScope.values()) {
-            for (Listing listing : repository.findAll(ListingQuery.builder(scope, 1).build())) {
-                seedLedger(listing);
-                applyIndex(listing);
-            }
-        }
+        stored().forEach(this::admit);
     }
 
+    // brings memory back in line with the database, without emptying it first
     public void reload() {
-        byId.clear();
-        idsByScope.values().forEach(Set::clear);
-        idsByOwner.values().forEach(Map::clear);
-        idsBySeller.clear();
-        ledgers.clear();
-        versions.values().forEach(AtomicLong::incrementAndGet);
+        Set<String> missing = new HashSet<>(byId.keySet());
 
-        loadAll();
+        for (Listing listing : stored()) {
+            missing.remove(listing.info().id());
+            admit(listing);
+        }
+
+        missing.forEach(this::refresh);
     }
 
     public int size() {
@@ -163,15 +169,7 @@ public final class ListingCache {
     }
 
     public List<Listing> findAll(ListingQuery query) {
-        List<Listing> result = new ArrayList<>();
-
-        for (Listing listing : orderedCandidates(query)) {
-            if (matches(listing, query)) {
-                result.add(listing);
-            }
-        }
-
-        return result;
+        return matching(query);
     }
 
     public int count(ListingQuery query) {
@@ -199,7 +197,7 @@ public final class ListingCache {
         }
 
         List<BidEntry> ranked = new ArrayList<>(ledger.values());
-        ranked.sort(Comparator.comparingDouble(BidEntry::offer).reversed());
+        ranked.sort(BidEntry.HIGHEST_FIRST);
 
         return Optional.of(paginate(ranked, page, pageSize));
     }
@@ -245,160 +243,125 @@ public final class ListingCache {
         return due;
     }
 
-    // Mutations - creation / removal
+    // Creation
 
+    // a listing the database already holds
     public void index(Listing listing) {
-        applyIndex(listing);
+        apply(listing);
         sync.publish(CHANNEL, listing.info().id());
     }
 
-    public void remove(String id) {
-        applyRemove(id);
-        sync.publish(CHANNEL, id);
-    }
+    // Changes: each applies only while the listing is still as the caller saw it
 
-    public int removeBySeller(Collection<UUID> sellers) {
-        int removed = 0;
-
-        for (UUID seller : sellers) {
-            Set<String> ids = idsBySeller.get(seller);
-
-            if (ids == null || ids.isEmpty()) {
-                continue;
-            }
-
-            for (String id : List.copyOf(ids)) {
-                remove(id);
-                removed++;
-            }
-        }
-
-        return removed;
-    }
-
-    // Mutations - atomic in-memory transitions
-
-    public OptionalInt tryReduceStock(String id, int amount) {
-        int[] result = {-1};
-
-        byId.computeIfPresent(id, (key, current) -> {
-            if (!(current instanceof Listing.Auction(Listing.Info info, double price, int remainingAmount))
-                    || info.status() != ListingStatus.ACTIVE
-                    || remainingAmount < amount) {
-                return current;
-            }
-
-            Listing.Auction updated = new Listing.Auction(
-                    info,
-                    price,
-                    remainingAmount - amount
-            );
-
-            result[0] = updated.remainingAmount();
-            return updated;
-        });
-
-        if (result[0] >= 0) {
-            sync.publish(CHANNEL, id);
-            return OptionalInt.of(result[0]);
-        }
-
-        return OptionalInt.empty();
-    }
-
-    public OptionalInt tryPlaceBid(Listing.Bid expected,
-                                   UUID bidder,
-                                   double offer,
-                                   Instant newExpiresAt) {
-        String id = expected.info().id();
-        int[] result = {-1};
-
-        byId.computeIfPresent(id, (key, current) -> {
-            if (current != expected
-                    || expected.info().status() != ListingStatus.ACTIVE
-                    || !expected.accepts(offer)) {
-                return current;
-            }
-
-            int totalBidders = recordOffer(id, bidder, offer);
-
-            Listing.Bid updated = new Listing.Bid(
-                    withExpiry(expected.info(), newExpiresAt),
-                    expected.startingPrice(),
-                    offer,
-                    bidder,
-                    totalBidders,
-                    expected.remindersShown()
-            );
-
-            result[0] = totalBidders;
-            return updated;
-        });
-
-        if (result[0] >= 0) {
-            versions.get(ListingScope.ACTIVE).incrementAndGet(); // currentPrice feeds PRICE sort
-            sync.publish(CHANNEL, id);
-            return OptionalInt.of(result[0]);
-        }
-
-        return OptionalInt.empty();
-    }
-
-    public Optional<Instant> tryTransition(String id,
-                                           ListingStatus newStatus) {
-        Instant endedAt = Instant.now();
-        Listing[] before = new Listing[1];
-        Listing[] after = new Listing[1];
-
-        byId.computeIfPresent(id, (key, current) -> {
-            if (current.info().status() != ListingStatus.ACTIVE) {
-                return current;
-            }
-
-            before[0] = current;
-            after[0] = withStatus(current, newStatus, endedAt);
-
-            return after[0];
-        });
-
-        if (after[0] == null) {
+    // the auction with that much less stock. One with none left is over, in the same change
+    public Optional<Listing.Auction> reduceStock(Listing.Auction expected,
+                                                 int amount) {
+        if (expected.info().status() != ListingStatus.ACTIVE
+                || amount <= 0
+                || amount > expected.remainingAmount()) {
             return Optional.empty();
         }
 
-        unlink(before[0], ListingScope.ACTIVE);
+        Listing.Auction reduced = new Listing.Auction(
+                expected.info(), expected.price(), expected.remainingAmount() - amount);
+        Listing.Auction next = reduced.remainingAmount() > 0
+                ? reduced
+                : withStatus(reduced, ListingStatus.ENDED, Instant.now());
 
-        ListingScope newScope = ListingScope.forStatus(newStatus);
-
-        link(after[0], newScope);
-
-        versions.get(ListingScope.ACTIVE).incrementAndGet();
-        versions.get(newScope).incrementAndGet();
-
-        sync.publish(CHANNEL, id);
-        return Optional.of(endedAt);
+        return commit(expected, next, () -> repository.update(expected, next))
+                ? Optional.of(next)
+                : Optional.empty();
     }
 
-    public void incrementBidReminders(String id) {
-        byId.computeIfPresent(id, (key, current) -> current instanceof Listing.Bid(
-                        Listing.Info info,
-                        double startingPrice,
-                        double currentPrice,
-                        UUID currentBidder,
-                        int totalBidders,
-                        int remindersShown
-                )
-                        ? new Listing.Bid(
-                        info,
-                        startingPrice,
-                        currentPrice,
-                        currentBidder,
-                        totalBidders,
-                        remindersShown + 1
-                )
-                        : current
+    public Optional<Listing.Bid> placeBid(Listing.Bid expected,
+                                          UUID bidder,
+                                          double offer,
+                                          Instant newExpiresAt) {
+        if (expected.info().status() != ListingStatus.ACTIVE || !expected.accepts(offer)) {
+            return Optional.empty();
+        }
+
+        String id = expected.info().id();
+        boolean newcomer = !ledgers.getOrDefault(id, Map.of()).containsKey(bidder);
+
+        Listing.Bid next = new Listing.Bid(
+                withExpiry(expected.info(), newExpiresAt),
+                expected.startingPrice(),
+                offer,
+                bidder,
+                expected.totalBidders() + (newcomer ? 1 : 0),
+                expected.remindersShown()
         );
 
-        sync.publish(CHANNEL, id);
+        if (!commit(expected, next, () -> repository.placeBid(expected, bidder, offer, newExpiresAt))) {
+            return Optional.empty();
+        }
+
+        if (!sync.shared()) {
+            recordOffer(id, bidder, offer); // when shared, the ledger was just reloaded
+        }
+
+        return Optional.of(next);
+    }
+
+    public <T extends Listing> Optional<T> transition(T expected,
+                                                      ListingStatus status) {
+        if (expected.info().status() != ListingStatus.ACTIVE) {
+            return Optional.empty();
+        }
+
+        T next = withStatus(expected, status, Instant.now());
+
+        return commit(expected, next, () -> repository.update(expected, next))
+                ? Optional.of(next)
+                : Optional.empty();
+    }
+
+    public boolean remove(Listing expected) {
+        return commit(expected, null, () -> repository.delete(expected));
+    }
+
+    public int removeBySeller(Collection<UUID> sellers) {
+        List<String> ids = new ArrayList<>();
+
+        for (UUID seller : sellers) {
+            ids.addAll(idsBySeller.getOrDefault(seller, Set.of()));
+        }
+
+        if (ids.isEmpty()) {
+            return 0;
+        }
+
+        writes.flush(); // changes still queued for these listings need their rows
+        repository.deleteBySeller(sellers);
+
+        for (String id : ids) {
+            forget(id);
+            sync.publish(CHANNEL, id);
+        }
+
+        return ids.size();
+    }
+
+    // not part of a listing's state, so it needs no condition
+    public void incrementBidReminders(String id) {
+        synchronized (this) {
+            if (byId.get(id) instanceof Listing.Bid bid) {
+                apply(new Listing.Bid(
+                        bid.info(),
+                        bid.startingPrice(),
+                        bid.currentPrice(),
+                        bid.currentBidder(),
+                        bid.totalBidders(),
+                        bid.remindersShown() + 1
+                ));
+            }
+        }
+
+        writes.append(() -> {
+            repository.incrementBidReminders(id);
+            sync.publish(CHANNEL, id);
+        });
     }
 
     // Maintenance
@@ -414,12 +377,14 @@ public final class ListingCache {
                 continue;
             }
 
-            byId.put(
-                    listing.info().id(),
-                    withMetadata(listing, metadata)
-            );
+            synchronized (this) {
+                Listing current = byId.get(listing.info().id());
 
-            updated++;
+                if (current != null) {
+                    apply(withMetadata(current, metadata));
+                    updated++;
+                }
+            }
         }
 
         return updated;
@@ -452,9 +417,116 @@ public final class ListingCache {
         };
     }
 
+    // Committing
+
+    private boolean commit(Listing expected,
+                           @Nullable Listing next,
+                           BooleanSupplier write) {
+        String id = expected.info().id();
+
+        if (!sync.shared()) {
+            if (!swap(expected, next)) {
+                return false;
+            }
+
+            writes.append(() -> {
+                if (!write.getAsBoolean()) {
+                    throw new IllegalStateException("Stored listing " + id + " doesn't match the one in memory");
+                }
+            });
+
+            return true;
+        }
+
+        boolean stored = false;
+
+        try {
+            stored = write.getAsBoolean();
+        } catch (RuntimeException e) {
+            logger.log(Level.SEVERE, "Could not change listing " + id, e);
+        }
+
+        try {
+            refresh(id);
+        } catch (RuntimeException e) {
+            logger.log(Level.WARNING, "Could not reload listing " + id, e);
+        }
+
+        if (stored) {
+            sync.publish(CHANNEL, id);
+        }
+
+        return stored;
+    }
+
+    private synchronized boolean swap(Listing expected,
+                                      @Nullable Listing next) {
+        String id = expected.info().id();
+
+        if (!unchanged(byId.get(id), expected)) {
+            return false;
+        }
+
+        if (next == null) {
+            forget(id);
+        } else {
+            apply(next);
+        }
+
+        return true;
+    }
+
+    // the in-memory twin of the condition the repositories apply
+    private static boolean unchanged(@Nullable Listing current,
+                                     Listing expected) {
+        if (current == null || current.info().status() != expected.info().status()) {
+            return false;
+        }
+
+        return switch (expected) {
+            case Listing.Auction auction -> current instanceof Listing.Auction live
+                    && live.remainingAmount() == auction.remainingAmount();
+            case Listing.Bid bid -> current instanceof Listing.Bid live
+                    && live.currentPrice() == bid.currentPrice()
+                    && Objects.equals(live.currentBidder(), bid.currentBidder());
+        };
+    }
+
+    // Loading from the database
+
+    private List<Listing> stored() {
+        List<Listing> stored = new ArrayList<>();
+
+        for (ListingScope scope : ListingScope.values()) {
+            stored.addAll(repository.findAll(ListingQuery.builder(scope, 1).build()));
+        }
+
+        return stored;
+    }
+
+    private void refresh(String id) {
+        repository.find(id).ifPresentOrElse(this::admit, () -> forget(id));
+    }
+
+    // takes in a listing as the database holds it, along with its offers
+    private void admit(Listing listing) {
+        seedLedger(listing);
+        apply(listing);
+    }
+
+    private void onRemoteInvalidate(String id) {
+        Scheduler.runAsync(() -> {
+            try {
+                refresh(id);
+            } catch (Exception ignored) {
+                // The next change or resync reads it again
+            }
+        });
+    }
+
     // Internal indexing
 
-    private void applyIndex(Listing listing) {
+    private synchronized void apply(Listing listing) {
         Listing.Info info = listing.info();
         ListingScope scope = ListingScope.forStatus(info.status());
 
@@ -480,7 +552,7 @@ public final class ListingCache {
         versions.get(scope).incrementAndGet();
     }
 
-    private void applyRemove(String id) {
+    private synchronized void forget(String id) {
         Listing removed = byId.remove(id);
 
         if (removed == null) {
@@ -498,23 +570,6 @@ public final class ListingCache {
 
         ledgers.remove(id);
         versions.get(scope).incrementAndGet();
-    }
-
-    private void onRemoteInvalidate(String id) {
-        Scheduler.runAsync(() -> {
-            try {
-                Optional<Listing> fresh = repository.find(id);
-
-                if (fresh.isPresent()) {
-                    seedLedger(fresh.get());
-                    applyIndex(fresh.get());
-                } else {
-                    applyRemove(id);
-                }
-            } catch (Exception ignored) {
-                // A future local mutation on this id republishes and retries
-            }
-        });
     }
 
     private void link(Listing listing,
@@ -552,15 +607,10 @@ public final class ListingCache {
         };
     }
 
-    private int recordOffer(String listingId,
-                            UUID bidder,
-                            double offer) {
-        Map<UUID, BidEntry> ledger = ledgers.computeIfAbsent(
-                listingId,
-                k -> new ConcurrentHashMap<>()
-        );
-
-        ledger.merge(
+    private void recordOffer(String listingId,
+                             UUID bidder,
+                             double offer) {
+        ledgers.computeIfAbsent(listingId, k -> new ConcurrentHashMap<>()).merge(
                 bidder,
                 new BidEntry(bidder, offer, 1),
                 (previous, first) -> new BidEntry(
@@ -569,8 +619,6 @@ public final class ListingCache {
                         previous.totalOffers() + 1
                 )
         );
-
-        return ledger.size();
     }
 
     private void seedLedger(Listing listing) {
@@ -790,9 +838,10 @@ public final class ListingCache {
 
     // Record reconstruction
 
-    private static Listing withStatus(Listing listing,
-                                      ListingStatus status,
-                                      Instant endedAt) {
+    @SuppressWarnings("unchecked")
+    private static <T extends Listing> T withStatus(T listing,
+                                                    ListingStatus status,
+                                                    Instant endedAt) {
         Listing.Info info = listing.info();
 
         Listing.Info updated = new Listing.Info(
@@ -812,7 +861,7 @@ public final class ListingCache {
                 status
         );
 
-        return rebuild(listing, updated);
+        return (T) rebuild(listing, updated);
     }
 
     private static Listing withMetadata(Listing listing,

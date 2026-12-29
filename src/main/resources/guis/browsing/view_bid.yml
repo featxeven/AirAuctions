@@ -1,31 +1,18 @@
-# AirAuctions - browsing/view_bid.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the search (e.g. target/active).
+# AirAuctions browsing/view_bid.yml
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Bid Details</bold></gradient> <dark_gray>- Page %page%/%pages%"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how listing is displayed.
-# --------------------------------------------------
 layout:
-  # Slots where the target listing is displayed.
   listing-slots: 4
 
-  # How the listing is rendered inside listing-slots.
   listing:
     template: view-bid-card
 
-  # Slots where the bidders are displayed.
   bidder-slots: [9-35]
 
-  # How the bidder is rendered inside bidder-slots.
   bidder:
     material: head-%bidder%
     display-name: "<white><bold>%bidder%</bold> <gray>(#%position%)"
@@ -43,10 +30,7 @@ layout:
           - " <dark_gray>- <gray>Offer: <white>%offer% <gold>(Leader)"
           - " <dark_gray>- <gray>Amount of offers: <white>%total_offers%"
 
-# --------------------------------------------------
-# ITEMS
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -97,7 +81,6 @@ items:
         - "[back]"
         - "[sound] $click"
 
-  # --- Footer ---
   next-page:
     template: next-page
     slots: 44
@@ -119,11 +102,7 @@ items:
     cooldown: 3
     cooldown-message: "<ref:prefix> <red>Wait <white>%timeout%</white> before refreshing this GUI again!"
 
-# --------------------------------------------------
-# GUI CONTEXTS
-# Override any field based on which GUI triggered the preview.
-# Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   target/active:
     settings:

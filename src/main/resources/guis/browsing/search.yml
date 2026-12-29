@@ -1,61 +1,53 @@
-# AirAuctions - browsing/search.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the confirmation (e.g. target/active).
+# AirAuctions browsing/search.yml
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Search</bold></gradient> <dark_gray>- <white>\"%query%\" <dark_gray>(%page%/%pages%)"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how listings are displayed.
-# --------------------------------------------------
 layout:
   filters:
-    # Filters excluded from this GUI.
-    excluded: [] # category, type, economy
+    # category, type, economy
+    excluded: []
 
     format:
-      category: # %filter_CATEGORY_list%
+      # %filter_CATEGORY_list%
+      category:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
-      type: # %filter_TYPE_list%
+      # %filter_TYPE_list%
+      type:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
-      economy: # %filter_ECONOMY_list%
+      # %filter_ECONOMY_list%
+      economy:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
 
   sorts:
-    # Sort options excluded from this GUI.
-    excluded: [] # active, unclaimed, history
+    # active, unclaimed, history
+    excluded: []
 
     format:
-      active: # %sort_ACTIVE_list%
+      # %sort_ACTIVE_list%
+      active:
         selected: "<aqua>> <white>%name%"
         unselected: "<dark_gray>  %name%"
-      unclaimed: # %sort_UNCLAIMED_list%
+      # %sort_UNCLAIMED_list%
+      unclaimed:
         selected: "<aqua>> <white>%name%"
         unselected: "<dark_gray>  %name%"
-      history: # %sort_HISTORY_list%
+      # %sort_HISTORY_list%
+      history:
         selected: "<aqua>> <white>%name%"
         unselected: "<dark_gray>  %name%"
 
-  # Slots where listings are rendered.
   listing-slots: [9-35]
 
-  # How each listing is rendered inside listing-slots.
   listing:
     template: row-market
 
-# --------------------------------------------------
-# ITEMS (base - used when no context overrides items)
-# Static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -65,7 +57,6 @@ items:
     template: no-listings
     slots: 22
 
-  # --- Header ---
   back:
     slots: 0
     material: DARK_OAK_DOOR
@@ -76,14 +67,6 @@ items:
       any:
         - "[sound] $click"
         - "[back]"
-    priority:
-      # No screen to return to when this GUI was opened directly (e.g. /ah search)
-      - conditions:
-          - "%previous_gui% == null"
-        actions:
-          any:
-            - "[sound] $click"
-            - "[open] gui:browsing/market page:resume"
 
   filter-category:
     template: filter-category
@@ -97,7 +80,6 @@ items:
     template: filter-economy
     slots: 5
 
-  # --- Footer ---
   next-page:
     template: next-page
     slots: 44
@@ -120,11 +102,7 @@ items:
     template: sort-active
     slots: 41
 
-# --------------------------------------------------
-# GUI CONTEXTS
-# Override any field based on which GUI triggered the preview.
-# Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   player/active:
     settings:
@@ -133,6 +111,8 @@ contexts:
     layout:
       listing:
         template: row-active
+
+    # The rest is inherited from the base config above unless overridden here.
 
   target/active:
     settings:

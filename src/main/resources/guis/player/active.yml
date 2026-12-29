@@ -1,51 +1,47 @@
-# AirAuctions - player/active.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
+# AirAuctions player/active.yml
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Your Listings</bold></gradient> <dark_gray>- Page %page%/%pages%"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how listings are displayed.
-# --------------------------------------------------
 layout:
   filters:
-    # Filters excluded from this GUI.
-    excluded: [] # category, type, economy
+    # category, type, economy
+    excluded: []
 
     format:
-      category: # %filter_CATEGORY_list%
+      # %filter_CATEGORY_list%
+      category:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
-      type: # %filter_TYPE_list%
+      # %filter_TYPE_list%
+      type:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
-      economy: # %filter_ECONOMY_list%
+      # %filter_ECONOMY_list%
+      economy:
         selected: "<aqua>> <white>%name% <gray>(%count%)"
         unselected: "<dark_gray>  %name% <gray>(%count%)"
 
   sorts:
-    # Sort options excluded from this GUI.
-    excluded: [] # active
+    # active
+    excluded: []
 
     format:
-      active: # %sort_ACTIVE_list%
+      # %sort_ACTIVE_list%
+      active:
         selected: "<aqua>> <white>%name%"
         unselected: "<dark_gray>  %name%"
 
-  # Slots where listings are rendered.
   listing-slots: [9-35]
 
-  # How each listing is rendered inside listing-slots.
-  # Listings merged in through listings.show-in-active (expired, storage) are rendered with
-  # their own GUI's template (player/expired.yml, player/storage.yml), not this one.
+  # Listings merged in through listings.show-in-active (expired, storage)
+  # use their own GUI's template (player/expired.yml, player/storage.yml).
   listing:
     template: row-active
 
-  # Slots where available listing slots are rendered
-  # (based on limit permission + extra slots)
+  # Free listing slots (limit permission + extra slots).
   available-slots:
     enabled: true
     material: LIME_STAINED_GLASS_PANE
@@ -53,10 +49,7 @@ layout:
     lore:
       - "<gray>You have a free slot to list a new item."
 
-# --------------------------------------------------
-# ITEMS
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -69,7 +62,6 @@ items:
     lore:
       - "<gray>You cannot list a new item."
 
-  # --- Header ---
   back:
     slots: 0
     material: DARK_OAK_DOOR
@@ -106,7 +98,6 @@ items:
     template: filter-economy
     slots: 5
 
-  # --- Footer ---
   next-page:
     template: next-page
     slots: 44

@@ -161,11 +161,6 @@ public final class MongoPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void clearPendingEarnings(UUID uuid) {
-        clearPending(uuid, "pendingEarnings");
-    }
-
-    @Override
     public void addPendingRefunds(UUID uuid,
                                   String economy,
                                   double amount) {
@@ -173,8 +168,13 @@ public final class MongoPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void clearPendingRefunds(UUID uuid) {
-        clearPending(uuid, "pendingRefunds");
+    public Map<String, Double> takePendingEarnings(UUID uuid) {
+        return takePending(uuid, "pendingEarnings");
+    }
+
+    @Override
+    public Map<String, Double> takePendingRefunds(UUID uuid) {
+        return takePending(uuid, "pendingRefunds");
     }
 
     private void addPending(UUID uuid,
@@ -189,12 +189,16 @@ public final class MongoPlayerRepository implements PlayerRepository {
         );
     }
 
-    private void clearPending(UUID uuid,
-                              String rootField) {
-        players.updateOne(
+    // empties the field and hands back what it held, as one atomic write
+    private Map<String, Double> takePending(UUID uuid,
+                                            String rootField) {
+        Document before = players.findOneAndUpdate(
                 eq("_id", uuid.toString()),
-                Updates.set(rootField, new Document())
+                Updates.set(rootField, new Document()),
+                new FindOneAndUpdateOptions().returnDocument(ReturnDocument.BEFORE)
         );
+
+        return before != null ? mapCurrencyMap(before, rootField) : Map.of();
     }
 
     private PlayerData mapPlayer(Document doc) {

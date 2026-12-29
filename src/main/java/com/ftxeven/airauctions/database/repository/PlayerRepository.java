@@ -30,11 +30,13 @@ public interface PlayerRepository {
                             String economy,
                             double amount);
 
-    void clearPendingEarnings(UUID uuid);
-
     void addPendingRefunds(UUID uuid,
                            String economy,
                            double amount);
 
-    void clearPendingRefunds(UUID uuid);
+    // Removes what is waiting and returns it in one step, so each amount only reaches one caller
+
+    Map<String, Double> takePendingEarnings(UUID uuid);
+
+    Map<String, Double> takePendingRefunds(UUID uuid);
 }

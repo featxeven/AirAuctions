@@ -1,34 +1,19 @@
-# AirAuctions - browsing/view_shulker.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the search (e.g. target/active).
+# AirAuctions browsing/view_shulker.yml
 
 settings:
   title: "<gradient:#5AD1F2:#736EFE><bold>Shulker Contents</bold></gradient>"
   inventory:
     rows: 5
 
-# --------------------------------------------------
-# LAYOUT
-# Controls how listing is displayed.
-# --------------------------------------------------
 layout:
-  # Slots where the target listing is displayed.
   listing-slots: 4
 
-  # How the listing is rendered inside listing-slots.
   listing:
     template: card-active
 
-  # Slots where the shulker box contents are displayed.
   shulker-slots: [9-35]
 
-# --------------------------------------------------
-# ITEMS
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -45,11 +30,7 @@ items:
         - "[back]"
         - "[sound] $click"
 
-# --------------------------------------------------
-# GUI CONTEXTS
-# Override any field based on which GUI triggered the preview.
-# Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   target/active:
     settings:

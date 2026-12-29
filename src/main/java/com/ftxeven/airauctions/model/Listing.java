@@ -83,6 +83,11 @@ public sealed interface Listing {
         public Info {
             item = item.clone();
         }
+
+        @Override
+        public ItemStack item() {
+            return item.clone();
+        }
     }
 
     record Auction(Info info,

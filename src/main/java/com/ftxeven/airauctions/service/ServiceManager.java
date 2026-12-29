@@ -57,7 +57,7 @@ public final class ServiceManager {
         history = new HistoryService(plugin.database(), plugin.cache(), configs);
         validator = new ListingValidator(configs, players, matcher, listings, economy);
         auctions = new AuctionService(configs, listings, history, economy, players, notices, discord);
-        bids = new BidService(configs, listings, history, economy, players, notices, discord);
+        bids = new BidService(configs, listings, validator, history, economy, players, notices, discord);
         creation = new CreationService(configs, listings, validator, auctions, economy, players, notices, discord);
         reclaims = new ReclaimService(listings, notices);
         notifications = new NotificationService(configs, players, economy, listings, bids, plugin.messenger());

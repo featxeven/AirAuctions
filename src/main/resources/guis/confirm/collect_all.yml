@@ -1,9 +1,4 @@
-# AirAuctions - confirm/collect_all.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
-
-# contexts:
-#   Override any combination of fields for a specific source GUI.
-#   Key = the GUI id that triggered the confirmation (e.g. target/active).
+# AirAuctions confirm/collect_all.yml
 
 settings:
   renderer: DIALOG
@@ -11,9 +6,7 @@ settings:
   inventory:
     rows: 3
 
-# --------------------------------------------------
-# DIALOG
-# --------------------------------------------------
+# Dialog
 dialog:
   template: confirm
   body:
@@ -27,10 +20,7 @@ dialog:
         - "=can:collect [sound] $success"
         - "[back]"
 
-# --------------------------------------------------
-# ITEMS (base - used when no context overrides items)
-# Define the static items rendered in this GUI.
-# --------------------------------------------------
+# Static items
 items:
   filler:
     template: filler
@@ -59,15 +49,13 @@ items:
         - "[back]"
         - "[sound] $deny"
 
-# --------------------------------------------------
-# GUI CONTEXTS
-# Override any field based on which GUI triggered the overlay.
-# Keys must exactly match the source GUI id.
-# --------------------------------------------------
+# GUI contexts
 contexts:
   player/storage:
     settings:
       title: "<gradient:#5AD1F2:#736EFE><bold>Confirm Collect All</bold></gradient> <dark_gray>- <white>Storage"
+
+    # The rest is inherited from the base config above unless overridden here.
 
   player/storage|browsing/search:
     settings:

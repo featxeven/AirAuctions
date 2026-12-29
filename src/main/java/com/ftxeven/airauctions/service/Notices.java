@@ -62,6 +62,10 @@ public final class Notices {
     public void send(CommandSender to,
                      Denial denial,
                      Map<String, String> base) {
+        if (denial.equals(Denial.CANCELLED)) {
+            return;
+        }
+
         Map<String, String> placeholders = new HashMap<>(base);
         placeholders.putAll(denial.placeholders());
 

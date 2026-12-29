@@ -147,12 +147,13 @@ public final class SqlPlayerRepository implements PlayerRepository {
 
     @Override
     public List<UUID> findByNamePrefix(String prefix) {
-        String sql = "SELECT uuid FROM " + playersTable + " WHERE name LIKE ? ESCAPE '\\'";
+        SqlFilter filter = new SqlFilter().startsWith("name", prefix);
+        String sql = "SELECT uuid FROM " + playersTable + filter.whereClause();
         List<UUID> uuids = new ArrayList<>();
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, escapeLike(prefix) + "%");
+            filter.bind(statement);
 
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
@@ -183,21 +184,6 @@ public final class SqlPlayerRepository implements PlayerRepository {
         }
 
         return uuids;
-    }
-
-    private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_");
-    }
-
-    private void bindUuids(PreparedStatement statement,
-                           Collection<UUID> uuids) throws SQLException {
-        int i = 1;
-
-        for (UUID uuid : uuids) {
-            statement.setString(i++, uuid.toString());
-        }
     }
 
     @Override
@@ -274,11 +260,6 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void clearPendingEarnings(UUID uuid) {
-        clearPending(earningsTable, uuid);
-    }
-
-    @Override
     public void addPendingRefunds(UUID uuid,
                                   String economy,
                                   double amount) {
@@ -286,8 +267,13 @@ public final class SqlPlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public void clearPendingRefunds(UUID uuid) {
-        clearPending(refundsTable, uuid);
+    public Map<String, Double> takePendingEarnings(UUID uuid) {
+        return takePending(earningsTable, uuid);
+    }
+
+    @Override
+    public Map<String, Double> takePendingRefunds(UUID uuid) {
+        return takePending(refundsTable, uuid);
     }
 
     private void addPending(String table,
@@ -324,19 +310,51 @@ public final class SqlPlayerRepository implements PlayerRepository {
         }
     }
 
-    private void clearPending(String table,
-                              UUID uuid) {
-        String sql = "DELETE FROM " + table + " WHERE uuid = ?";
+    private Map<String, Double> takePending(String table,
+                                            UUID uuid) {
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
 
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, uuid.toString());
-            statement.executeUpdate();
+            try {
+                // writing first locks the rows, so no other server can take them too
+                try (PreparedStatement lock = connection.prepareStatement(
+                        "UPDATE " + table + " SET amount = amount WHERE uuid = ?"
+                )) {
+                    lock.setString(1, uuid.toString());
+                    lock.executeUpdate();
+                }
+
+                Map<String, Double> taken = loadPending(connection, table, uuid);
+
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "DELETE FROM " + table + " WHERE uuid = ?"
+                )) {
+                    delete.setString(1, uuid.toString());
+                    delete.executeUpdate();
+                }
+
+                connection.commit();
+                return taken;
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
         } catch (SQLException e) {
             throw new IllegalStateException(
-                    "Could not clear pending amounts for player " + uuid + " in " + table,
+                    "Could not take pending amounts for player " + uuid + " from " + table,
                     e
             );
+        }
+    }
+
+    private void bindUuids(PreparedStatement statement,
+                           Collection<UUID> uuids) throws SQLException {
+        int i = 1;
+
+        for (UUID uuid : uuids) {
+            statement.setString(i++, uuid.toString());
         }
     }
 

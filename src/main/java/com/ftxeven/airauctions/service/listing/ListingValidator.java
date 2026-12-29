@@ -29,7 +29,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-// the rules: what may be listed, how many listings fit, and what may be searched for
+// the rules: where a player may list or bid from, what may be listed, how many listings fit,
+// and what may be searched for
 public final class ListingValidator {
 
     private final ConfigManager configs;
@@ -72,23 +73,38 @@ public final class ListingValidator {
                 .then(() -> economy.checkFee(seller, provider, economy.fee(seller, provider, price)));
     }
 
+    // Trader
+
+    // the game mode and world a player is in, which limit both listing and bidding
+    public Outcome<Void> checkTrader(Player player) {
+        MainConfig.Restrictions restrictions = configs.main().restrictions();
+
+        if (!player.hasPermission(Permissions.Bypass.GAMEMODES)
+                && restrictions.blockedGamemodes().contains(player.getGameMode())) {
+            return Outcome.denied("errors.limits.blocked-gamemode");
+        }
+
+        String world = player.getWorld().getName();
+
+        if (!player.hasPermission(Permissions.Bypass.WORLDS) && restrictions.blockedWorlds().contains(world)) {
+            return Outcome.denied("errors.limits.blocked-world", Map.of("world", world));
+        }
+
+        return Outcome.success();
+    }
+
     // Seller and item
 
     public Outcome<Void> checkItem(Player seller,
                                    ItemStack item,
                                    int amount) {
+        Outcome<Void> trader = checkTrader(seller);
+
+        if (!trader.ok()) {
+            return trader;
+        }
+
         MainConfig.Restrictions restrictions = configs.main().restrictions();
-
-        if (!seller.hasPermission(Permissions.Bypass.GAMEMODES)
-                && restrictions.blockedGamemodes().contains(seller.getGameMode())) {
-            return Outcome.denied("errors.limits.blocked-gamemode");
-        }
-
-        String world = seller.getWorld().getName();
-
-        if (!seller.hasPermission(Permissions.Bypass.WORLDS) && restrictions.blockedWorlds().contains(world)) {
-            return Outcome.denied("errors.limits.blocked-world", Map.of("world", world));
-        }
 
         if (!restrictions.allowDamagedItems() && isDamaged(item)
                 && !seller.hasPermission(Permissions.Bypass.DAMAGED_ITEMS)) {

@@ -169,7 +169,7 @@ public final class SimulationService {
         }
 
         if (random.nextInt(20) == 0) {
-            listings.transition(auction.info().id(), ListingStatus.CANCELLED);
+            listings.transition(auction, ListingStatus.CANCELLED);
         }
 
         return false;
@@ -188,7 +188,7 @@ public final class SimulationService {
         int amount = 1 + random.nextInt(auction.remainingAmount());
         AuctionService.Quote quote = auctions.quote(auction, amount, provider);
 
-        if (listings.reduceStock(info.id(), amount).isEmpty()) {
+        if (listings.reduceStock(auction, amount).isEmpty()) {
             return false;
         }
 

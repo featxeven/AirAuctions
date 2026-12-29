@@ -1,6 +1,7 @@
 package com.ftxeven.airauctions.service.player;
 
 import com.ftxeven.airauctions.config.ConfigManager;
+import com.ftxeven.airauctions.config.MainConfig;
 import com.ftxeven.airauctions.core.message.Messenger;
 import com.ftxeven.airauctions.core.message.Messenger.Message;
 import com.ftxeven.airauctions.core.message.Placeholders;
@@ -8,7 +9,6 @@ import com.ftxeven.airauctions.core.util.Scheduler;
 import com.ftxeven.airauctions.database.query.ListingQuery;
 import com.ftxeven.airauctions.model.Listing;
 import com.ftxeven.airauctions.model.ListingScope;
-import com.ftxeven.airauctions.model.PlayerData;
 import com.ftxeven.airauctions.service.economy.EconomyService;
 import com.ftxeven.airauctions.service.listing.ListingService;
 import com.ftxeven.airauctions.service.listing.workflow.BidService;
@@ -22,24 +22,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
-// what a player is told on joining: money kept for them and bids they won
+// what happens on joining: money kept for a player is paid, and they're told about it and about bids they won
 public final class NotificationService {
 
     // a kind of money owed, and how the join message writes it
     private record Section(PlayerService.Owed owed,
                            String langPrefix,
                            String single,
-                           String multiple,
-                           Function<PlayerData, Map<String, Double>> amounts) {}
+                           String multiple) {}
 
     private static final List<Section> SECTIONS = List.of(
-            new Section(PlayerService.Owed.EARNINGS, "notifications.earnings", "earned", "earnings",
-                    PlayerData::pendingEarnings),
-            new Section(PlayerService.Owed.REFUNDS, "notifications.refunds", "refund", "refunds",
-                    PlayerData::pendingRefunds));
+            new Section(PlayerService.Owed.EARNINGS, "notifications.earnings", "earned", "earnings"),
+            new Section(PlayerService.Owed.REFUNDS, "notifications.refunds", "refund", "refunds"));
 
     private final ConfigManager configs;
     private final PlayerService players;
@@ -63,25 +59,50 @@ public final class NotificationService {
     }
 
     public void schedule(Player player) {
-        Scheduler.runEntityLater(player, () -> send(player), configs.main().notifications().joinDelay());
+        int delay = Math.max(1, configs.main().notifications().joinDelay());
+        Scheduler.runEntityLater(player, () -> collect(player), delay);
     }
 
-    private void send(Player player) {
-        if (!configs.main().notifications().enabled()) {
-            return;
-        }
-
+    // takes what is waiting off the books, then pays it on the player's own thread
+    private void collect(Player player) {
         UUID uuid = player.getUniqueId();
-        List<Listing.Bid> won = dueForReminder(uuid);
-        Map<Section, Map<String, Double>> owed = new LinkedHashMap<>();
 
-        players.find(uuid).ifPresent(data -> SECTIONS.forEach(section -> {
-            Map<String, Double> amounts = section.amounts().apply(data);
+        Scheduler.runAsync(() -> {
+            Map<Section, Map<String, Double>> owed = new LinkedHashMap<>();
 
-            if (!amounts.isEmpty()) {
-                owed.put(section, amounts);
+            for (Section section : SECTIONS) {
+                Map<String, Double> amounts = players.takePending(uuid, section.owed());
+
+                if (!amounts.isEmpty()) {
+                    owed.put(section, amounts);
+                }
             }
-        }));
+
+            // if they've left meanwhile, paying keeps the money for next time
+            Scheduler.runEntity(player, () -> settle(player, owed), () -> pay(uuid, owed));
+        });
+    }
+
+    // the money is always paid, whether or not the player is told about it
+    private void settle(Player player,
+                        Map<Section, Map<String, Double>> owed) {
+        pay(player.getUniqueId(), owed);
+
+        MainConfig.Notifications config = configs.main().notifications();
+
+        if (config.enabled() && config.joinDelay() >= 0) {
+            tell(player, owed);
+        }
+    }
+
+    private void pay(UUID uuid,
+                     Map<Section, Map<String, Double>> owed) {
+        owed.forEach((section, amounts) -> players.pay(uuid, section.owed(), amounts));
+    }
+
+    private void tell(Player player,
+                      Map<Section, Map<String, Double>> owed) {
+        List<Listing.Bid> won = dueForReminder(player.getUniqueId());
 
         if (owed.isEmpty() && won.isEmpty()) {
             return;
@@ -98,7 +119,6 @@ public final class NotificationService {
         }
 
         messenger.send(player, Message.of(lines, placeholders));
-        owed.forEach((section, amounts) -> players.claim(uuid, section.owed(), amounts));
     }
 
     // Money owed

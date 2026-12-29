@@ -185,50 +185,63 @@ public final class MongoListingRepository implements ListingRepository {
     }
 
     @Override
-    public OptionalInt reduceAuctionAmount(String id,
-                                           int purchasedAmount) {
-        Bson filter = Filters.and(
-                eq("_id", id),
-                eq("listingType", "AUCTION"),
-                eq("status", "ACTIVE"),
-                Filters.gte("remainingAmount", purchasedAmount)
+    public boolean update(Listing expected,
+                          Listing next) {
+        Instant endedAt = next.info().endedAt();
+
+        Bson update = Updates.combine(
+                Updates.set("status", next.info().status().name()),
+                Updates.set("endedAt", endedAt != null ? Date.from(endedAt) : null),
+                Updates.set("remainingAmount", next instanceof Listing.Auction auction
+                        ? auction.remainingAmount()
+                        : null)
         );
 
-        Document result = listings.findOneAndUpdate(
-                filter,
-                Updates.inc("remainingAmount", -purchasedAmount),
-                new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)
-        );
-
-        return result != null
-                ? OptionalInt.of(result.getInteger("remainingAmount"))
-                : OptionalInt.empty();
+        return listings.updateOne(stateOf(expected), update).getMatchedCount() > 0;
     }
 
     @Override
-    public OptionalInt placeBid(String id,
-                                UUID bidder,
-                                double offer,
-                                Instant newExpiresAt) {
-        Bson priceFilter = Filters.and(
-                eq("_id", id),
-                eq("listingType", "BID"),
-                eq("status", "ACTIVE"),
-                Filters.lt("currentPrice", offer)
-        );
+    public boolean placeBid(Listing.Bid expected,
+                            UUID bidder,
+                            double offer,
+                            Instant newExpiresAt) {
+        String bidderId = bidder.toString();
+        Bson state = stateOf(expected);
 
-        Bson priceUpdate = Updates.combine(
+        Bson price = Updates.combine(
                 Updates.set("currentPrice", offer),
                 Updates.set("sortPrice", offer),
-                Updates.set("currentBidder", bidder.toString()),
+                Updates.set("currentBidder", bidderId),
                 Updates.set("expiresAt", Date.from(newExpiresAt))
         );
 
-        if (listings.updateOne(priceFilter, priceUpdate).getModifiedCount() == 0) {
-            return OptionalInt.empty();
+        // the price and the ledger live in one document, so each of these is a single atomic write
+        boolean returning = listings.updateOne(
+                Filters.and(state, Filters.elemMatch("bidEntries", eq("bidder", bidderId))),
+                Updates.combine(
+                        price,
+                        Updates.set("bidEntries.$.offer", offer),
+                        Updates.inc("bidEntries.$.totalOffers", 1)
+                )
+        ).getMatchedCount() > 0;
+
+        if (returning) {
+            return true;
         }
 
-        return OptionalInt.of(upsertBidEntry(id, bidder, offer));
+        return listings.updateOne(
+                Filters.and(state, Filters.ne("bidEntries.bidder", bidderId)),
+                Updates.combine(
+                        price,
+                        Updates.push("bidEntries", MongoBidEntries.toDocument(new BidEntry(bidder, offer, 1))),
+                        Updates.inc("totalBidders", 1)
+                )
+        ).getMatchedCount() > 0;
+    }
+
+    @Override
+    public boolean delete(Listing expected) {
+        return listings.deleteOne(stateOf(expected)).getDeletedCount() > 0;
     }
 
     @Override
@@ -236,19 +249,15 @@ public final class MongoListingRepository implements ListingRepository {
                                            int page,
                                            int pageSize) {
         Document doc = listings.find(eq("_id", id))
-                .projection(Projections.include("bidEntries"))
+                .projection(Projections.include(MongoBidEntries.FIELD))
                 .first();
 
-        List<BidEntry> all = doc != null ? mapBidEntries(doc) : List.of();
+        List<BidEntry> sorted = doc != null ? MongoBidEntries.ranked(doc) : List.of();
 
-        long total = all.size();
+        long total = sorted.size();
         if (total == 0) {
             return PageResult.empty(page);
         }
-
-        List<BidEntry> sorted = all.stream()
-                .sorted(Comparator.comparingDouble(BidEntry::offer).reversed())
-                .toList();
 
         int totalPages = Math.max(1, (int) Math.ceil(total / (double) pageSize));
         int safePage = Math.clamp(page, 1, totalPages);
@@ -264,16 +273,17 @@ public final class MongoListingRepository implements ListingRepository {
     }
 
     @Override
-    public Optional<BidEntry> bidEntry(String id, UUID bidder) {
+    public Optional<BidEntry> bidEntry(String id,
+                                       UUID bidder) {
         Document doc = listings.find(eq("_id", id))
-                .projection(Projections.include("bidEntries"))
+                .projection(Projections.include(MongoBidEntries.FIELD))
                 .first();
 
         if (doc == null) {
             return Optional.empty();
         }
 
-        return mapBidEntries(doc).stream()
+        return MongoBidEntries.entries(doc).stream()
                 .filter(entry -> entry.bidder().equals(bidder))
                 .findFirst();
     }
@@ -284,28 +294,6 @@ public final class MongoListingRepository implements ListingRepository {
                 eq("_id", id),
                 Updates.inc("remindersShown", 1)
         );
-    }
-
-    @Override
-    public boolean updateStatus(String id,
-                                ListingStatus status,
-                                Instant endedAt) {
-        Bson filter = Filters.and(
-                eq("_id", id),
-                eq("status", "ACTIVE")
-        );
-
-        Bson update = Updates.combine(
-                Updates.set("status", status.name()),
-                Updates.set("endedAt", endedAt != null ? Date.from(endedAt) : null)
-        );
-
-        return listings.updateOne(filter, update).getModifiedCount() > 0;
-    }
-
-    @Override
-    public void delete(String id) {
-        listings.deleteOne(eq("_id", id));
     }
 
     @Override
@@ -417,51 +405,24 @@ public final class MongoListingRepository implements ListingRepository {
                 : Sorts.descending(field);
     }
 
-    // Bid placement
+    // Changes
 
-    private int upsertBidEntry(String id,
-                               UUID bidder,
-                               double offer) {
-        String bidderId = bidder.toString();
-
-        Bson matchFilter = Filters.and(
-                eq("_id", id),
-                Filters.elemMatch("bidEntries", eq("bidder", bidderId))
+    // the document as 'listing' saw it. Stock only falls and offers only rise, so a match means nothing happened since
+    private static Bson stateOf(Listing listing) {
+        Bson identity = Filters.and(
+                eq("_id", listing.info().id()),
+                eq("status", listing.info().status().name())
         );
 
-        Bson matchUpdate = Updates.combine(
-                Updates.set("bidEntries.$.offer", offer),
-                Updates.inc("bidEntries.$.totalOffers", 1)
-        );
-
-        Document updated = listings.findOneAndUpdate(
-                matchFilter,
-                matchUpdate,
-                new FindOneAndUpdateOptions()
-                        .returnDocument(ReturnDocument.AFTER)
-                        .projection(Projections.include("totalBidders"))
-        );
-
-        if (updated != null) {
-            return updated.getInteger("totalBidders");
-        }
-
-        Document entry = new Document("bidder", bidderId)
-                .append("offer", offer)
-                .append("totalOffers", 1);
-
-        Document inserted = listings.findOneAndUpdate(
-                eq("_id", id),
-                Updates.combine(
-                        Updates.push("bidEntries", entry),
-                        Updates.inc("totalBidders", 1)
-                ),
-                new FindOneAndUpdateOptions()
-                        .returnDocument(ReturnDocument.AFTER)
-                        .projection(Projections.include("totalBidders"))
-        );
-
-        return inserted.getInteger("totalBidders");
+        return switch (listing) {
+            case Listing.Auction auction -> Filters.and(
+                    identity,
+                    eq("remainingAmount", auction.remainingAmount()));
+            case Listing.Bid bid -> Filters.and(
+                    identity,
+                    eq("currentPrice", bid.currentPrice()),
+                    eq("currentBidder", bid.currentBidder() != null ? bid.currentBidder().toString() : null));
+        };
     }
 
     // Row mapping
@@ -512,20 +473,5 @@ public final class MongoListingRepository implements ListingRepository {
                 endedAt != null ? endedAt.toInstant() : null,
                 ListingStatus.valueOf(doc.getString("status"))
         );
-    }
-
-    private List<BidEntry> mapBidEntries(Document doc) {
-        List<Document> raw = doc.getList("bidEntries", Document.class, List.of());
-        List<BidEntry> entries = new ArrayList<>(raw.size());
-
-        for (Document entry : raw) {
-            entries.add(new BidEntry(
-                    UUID.fromString(entry.getString("bidder")),
-                    entry.getDouble("offer"),
-                    entry.getInteger("totalOffers")
-            ));
-        }
-
-        return entries;
     }
 }

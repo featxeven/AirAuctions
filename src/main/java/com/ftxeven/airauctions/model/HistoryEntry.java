@@ -39,6 +39,11 @@ public sealed interface HistoryEntry {
         public Info {
             item = item.clone();
         }
+
+        @Override
+        public ItemStack item() {
+            return item.clone();
+        }
     }
 
     record Auction(

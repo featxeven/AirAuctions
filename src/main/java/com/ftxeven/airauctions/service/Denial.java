@@ -9,6 +9,8 @@ public record Denial(String langKey,
     public static final Denial UNAVAILABLE = new Denial("errors.item.unavailable");
     public static final Denial INVALID_PRICE = new Denial("errors.economy.invalid-price");
     public static final Denial INVALID_AMOUNT = new Denial("errors.economy.invalid-amount");
+    // another plugin cancelled it and says why itself, so nothing is sent
+    public static final Denial CANCELLED = new Denial("");
 
     public Denial {
         placeholders = Map.copyOf(placeholders);

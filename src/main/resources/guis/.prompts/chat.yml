@@ -1,19 +1,11 @@
 # AirAuctions - prompts/chat.yml
-# Docs: https://airdevelopment.gitbook.io/docs/
 
-# -----------------------------------------------
-# DEFAULTS
-# Applies to all prompts unless overridden.
-# -----------------------------------------------
 defaults:
+  # BACK  -> reopen previous GUI
+  # CLOSE -> do nothing
   on-cancel: BACK
-  cancel-key: cancel   # BACK = reopen previous GUI | CLOSE = do nothing
+  cancel-key: cancel
 
-# -----------------------------------------------
-# CONTEXTS
-# Each action that opens a chat prompt names a context.
-# cancel-key and on-cancel can be overridden per context.
-# -----------------------------------------------
 prompts:
   search:
     # cancel-key: "exit"
